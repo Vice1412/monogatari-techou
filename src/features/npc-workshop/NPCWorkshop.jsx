@@ -89,6 +89,9 @@ import {
   moveCustomSkill,
   duplicateCustomSkill,
   getFreeModeDeviations,
+  duplicateNpcRecord,
+  getNpcCardSummary,
+  getNpcCompletenessChecks,
 } from './utils/npcEngine';
 import { resolveDragDirection } from './utils/dragDirection';
 // 顯示用文字工具（2026-10-16 抽出）：純函式，原本埋在下面，抽出去才測得到。
@@ -224,8 +227,10 @@ export default function App({
     return () => window.removeEventListener('beforeunload', handleBeforeUnload);
   }, [library, activeMainTab]);
   const [currentStep, setCurrentStep] = useState(() => {
-    if (initialStep !== 1) return initialStep;
-    return draftSnapshot?.mainTab === 'build' ? (draftSnapshot.step || 1) : 1;
+    const raw = initialStep !== 1
+      ? initialStep
+      : (draftSnapshot?.mainTab === 'build' ? (draftSnapshot.step || 1) : 1);
+    return Math.min(Math.max(Number(raw) || 1, 1), 6);
   });
   const [dragOffset, setDragOffset] = useState(0);
   const [isDragging, setIsDragging] = useState(false);
@@ -247,6 +252,7 @@ export default function App({
   const [pendingRawSource, setPendingRawSource] = useState(null);
   const [isFreeModeConfirmOpen, setIsFreeModeConfirmOpen] = useState(false);
   const [isBalanceGuideOpen, setIsBalanceGuideOpen] = useState(false);
+  const [isPreviewDrawerOpen, setIsPreviewDrawerOpen] = useState(true);
   const [isBottomSheetOpen, setIsBottomSheetOpen] = useState(false);
   // 2026-10-22：子頁由三頁收斂成兩頁（'stats' | 'skills'），並預設停在「技能」。
   // 理由見 `docs/decisions.md` §BT——舊版預設停在「基礎數值與相性」，而
@@ -489,6 +495,20 @@ export default function App({
               })}
             </div>
 
+            {/* 即時預覽抽屜開關（xl+ 桌機編輯時可收合以撐滿表單） */}
+            {activeMainTab === 'build' && (
+              <button
+                type="button"
+                data-testid="toggle-preview-drawer"
+                onClick={() => setIsPreviewDrawerOpen(prev => !prev)}
+                className="hidden xl:inline-flex items-center gap-1.5 px-3 py-1.5 rounded font-bold transition-all text-xs cursor-pointer bg-[#fffdf9] hover:bg-[#f4ebd9] text-[#3c2415] border border-[#d6c7ab]"
+                title={isPreviewDrawerOpen ? '收合右側即時預覽卡，讓表單撐滿寬度' : '展開右側古典雙線即時預覽卡'}
+              >
+                <Eye size={13} />
+                <span>{isPreviewDrawerOpen ? '隱藏預覽' : '即時預覽'}</span>
+              </button>
+            )}
+
             {/* 儲存按鈕 */}
             <button
               type="button"
@@ -509,6 +529,7 @@ export default function App({
   }, [
     activeMainTab,
     cardTheme,
+    isPreviewDrawerOpen,
     state?.name,
     state?.isFreeModeEnabled,
     setHeaderExtraRight
@@ -542,9 +563,9 @@ export default function App({
         if (e.key === 'ArrowLeft' && activeMainTab === 'build' && currentStep > 1) {
           e.preventDefault();
           setCurrentStep(p => Math.max(1, p - 1));
-        } else if (e.key === 'ArrowRight' && activeMainTab === 'build' && currentStep < 8) {
+        } else if (e.key === 'ArrowRight' && activeMainTab === 'build' && currentStep < 6) {
           e.preventDefault();
-          setCurrentStep(p => Math.min(8, p + 1));
+          setCurrentStep(p => Math.min(6, p + 1));
         }
       }
     };
@@ -643,16 +664,14 @@ export default function App({
     if (activeMainTab !== 'build') {
       setActiveMainTab('build');
     }
-    if (subTabHint === 'boss') {
-      setCurrentStep(5);
-    } else if (subTabHint === 'negative') {
-      setCurrentStep(6);
-    } else if (subTabHint === 'species') {
-      setCurrentStep(3);
-    } else {
+    if (subTabHint === 'boss' || subTabHint === 'negative') {
       setCurrentStep(4);
+    } else if (subTabHint === 'species') {
+      setCurrentStep(5);
+    } else {
+      setCurrentStep(3);
       // 2026-10-22：子頁只剩「數值」與「技能・咒語・能力」兩頁（§BT）。任何其他提示值
-      // 一律落到技能頁，否則會出現「切到步驟 4、兩頁條件都不符合、整頁空白」。
+      // 一律落到技能頁，否則會出現「切到步驟 3、兩頁條件都不符合、整頁空白」。
       setStep4SubTab(subTabHint === 'stats' ? 'stats' : 'skills');
     }
     setHighlightedSkillId(skillId);
@@ -920,10 +939,17 @@ export default function App({
     return strip(saved) !== strip(offer.npc);
   };
 
+  const handleDuplicateNpc = (npc) => {
+    const copy = duplicateNpcRecord(npc);
+    if (!copy) return;
+    setLibrary(prev => [copy, ...prev]);
+    showToast(`已複製「${npc.name || '未知實體'}」為新副本`, 'success');
+  };
+
   const handleResumeDraft = () => {
     if (!draftOffer?.npc) return;
     setState(draftOffer.npc);
-    setCurrentStep(draftOffer.step || 1);
+    setCurrentStep(Math.min(Math.max(Number(draftOffer.step) || 1, 1), 6));
     if (draftOffer.subTab === 'stats' || draftOffer.subTab === 'skills') {
       setStep4SubTab(draftOffer.subTab);
     }
@@ -2073,20 +2099,23 @@ export default function App({
   };
 
   const nextStep = () => {
-    // 步驟 3（物種）是核心欄位，但系統允許留空（`selectedSpeciesId` 初值就是 null，
-    // 自由模式與「不明生物」都靠它）。不阻擋，只提醒一次——否則新手會一路做到匯出
-    // 才發現角色卡上沒有物種那一段。
-    if (currentStep === 3 && state && !state.selectedSpeciesId) {
+    // 步驟 5（物種）是核心欄位，但系統允許留空（`selectedSpeciesId` 初值就是 null，
+    // 自由模式與「不明生物」都靠它）。不阻擋，只提醒一次。
+    if (currentStep === 5 && state && !state.selectedSpeciesId) {
       showToast('還沒選物種：角色卡上不會有物種與物種抗性。要保留無物種可以忽略這個提示。', 'warning');
     }
-    setCurrentStep(p => Math.min(p + 1, 8));
+    setCurrentStep(p => Math.min(p + 1, 6));
   };
   const prevStep = () => setCurrentStep(p => Math.max(p - 1, 1));
 
+  // 嚴格對齊 Bestiary Vol. 1 Quick Assembly（印刷 p.27）流程圖順序，合併相鄰的 4+5 與 7+8
   const steps = [
-    { num: 1, title: "定位", icon: <GiPositionMarker size={18} /> }, { num: 2, title: "等級", icon: <GiUpgrade size={18} /> }, { num: 3, title: "物種", icon: <GiDna2 size={18} /> },
-    { num: 4, title: "能力", icon: <GiBroadsword size={18} /> }, { num: 5, title: "Boss", icon: <GiLaurelCrown size={18} /> }, { num: 6, title: "負面", icon: <GiDeathSkull size={18} /> },
-    { num: 7, title: "特質", icon: <GiScrollUnfurled size={18} /> }, { num: 8, title: "戰術", icon: <GiBrain size={18} /> }
+    { num: 1, title: "選擇定位", icon: <GiPositionMarker size={16} /> },
+    { num: 2, title: "等級與階級", icon: <GiUpgrade size={16} /> },
+    { num: 3, title: "定位配置與能力", icon: <GiBroadsword size={16} /> },
+    { num: 4, title: "冠位與負面技能", icon: <GiLaurelCrown size={16} /> },
+    { num: 5, title: "物種與種族選項", icon: <GiDna2 size={16} /> },
+    { num: 6, title: "命名、特質與戰術", icon: <GiScrollUnfurled size={16} /> }
   ];
 
   const renderCharacterCard = () => {
@@ -2195,108 +2224,134 @@ export default function App({
               </div>
             </div>
 
-            {isRevealed('stats') && (
-              <div className="grid grid-cols-2 md:grid-cols-4 gap-2 md:gap-4 mb-5">
-                {[{ label: 'DEX', val: finalStats.DEX, c: ATTRIBUTE_COLORS.dex }, { label: 'INS', val: finalStats.INS, c: ATTRIBUTE_COLORS.ins }, { label: 'MIG', val: finalStats.MIG, c: ATTRIBUTE_COLORS.mig }, { label: 'WLP', val: finalStats.WLP, c: ATTRIBUTE_COLORS.wlp }].map(s => (
-                  <div key={s.label} className="border p-2 md:p-3 text-center shadow-sm rounded transition-colors duration-300" style={{ backgroundColor: currentTheme.subpanelBg, borderColor: currentTheme.border }}><div className="text-xs font-bold tracking-widest" style={{ color: currentTheme.accentDark }}>{s.label}</div><div className={`text-2xl md:text-3xl font-bold ${s.c} drop-shadow-sm`}>{s.val}</div></div>
-                ))}
-              </div>
-            )}
+            {/* 官方雙列體質與九相屬性表（對齊 Fabula Ultima 標準怪物卡版型） */}
+            <div data-testid="npc-official-stat-block" className="mb-5 space-y-1.5">
+              {/* 第一列：四維（左） ＋ HP／危機／MP／先攻（右） */}
+              <div className="flex flex-wrap items-stretch gap-1.5">
+                {/* 四維四格 */}
+                <div
+                  className="flex-1 min-w-[230px] grid grid-cols-4 border divide-x"
+                  style={{ borderColor: currentTheme.accentDark, backgroundColor: currentTheme.subpanelBg }}
+                >
+                  {[
+                    { label: 'DEX', val: finalStats.DEX, c: ATTRIBUTE_COLORS.dex },
+                    { label: 'INS', val: finalStats.INS, c: ATTRIBUTE_COLORS.ins },
+                    { label: 'MIG', val: finalStats.MIG, c: ATTRIBUTE_COLORS.mig },
+                    { label: 'WLP', val: finalStats.WLP, c: ATTRIBUTE_COLORS.wlp }
+                  ].map(s => (
+                    <div
+                      key={s.label}
+                      className="px-1.5 py-1.5 flex items-baseline justify-center gap-1 whitespace-nowrap"
+                      style={{ borderColor: currentTheme.border }}
+                    >
+                      <span className="text-t11 font-black tracking-wide" style={{ color: currentTheme.textDark }}>{s.label}</span>
+                      <span className={`text-t14 font-black ${isRevealed('stats') ? s.c : 'text-[#6b5a4b]'}`}>
+                        {isRevealed('stats') ? s.val : '??'}
+                      </span>
+                    </div>
+                  ))}
+                </div>
 
-            <div className="flex flex-col lg:flex-row gap-4 mb-5 border p-4 justify-between lg:items-center shadow-sm rounded transition-colors duration-300" style={{ backgroundColor: currentTheme.subpanelBg, borderColor: currentTheme.border }}>
-              <div className="flex gap-6 justify-center lg:justify-start border-b lg:border-b-0 border-[#e8dcc4] pb-3 lg:pb-0">
-                <div className="flex flex-col items-center">
-                  <span className="text-xs text-[#7c6a58] font-bold mb-1 tracking-widest">HP</span>
-                  <div className="flex items-center gap-2">
-                    <span className="text-2xl font-bold text-[#8c2d36] drop-shadow-sm">{finalStats.HP}</span>
-                    <span className="text-xs font-bold text-[#8c2d36] bg-[#f4ebd9] border border-[#8c2d36]/50 px-1.5 py-0.5 rounded flex items-center gap-1" title={`危機生命值 (Crisis Threshold ≤ ${Math.floor(finalStats.HP / 2)})`}>
-                      <span className="fu-icon text-xs leading-none translate-y-[1.5px]">w</span> {Math.floor(finalStats.HP / 2)}
-                    </span>
+                {/* HP（含危機）／MP／先攻 */}
+                <div
+                  className="flex-1 min-w-[240px] flex items-stretch border overflow-hidden"
+                  style={{ borderColor: currentTheme.accentDark, backgroundColor: currentTheme.cardBg }}
+                >
+                  <div className="px-2 py-1.5 flex items-center justify-center text-t11 font-black tracking-wide whitespace-nowrap" style={{ color: currentTheme.textDark }}>
+                    HP
+                  </div>
+                  <div
+                    className="px-2.5 py-1.5 bg-[#a63d40] text-[#fffdf9] flex items-center justify-center gap-1 text-t14 font-black whitespace-nowrap"
+                    title={`危機生命值（≤ ${Math.floor(finalStats.HP / 2)}）`}
+                  >
+                    <span>{finalStats.HP}</span>
+                    <span className="fu-icon text-t11 leading-none">w</span>
+                    <span>{Math.floor(finalStats.HP / 2)}</span>
+                  </div>
+                  <div className="px-2 py-1.5 flex items-center justify-center text-t11 font-black tracking-wide whitespace-nowrap" style={{ color: currentTheme.textDark }}>
+                    MP
+                  </div>
+                  <div className="px-2.5 py-1.5 bg-[#3c2415] text-[#fffdf9] flex items-center justify-center text-t14 font-black whitespace-nowrap">
+                    {finalStats.MP}
+                  </div>
+                  <div
+                    className="flex-1 px-2.5 py-1.5 flex items-baseline justify-center gap-1 whitespace-nowrap border-l"
+                    style={{ borderColor: currentTheme.border, backgroundColor: currentTheme.subpanelBg }}
+                  >
+                    <span className="text-t11 font-black text-[#6b5a4b]">先攻</span>
+                    <span className="text-t14 font-black text-[#2c221e]">{isRevealed('stats') ? finalStats.Init : '??'}</span>
                   </div>
                 </div>
-                <div className="w-px bg-[#d6c7ab]"></div>
-                <div className="flex flex-col items-center">
-                  <span className="text-xs text-[#7c6a58] font-bold mb-1 tracking-widest">MP</span>
-                  <span className="text-2xl font-bold text-[#3c2415] drop-shadow-sm">{finalStats.MP}</span>
-                </div>
               </div>
-              <div className="flex gap-4 sm:gap-6 justify-center lg:justify-end flex-wrap">
-                <div className="flex flex-col items-center"><span className="text-xs text-[#7c6a58] font-bold mb-1 tracking-widest">先攻 INIT</span><span className="text-2xl font-bold text-[#6b5a4b] drop-shadow-sm">{isRevealed('stats') ? finalStats.Init : '??'}</span></div><div className="w-px bg-[#d6c7ab]"></div>
-                <div className="flex flex-col items-center"><span className="text-xs text-[#7c6a58] font-bold mb-1 tracking-widest">物防 DEF</span><span className="text-xl sm:text-2xl font-bold text-[#2c221e] drop-shadow-sm mt-auto">{isRevealed('stats') ? finalStats.Def : '??'}</span></div><div className="w-px bg-[#d6c7ab]"></div>
-                <div className="flex flex-col items-center"><span className="text-xs text-[#7c6a58] font-bold mb-1 tracking-widest">魔防 M.DEF</span><span className="text-xl sm:text-2xl font-bold text-[#2c221e] drop-shadow-sm mt-auto">{isRevealed('stats') ? finalStats.MDef : '??'}</span></div>
-              </div>
-            </div>
 
-            {/* 屬性相性 (弱點 VUL / 抗性 RES / 免疫 IMM / 吸收 ABS 區塊化分類顯示) */}
-            {(() => {
-              const categories = [
-                { key: 'vul', label: AFFINITY_STATES.vul.label, color: AFFINITY_STATES.vul.ink },
-                { key: 'res', label: AFFINITY_STATES.res.label, color: AFFINITY_STATES.res.ink },
-                { key: 'imm', label: AFFINITY_STATES.imm.label, color: AFFINITY_STATES.imm.ink },
-                { key: 'abs', label: AFFINITY_STATES.abs.label, color: AFFINITY_STATES.abs.ink }
-              ];
-
-              const groupedAffs = categories.map(cat => ({
-                ...cat,
-                types: DAMAGE_TYPES.filter(t => (mergedAffinities[t] || 'normal') === cat.key)
-              })).filter(cat => cat.types.length > 0);
-
-              if (groupedAffs.length === 0 && (!finalStats.statusImmunities || finalStats.statusImmunities.length === 0)) return null;
-
-              return (
+              {/* 第二列：物防 DEF／魔防 M.DEF（左） ＋ 九相屬性一字條（右） */}
+              <div className="flex flex-wrap items-stretch gap-1.5">
                 <div
-                  className="mb-5 border p-3.5 sm:p-4 rounded shadow-e1 transition-colors duration-300 space-y-3.5 overflow-hidden"
-                  style={{ backgroundColor: currentTheme.subpanelBg, borderColor: currentTheme.border }}
+                  className="grid grid-cols-2 border divide-x shrink-0 min-w-[168px]"
+                  style={{ borderColor: currentTheme.border, backgroundColor: currentTheme.subpanelBg }}
                 >
-                  {groupedAffs.length > 0 && (
-                    <div className="flex flex-wrap gap-x-6 gap-y-4 items-start">
-                      {groupedAffs.map(cat => (
-                        <div key={cat.key} className="flex flex-col gap-1.5 min-w-[140px] max-w-full flex-1 sm:flex-initial">
-                          {/* 類別標題 (弱點 VUL / 抗性 RES / 免疫 IMM / 吸收 ABS) */}
-                          <div className={`text-xs font-black tracking-wider ${cat.color} flex items-center gap-1 border-b border-[#d6c7ab]/70 pb-1.5 mb-1`}>
-                            {cat.label}
-                          </div>
-                          {/* 該類別對應的屬性徽章列表 */}
-                          <div className="flex flex-wrap gap-1.5 pt-0.5">
-                            {cat.types.map(t => {
-                              const styleInfo = TYPE_STYLES[t] || {};
-                              return (
-                                <div
-                                  key={t}
-                                  className="bg-[#fffdf9] border border-[#d6c7ab] px-2.5 py-1 rounded flex items-center gap-1.5 text-xs font-bold transition-all hover:border-[#3c2415] shrink-0"
-                                >
-                                  <span className={`inline-flex items-center gap-1 ${styleInfo.color || 'text-[#3c2415]'}`}>
-                                    <span className="fu-icon text-base leading-none translate-y-[0.5px]">{styleInfo.fuIcon}</span>
-                                    <span>{t}</span>
-                                  </span>
-                                </div>
-                              );
-                            })}
-                          </div>
-                        </div>
-                      ))}
-                    </div>
-                  )}
-                  {finalStats.statusImmunities && finalStats.statusImmunities.length > 0 && (
-                    <div className={`pt-2 flex flex-wrap items-center gap-2 text-xs font-bold ${groupedAffs.length > 0 ? 'border-t border-[#d6c7ab]/70' : ''}`}>
-                      <span className="text-[#3c2415] font-black tracking-wider shrink-0 flex items-center gap-1">◆ 異常免疫：</span>
-                      <div className="flex flex-wrap gap-1.5">
-                        {finalStats.statusImmunities.map(status => (
-                          <span key={status} className="bg-[#fffdf9] border border-[#d6c7ab] px-2.5 py-1 rounded text-xs font-bold text-[#3c2415]">
-                            {status}
-                          </span>
-                        ))}
-                      </div>
-                    </div>
-                  )}
-                  {(state.selectedNegativeSkills || []).some(s => s.id === 'ns_8') && (
-                    <p className="text-t12 text-[#6b5a4b] leading-relaxed">
-                      ※ 已受【狀態束縛】影響：移除且無法獲得眩暈、動搖、緩慢、虛弱免疫。
-                    </p>
-                  )}
+                  <div className="px-2.5 py-1.5 flex items-baseline justify-center gap-1 whitespace-nowrap" style={{ borderColor: currentTheme.border }}>
+                    <span className="text-t11 font-black text-[#3c2415]">DEF</span>
+                    <span className="text-t14 font-black text-[#2c221e]">{isRevealed('stats') ? finalStats.Def : '??'}</span>
+                  </div>
+                  <div className="px-2.5 py-1.5 flex items-baseline justify-center gap-1 whitespace-nowrap" style={{ borderColor: currentTheme.border }}>
+                    <span className="text-t11 font-black text-[#3c2415]">M.DEF</span>
+                    <span className="text-t14 font-black text-[#2c221e]">{isRevealed('stats') ? finalStats.MDef : '??'}</span>
+                  </div>
                 </div>
-              );
-            })()}
+
+                {/* 九相官方標準順序（物／風／電／暗／土／火／冰／光／毒） */}
+                <div
+                  className="flex-1 min-w-[260px] grid grid-cols-9 border divide-x"
+                  style={{ borderColor: currentTheme.border, backgroundColor: currentTheme.cardBg }}
+                >
+                  {DAMAGE_TYPES.map(t => {
+                    const styleInfo = TYPE_STYLES[t] || {};
+                    const stateKey = isRevealed('stats') ? (mergedAffinities[t] || 'normal') : 'normal';
+                    const shortLabel = stateKey === 'vul' ? '弱' : stateKey === 'res' ? '抗' : stateKey === 'imm' ? '免' : stateKey === 'abs' ? '吸' : '';
+                    const isSpecial = Boolean(shortLabel);
+                    const labelColor = stateKey === 'vul' ? 'text-[#8c2d36]' : 'text-[#3c2415]';
+                    return (
+                      <div
+                        key={t}
+                        title={`${t}${isSpecial ? `：${AFFINITY_STATES[stateKey]?.label || shortLabel}` : '：一般'}`}
+                        className={`py-1.5 px-0.5 flex items-center justify-center gap-0.5 whitespace-nowrap ${
+                          isSpecial ? 'bg-[#f9f5eb]' : ''
+                        }`}
+                        style={{ borderColor: currentTheme.border }}
+                      >
+                        <span className={`fu-icon text-t14 leading-none ${isSpecial ? (styleInfo.color || 'text-[#3c2415]') : 'text-[#7c6a58]/40'}`}>
+                          {styleInfo.fuIcon}
+                        </span>
+                        {isSpecial && (
+                          <span className={`text-t11 font-black leading-none ${labelColor}`}>{shortLabel}</span>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* 異常免疫與狀態束縛提示（若有則以精簡單行呈現） */}
+              {isRevealed('stats') && finalStats.statusImmunities && finalStats.statusImmunities.length > 0 && (
+                <div
+                  className="px-3 py-1.5 border flex flex-wrap items-center gap-1.5 text-t11 font-bold"
+                  style={{ borderColor: currentTheme.border, backgroundColor: currentTheme.subpanelBg }}
+                >
+                  <span className="text-[#3c2415] font-black shrink-0">◆ 異常免疫：</span>
+                  {finalStats.statusImmunities.map(status => (
+                    <span key={status} className="bg-[#fffdf9] border border-[#d6c7ab] px-2 py-0.5 rounded text-t11 font-bold text-[#3c2415]">
+                      {status}
+                    </span>
+                  ))}
+                </div>
+              )}
+              {(state.selectedNegativeSkills || []).some(s => s.id === 'ns_8') && (
+                <p className="text-t12 text-[#6b5a4b] leading-relaxed">
+                  ※ 已受【狀態束縛】影響：移除且無法獲得眩暈、動搖、緩慢、虛弱免疫。
+                </p>
+              )}
+            </div>
 
             {(() => {
               const sp = SPECIES_DATA.find(s => s.id === state.selectedSpeciesId);
@@ -2571,8 +2626,14 @@ export default function App({
         // 不把值改掉（存檔原樣保留），但一定要說出來，否則 GM 會以為卡片就是畫面上那個定位。
         const unknownRole = !!state.role && !ROLES_DATA[state.role];
 
+        const activeRoleName = roles[((visualIndex % roles.length) + roles.length) % roles.length];
+        const activeRoleDesc = ROLE_DESCRIPTIONS[activeRoleName] || {};
+        const activeRoleData = ROLES_DATA[activeRoleName] || ROLES_DATA['暴徒'];
+        const ActiveCardIcon = ROLE_ICONS[activeRoleName] || activeRoleDesc.Icon;
+        const lv5Base = activeRoleData?.levels?.[5] || {};
+
         return (
-          <div className="flex flex-col h-full space-y-8 duration-500 max-w-5xl mx-auto relative pb-10 select-none animate-modal-pop">
+          <div className="flex flex-col space-y-5 duration-300 w-full relative pb-4 select-none animate-modal-pop">
             {unknownRole && (
               <WarningNote title={<>這張卡的定位「{state.role}」不在本版資料裡</>}>
                 存檔會原樣保留這個字，但畫面上的數值與技能是以暴徒的基準算的。選任一個定位就會覆蓋掉原本的值。
@@ -2580,120 +2641,21 @@ export default function App({
             )}
             <div>
               <h3 className="font-bold text-t16 text-[#2c221e]">步驟 1：選擇NPC的定位</h3>
-              <p className="mt-1 text-t12 text-[#6b5a4b] leading-relaxed">每個定位都擁有獨特的成長屬性。環狀捲軸已開啟，您可以無限滑動來挑選。</p>
+              <p className="mt-1 text-t12 text-[#6b5a4b] leading-relaxed">先從上排點選定位（或左右滑動卡片切換），檢視職責與起始體質後按下「確認定位」。</p>
             </div>
 
-            {/* Carousel Outer Container */}
+            {/* Role Quick Select Bar（滿寬上排，與下方寬卡左右齊平） */}
             <div
-              className="relative py-12 px-4 flex items-center justify-center overflow-hidden h-[500px]"
-              onMouseDown={onMouseDown}
-              onMouseMove={onMouseMove}
-              onMouseUp={onMouseUp}
-              onMouseLeave={onMouseUp}
-              onTouchStart={onTouchStart}
-              onTouchMove={onTouchMove}
-              onTouchEnd={onTouchEnd}
-              style={{ cursor: isDragging ? 'grabbing' : 'grab', touchAction: 'pan-y' }}
+              data-testid="role-quick-select-bar"
+              className="grid grid-cols-3 sm:grid-cols-6 gap-2.5 w-full"
             >
-              {/* Navigation Arrows */}
-              <button onClick={(e) => { e.stopPropagation(); handleMove(-1); }} className="absolute left-4 top-1/2 -translate-y-1/2 z-40 p-3 rounded-full bg-[#fffdf9] border border-[#d6c7ab] text-[#3c2415] hover:bg-[#f4ebd9] hover:border-[#3c2415] hover:text-[#2c221e] transition-all shadow-md">
-                <ChevronLeft size={32} strokeWidth={3} />
-              </button>
-              <button onClick={(e) => { e.stopPropagation(); handleMove(1); }} className="absolute right-4 top-1/2 -translate-y-1/2 z-40 p-3 rounded-full bg-[#fffdf9] border border-[#d6c7ab] text-[#3c2415] hover:bg-[#f4ebd9] hover:border-[#3c2415] hover:text-[#2c221e] transition-all shadow-md">
-                <ChevronRight size={32} strokeWidth={3} />
-              </button>
-
-              {/* The Sliding Track */}
-              <div
-                className="relative flex items-center transition-all duration-500 ease-out w-0 h-full"
-                style={{
-                  transform: `translateX(calc(${isMobile ? '-7rem' : '-12rem'} - (${visualIndex} * ${isMobile ? '16rem' : '27rem'}) + ${dragOffset}px))`
-                }}
-              >
-                {/* 我們渲染一個足夠大的範圍來涵蓋目前的視角 */}
-                {/* 為了簡化，我們直接渲染 visualIndex 附近的卡片 */}
-                {Array.from({ length: 201 }).map((_, idx) => {
-                  const itemIndex = idx + visualIndex - 100;
-                  const roleName = roles[((itemIndex % roles.length) + roles.length) % roles.length];
-                  const isActive = itemIndex === visualIndex;
-                  const distance = Math.abs(itemIndex - visualIndex);
-
-                  // 只渲染視線範圍內的卡片以節省效能
-                  if (distance > 4) return null;
-
-                  return (
-                    <div
-                      key={itemIndex}
-                      onClick={() => {
-                        if (!isActive) {
-                          setVisualIndex(itemIndex);
-                          handleRoleChange(roleName);
-                        }
-                      }}
-                      className={`flex-shrink-0 transition-all duration-500 cursor-pointer relative ${isMobile ? 'w-56' : 'w-96'}`}
-                      style={{
-                        transform: `scale(${isActive ? 1.05 : 0.8}) rotateY(${(itemIndex - visualIndex) * -15}deg)`,
-                        opacity: isActive ? 1 : 0.2 / Math.max(1, distance),
-                        filter: isActive ? 'none' : `blur(${distance * 1}px) grayscale(100%)`,
-                        position: 'absolute',
-                        left: `calc(${itemIndex} * ${isMobile ? '16rem' : '27rem'})`
-                      }}
-                    >
-                      <div className={`bg-[#fffdf9] p-4 sm:p-8 rounded border-2 transition-all duration-300 ${isActive ? 'border-[#3c2415] shadow-xl' : 'border-[#d6c7ab]'} relative overflow-hidden group`}>
-                        {/* Background Watermark Icon */}
-                        <div className="absolute top-0 right-0 p-4 opacity-10 text-[#6b5a4b] pointer-events-none transition-transform duration-1000">
-                          {(() => {
-                            const WatermarkIcon = ROLE_ICONS[roleName] || ROLE_DESCRIPTIONS[roleName]?.Icon;
-                            return WatermarkIcon ? (
-                              <WatermarkIcon className="w-48 h-48 sm:w-56 sm:h-56 -rotate-12 transform translate-x-8 -translate-y-8" />
-                            ) : null;
-                          })()}
-                        </div>
-
-                        <div className="relative z-10 flex flex-col items-center text-center gap-4">
-                          <div className={`w-28 h-28 rounded-full flex items-center justify-center border transition-all duration-500 ${isActive ? 'bg-[#f4ebd9] border-[#3c2415] shadow-md text-[#3c2415]' : 'bg-[#f4ebd9] border-[#d6c7ab] text-[#6b5a4b]'}`}>
-                            {(() => {
-                              const CardIcon = ROLE_ICONS[roleName] || ROLE_DESCRIPTIONS[roleName]?.Icon;
-                              return CardIcon ? (
-                                <CardIcon className="w-14 h-14" />
-                              ) : null;
-                            })()}
-                          </div>
-                          <div>
-                            <h2 className="text-3xl sm:text-4xl font-black text-[#3c2415] tracking-[0.15em] mb-1">{roleName}</h2>
-                            <div className={`inline-block px-3 py-0.5 rounded-full text-t10 font-bold tracking-widest uppercase ${isActive ? 'bg-[#e8dcc4] text-[#2c221e] border border-[#d6c7ab]' : 'bg-[#f4ebd9] text-[#6b5a4b]'}`}>
-                              {ROLE_DESCRIPTIONS[roleName].subtitle}
-                            </div>
-                          </div>
-                          <div className="h-px w-full bg-gradient-to-r from-transparent via-[#d6c7ab] to-transparent"></div>
-                          <p className="text-[#6b5a4b] leading-relaxed text-sm font-medium h-24 overflow-hidden line-clamp-4">
-                            {ROLE_DESCRIPTIONS[roleName].desc}
-                          </p>
-                        </div>
-
-                        {isActive && (
-                          <>
-                            <div className="absolute top-0 left-0 w-6 h-6 border-t-2 border-l-2 border-[#3c2415] rounded-tl opacity-80"></div>
-                            <div className="absolute top-0 right-0 w-6 h-6 border-t-2 border-r-2 border-[#3c2415] rounded-tr opacity-80"></div>
-                            <div className="absolute bottom-0 left-0 w-6 h-6 border-b-2 border-l-2 border-[#3c2415] rounded-bl opacity-80"></div>
-                            <div className="absolute bottom-0 right-0 w-6 h-6 border-b-2 border-r-2 border-[#3c2415] rounded-br opacity-80"></div>
-                          </>
-                        )}
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-
-            {/* Role Quick Select Bar */}
-            <div className="grid grid-cols-3 sm:flex sm:justify-center gap-2 sm:gap-4 mt-2 px-4 w-full max-w-[280px] sm:max-w-none mx-auto">
               {roles.map((r) => {
-                const isCurrent = roles[((visualIndex % roles.length) + roles.length) % roles.length] === r;
+                const isCurrent = activeRoleName === r;
                 const QuickIcon = ROLE_ICONS[r] || ROLE_DESCRIPTIONS[r]?.Icon;
                 return (
                   <button
                     key={r}
+                    type="button"
                     onClick={() => {
                       const rolesArr = Object.keys(ROLES_DATA);
                       const targetBaseIdx = rolesArr.indexOf(r);
@@ -2704,27 +2666,129 @@ export default function App({
                       setVisualIndex(v => v + diff);
                       handleRoleChange(r);
                     }}
-                    className={`flex flex-col items-center justify-center p-2 rounded transition-all duration-300 w-full aspect-square sm:w-20 sm:h-20 border-2 ${isCurrent ? 'bg-[#f4ebd9] border-[#3c2415] shadow-md z-10' : 'bg-[#fffdf9] border-[#d6c7ab] hover:border-[#3c2415] hover:bg-[#fbf7ee] opacity-80 hover:opacity-100'}`}
+                    className={`flex flex-col items-center justify-center py-2.5 px-2 rounded transition-all duration-200 border-2 cursor-pointer ${
+                      isCurrent
+                        ? 'bg-[#f4ebd9] border-[#3c2415] z-10'
+                        : 'bg-[#fffdf9] border-[#d6c7ab] hover:border-[#3c2415] hover:bg-[#fbf7ee]'
+                    }`}
                   >
-                    <div className={`mb-1 drop-shadow-sm flex items-center justify-center ${isCurrent ? 'text-[#3c2415]' : 'text-[#6b5a4b]'}`}>
-                      {QuickIcon ? (
-                        <QuickIcon className="w-6 h-6 sm:w-7 sm:h-7" />
-                      ) : null}
+                    <div className={`mb-1 flex items-center justify-center ${isCurrent ? 'text-[#3c2415]' : 'text-[#6b5a4b]'}`}>
+                      {QuickIcon ? <QuickIcon className="w-6 h-6" /> : null}
                     </div>
-                    <div className={`text-t10 sm:text-t11 font-black tracking-widest ${isCurrent ? 'text-[#3c2415]' : 'text-[#6b5a4b]'}`}>{r}</div>
+                    <div className={`text-t12 font-black tracking-wider ${isCurrent ? 'text-[#3c2415]' : 'text-[#6b5a4b]'}`}>{r}</div>
                   </button>
                 );
               })}
             </div>
 
-            <div className="flex justify-center mt-4">
+            {/* 寬版左右分欄定位展示卡（左標誌＋右敘述與起始體質，保留左右滑動與外側箭頭切換） */}
+            <div className="flex items-center gap-2.5 sm:gap-3 w-full">
               <button
-                onClick={nextStep}
-                style={{ backgroundColor: workshopTheme.accent }}
-                className="group relative px-10 py-4 text-white font-black tracking-[0.2em] rounded shadow-md transition-all hover:brightness-110 flex items-center gap-3 overflow-hidden"
+                type="button"
+                onClick={() => handleMove(-1)}
+                aria-label="上一個定位"
+                className="p-2.5 rounded-full bg-[#fffdf9] border border-[#d6c7ab] text-[#3c2415] hover:bg-[#f4ebd9] hover:border-[#3c2415] transition-colors shrink-0 cursor-pointer"
               >
-                <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/20 to-transparent -translate-x-full group-hover:animate-[shimmer_1.5s_infinite] skew-x-[-20deg]"></div>
-                確認定位 <ChevronRight size={20} />
+                <ChevronLeft size={22} strokeWidth={2.5} />
+              </button>
+
+              <div
+                data-testid="role-detail-card"
+                onMouseDown={onMouseDown}
+                onMouseMove={onMouseMove}
+                onMouseUp={onMouseUp}
+                onMouseLeave={onMouseUp}
+                onTouchStart={onTouchStart}
+                onTouchMove={onTouchMove}
+                onTouchEnd={onTouchEnd}
+                style={{ cursor: isDragging ? 'grabbing' : 'grab', touchAction: 'pan-y' }}
+                className="flex-1 min-w-0 bg-[#fffdf9] border-2 border-[#3c2415] rounded p-5 sm:p-6 relative overflow-hidden"
+              >
+                {/* 右下角淡淡背景浮水印 */}
+                {ActiveCardIcon && (
+                  <div className="absolute -bottom-6 -right-4 opacity-10 text-[#6b5a4b] pointer-events-none">
+                    <ActiveCardIcon className="w-40 h-40 -rotate-12" />
+                  </div>
+                )}
+
+                {/* 四角古典裝飾線 */}
+                <div className="absolute top-0 left-0 w-5 h-5 border-t-2 border-l-2 border-[#3c2415] rounded-tl opacity-80 pointer-events-none" />
+                <div className="absolute top-0 right-0 w-5 h-5 border-t-2 border-r-2 border-[#3c2415] rounded-tr opacity-80 pointer-events-none" />
+                <div className="absolute bottom-0 left-0 w-5 h-5 border-b-2 border-l-2 border-[#3c2415] rounded-bl opacity-80 pointer-events-none" />
+                <div className="absolute bottom-0 right-0 w-5 h-5 border-b-2 border-r-2 border-[#3c2415] rounded-br opacity-80 pointer-events-none" />
+
+                <div className="relative z-10 flex flex-col sm:flex-row items-center sm:items-stretch gap-5 sm:gap-6">
+                  {/* 左欄：定位標誌、名稱與副標 */}
+                  <div className="sm:w-44 shrink-0 flex flex-col items-center justify-center text-center gap-2.5 sm:border-r sm:border-[#e8dcc4] sm:pr-5">
+                    <div className="w-20 h-20 rounded-full flex items-center justify-center bg-[#f4ebd9] border-2 border-[#3c2415] text-[#3c2415]">
+                      {ActiveCardIcon && <ActiveCardIcon className="w-11 h-11" />}
+                    </div>
+                    <div>
+                      <h2 className="text-t25 font-black text-[#3c2415] tracking-[0.15em] leading-tight">{activeRoleName}</h2>
+                      {activeRoleDesc.subtitle && (
+                        <div className="mt-1.5 inline-block px-2.5 py-0.5 rounded-full text-t11 font-bold bg-[#e8dcc4] text-[#2c221e] border border-[#d6c7ab]">
+                          {activeRoleDesc.subtitle}
+                        </div>
+                      )}
+                    </div>
+                  </div>
+
+                  {/* 右欄：清晰敘述＋起始體質速覽 */}
+                  <div className="flex-1 min-w-0 flex flex-col justify-between gap-4 text-left">
+                    <p className="text-t16 text-[#2c221e] leading-relaxed font-medium">
+                      {activeRoleDesc.desc}
+                    </p>
+
+                    {activeRoleData?.base && (
+                      <div className="pt-3 border-t border-[#e8dcc4] space-y-1.5">
+                        <div className="text-t11 font-bold text-[#6b5a4b]">Lv. 5 小兵起始體質參考</div>
+                        <div className="flex flex-wrap items-stretch gap-1.5">
+                          <div className="flex-1 min-w-[210px] grid grid-cols-4 border border-[#d6c7ab] divide-x divide-[#e8dcc4] bg-[#f9f5eb]">
+                            {[
+                              ['DEX', activeRoleData.base.DEX, ATTRIBUTE_COLORS.dex],
+                              ['INS', activeRoleData.base.INS, ATTRIBUTE_COLORS.ins],
+                              ['MIG', activeRoleData.base.MIG, ATTRIBUTE_COLORS.mig],
+                              ['WLP', activeRoleData.base.WLP, ATTRIBUTE_COLORS.wlp],
+                            ].map(([lbl, val, col]) => (
+                              <div key={lbl} className="px-1.5 py-1 flex items-baseline justify-center gap-1 whitespace-nowrap">
+                                <span className="text-t10 font-black text-[#3c2415]">{lbl}</span>
+                                <span className={`text-t12 font-black ${col}`}>{val}</span>
+                              </div>
+                            ))}
+                          </div>
+                          <div className="flex items-stretch border border-[#d6c7ab] overflow-hidden bg-[#fffdf9] text-t11 font-black whitespace-nowrap">
+                            <span className="px-1.5 py-1 text-[#3c2415]">HP</span>
+                            <span className="px-2 py-1 bg-[#a63d40] text-[#fffdf9]">{lv5Base.hp ?? '—'}</span>
+                            <span className="px-1.5 py-1 text-[#3c2415]">MP</span>
+                            <span className="px-2 py-1 bg-[#3c2415] text-[#fffdf9]">{lv5Base.mp ?? '—'}</span>
+                            <span className="px-2 py-1 bg-[#f9f5eb] text-[#2c221e] border-l border-[#e8dcc4]">
+                              DEF +{activeRoleData.base.def || 0} · M.DEF +{activeRoleData.base.mdef || 0}
+                            </span>
+                          </div>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                </div>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => handleMove(1)}
+                aria-label="下一個定位"
+                className="p-2.5 rounded-full bg-[#fffdf9] border border-[#d6c7ab] text-[#3c2415] hover:bg-[#f4ebd9] hover:border-[#3c2415] transition-colors shrink-0 cursor-pointer"
+              >
+                <ChevronRight size={22} strokeWidth={2.5} />
+              </button>
+            </div>
+
+            <div className="flex justify-end pt-1">
+              <button
+                type="button"
+                onClick={nextStep}
+                className="px-8 py-2.5 bg-[#a63d40] hover:bg-[#8c3235] text-[#fffdf9] font-black text-t14 tracking-[0.15em] rounded transition-colors flex items-center gap-2 cursor-pointer"
+              >
+                確認定位 <ChevronRight size={18} />
               </button>
             </div>
           </div>
@@ -2885,13 +2949,30 @@ export default function App({
             </div>
           </div>
         );
-      case 3:
+      case 5:
         return (
           <div className="space-y-4 duration-300 max-w-3xl pb-10 animate-fade-in">
             <div>
-              <h3 className="font-bold text-t16 text-[#2c221e]">步驟 3：設定物種</h3>
-              <p className="mt-1 text-t12 text-[#6b5a4b] leading-relaxed">物種決定了 NPC 的基本屬性、抗性加成以及獨特能力。</p>
+              <h3 className="font-bold text-t16 text-[#2c221e]">步驟 5：物種與種族選項</h3>
+              <p className="mt-1 text-t12 text-[#6b5a4b] leading-relaxed">依 Bestiary 原書 Step 6 為 NPC 套上 8 大物種，賦予先天相性、狀態免疫與種族專屬選項。</p>
             </div>
+            {state.selectedSpeciesId && (
+              <div
+                data-testid="species-step-back-hint"
+                className="p-3 rounded border border-[#9c4d16]/40 bg-[#f9f5eb] text-t12 flex flex-wrap items-center justify-between gap-2"
+              >
+                <span className="text-[#3c2415]">
+                  ※ 原書提示：此物種提供額外選項或先天相性，如需調整第 3 步配置可隨時返回。
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setCurrentStep(3)}
+                  className="px-2.5 py-1 rounded border border-[#d6c7ab] bg-[#fffdf9] hover:bg-[#f4ebd9] text-[#3c2415] font-bold transition-colors cursor-pointer"
+                >
+                  回第 3 步調整 ➔
+                </button>
+              </div>
+            )}
 
             <div className={`p-6 md:p-8 rounded border transition-all duration-300 ${state.selectedSpeciesId ? 'bg-[#fffdf9] border-[#d6c7ab] shadow-md' : 'bg-[#fffdf9]/60 border-[#d6c7ab] opacity-70'}`}>
               <div className="flex items-center gap-3 mb-6">
@@ -3210,12 +3291,12 @@ export default function App({
             </div>
           </div>
         );
-      case 4:
+      case 3:
         return (
           <div className="space-y-6 duration-300 max-w-4xl pb-10 animate-fade-in">
             <div>
-              <h3 className="font-bold text-t16 text-[#2c221e]">步驟 4：調整數值與能力</h3>
-              <p className="mt-1 text-t12 text-[#6b5a4b] leading-relaxed">系統會根據你的定位與等級自動為你計算可用額度。請展開下方區塊完成配置。</p>
+              <h3 className="font-bold text-t16 text-[#2c221e]">步驟 3：定位配置與能力</h3>
+              <p className="mt-1 text-t12 text-[#6b5a4b] leading-relaxed">系統會根據你的定位與等級自動計算可用額度。請在下方完成數值、相性、基本攻擊、定位技能與自訂能力。</p>
             </div>
             {/* Step 4 Sub-tabs */}
             <div className="flex bg-[#e8dcc4] rounded p-1 gap-1 border border-[#d6c7ab] shadow-inner">
@@ -3244,27 +3325,78 @@ export default function App({
             {step4SubTab === 'stats' && (
               <div className="space-y-6">
 
-            {/* 嚴謹模式下的精簡唯讀數值條（避免筆電／平板在此分頁看不到基礎數值） */}
+            {/* 嚴謹模式下的官方雙列唯讀體質條（與角色卡預覽完全同款） */}
             {!state.isFreeModeEnabled && (
-              <div className="bg-[#fffdf9] border border-[#d6c7ab] rounded p-4 space-y-2.5">
-                <div className="text-xs font-black text-[#3c2415] tracking-wider">目前基礎數值（依原書公式計算）</div>
-                <div className="grid grid-cols-4 sm:grid-cols-9 gap-2 text-center">
-                  {[
-                    { k: 'DEX', v: finalStats.DEX },
-                    { k: 'INS', v: finalStats.INS },
-                    { k: 'MIG', v: finalStats.MIG },
-                    { k: 'WLP', v: finalStats.WLP },
-                    { k: 'HP', v: finalStats.HP },
-                    { k: 'MP', v: finalStats.MP },
-                    { k: '先攻', v: finalStats.Init },
-                    { k: '物防', v: finalStats.Def },
-                    { k: '魔防', v: finalStats.MDef },
-                  ].map(item => (
-                    <div key={item.k} className="bg-[#f9f5eb] border border-[#e8dcc4] rounded py-1.5 px-1">
-                      <div className="text-t10 text-[#6b5a4b] font-bold">{item.k}</div>
-                      <div className="text-sm font-black text-[#2c221e]">{item.v}</div>
+              <div className="bg-[#fffdf9] border border-[#d6c7ab] rounded p-4 space-y-2">
+                <div className="text-t12 font-black text-[#3c2415] tracking-wider">目前基礎數值（依原書公式計算）</div>
+                <div className="space-y-1.5">
+                  {/* 第一列：四維 ＋ HP／危機／MP／先攻 */}
+                  <div className="flex flex-wrap items-stretch gap-1.5">
+                    <div className="flex-1 min-w-[230px] grid grid-cols-4 border border-[#3c2415] divide-x divide-[#d6c7ab] bg-[#f4ebd9]">
+                      {[
+                        { label: 'DEX', val: finalStats.DEX, c: ATTRIBUTE_COLORS.dex },
+                        { label: 'INS', val: finalStats.INS, c: ATTRIBUTE_COLORS.ins },
+                        { label: 'MIG', val: finalStats.MIG, c: ATTRIBUTE_COLORS.mig },
+                        { label: 'WLP', val: finalStats.WLP, c: ATTRIBUTE_COLORS.wlp },
+                      ].map(s => (
+                        <div key={s.label} className="px-1.5 py-1.5 flex items-baseline justify-center gap-1 whitespace-nowrap">
+                          <span className="text-t11 font-black text-[#2c221e]">{s.label}</span>
+                          <span className={`text-t14 font-black ${s.c}`}>{s.val}</span>
+                        </div>
+                      ))}
                     </div>
-                  ))}
+                    <div className="flex-1 min-w-[240px] flex items-stretch border border-[#3c2415] overflow-hidden bg-[#fffdf9]">
+                      <div className="px-2 py-1.5 flex items-center justify-center text-t11 font-black text-[#2c221e] whitespace-nowrap">HP</div>
+                      <div
+                        className="px-2.5 py-1.5 bg-[#a63d40] text-[#fffdf9] flex items-center justify-center gap-1 text-t14 font-black whitespace-nowrap"
+                        title={`危機生命值（≤ ${Math.floor(finalStats.HP / 2)}）`}
+                      >
+                        <span>{finalStats.HP}</span>
+                        <span className="fu-icon text-t11 leading-none">w</span>
+                        <span>{Math.floor(finalStats.HP / 2)}</span>
+                      </div>
+                      <div className="px-2 py-1.5 flex items-center justify-center text-t11 font-black text-[#2c221e] whitespace-nowrap">MP</div>
+                      <div className="px-2.5 py-1.5 bg-[#3c2415] text-[#fffdf9] flex items-center justify-center text-t14 font-black whitespace-nowrap">{finalStats.MP}</div>
+                      <div className="flex-1 px-2.5 py-1.5 flex items-baseline justify-center gap-1 whitespace-nowrap border-l border-[#d6c7ab] bg-[#f4ebd9]">
+                        <span className="text-t11 font-black text-[#6b5a4b]">先攻</span>
+                        <span className="text-t14 font-black text-[#2c221e]">{finalStats.Init}</span>
+                      </div>
+                    </div>
+                  </div>
+                  {/* 第二列：DEF／M.DEF ＋ 九相屬性一字條 */}
+                  <div className="flex flex-wrap items-stretch gap-1.5">
+                    <div className="grid grid-cols-2 border border-[#d6c7ab] divide-x divide-[#d6c7ab] bg-[#f4ebd9] shrink-0 min-w-[168px]">
+                      <div className="px-2.5 py-1.5 flex items-baseline justify-center gap-1 whitespace-nowrap">
+                        <span className="text-t11 font-black text-[#3c2415]">DEF</span>
+                        <span className="text-t14 font-black text-[#2c221e]">{finalStats.Def}</span>
+                      </div>
+                      <div className="px-2.5 py-1.5 flex items-baseline justify-center gap-1 whitespace-nowrap">
+                        <span className="text-t11 font-black text-[#3c2415]">M.DEF</span>
+                        <span className="text-t14 font-black text-[#2c221e]">{finalStats.MDef}</span>
+                      </div>
+                    </div>
+                    <div className="flex-1 min-w-[260px] grid grid-cols-9 border border-[#d6c7ab] divide-x divide-[#d6c7ab] bg-[#fffdf9]">
+                      {DAMAGE_TYPES.map(t => {
+                        const styleInfo = TYPE_STYLES[t] || {};
+                        const stateKey = mergedAffinities[t] || 'normal';
+                        const shortLabel = stateKey === 'vul' ? '弱' : stateKey === 'res' ? '抗' : stateKey === 'imm' ? '免' : stateKey === 'abs' ? '吸' : '';
+                        const isSpecial = Boolean(shortLabel);
+                        const labelColor = stateKey === 'vul' ? 'text-[#8c2d36]' : 'text-[#3c2415]';
+                        return (
+                          <div
+                            key={t}
+                            title={`${t}${isSpecial ? `：${AFFINITY_STATES[stateKey]?.label || shortLabel}` : '：一般'}`}
+                            className={`py-1.5 px-0.5 flex items-center justify-center gap-0.5 whitespace-nowrap ${isSpecial ? 'bg-[#f9f5eb]' : ''}`}
+                          >
+                            <span className={`fu-icon text-t14 leading-none ${isSpecial ? (styleInfo.color || 'text-[#3c2415]') : 'text-[#7c6a58]/40'}`}>
+                              {styleInfo.fuIcon}
+                            </span>
+                            {isSpecial && <span className={`text-t11 font-black leading-none ${labelColor}`}>{shortLabel}</span>}
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
                 </div>
               </div>
             )}
@@ -4050,14 +4182,15 @@ export default function App({
             )}
           </div>
         );
-      case 5:
+      case 4:
         return (
-          <div className="space-y-6 duration-300 max-w-4xl pb-10 relative animate-fade-in">
-            <div>
-              <h3 className="font-bold text-t16 text-[#2c221e]">步驟 5：Boss 技能</h3>
-              <p className="mt-1 text-t12 text-[#6b5a4b] leading-relaxed">這些強大且顛覆規則的能力，只有「冠位」級別的敵人才有資格獲得。</p>
-              <p className="mt-2 text-t12 text-[#6b5a4b] leading-relaxed">※ 規則提醒：您可以透過替換掉相同數量的「定位技能」來獲得額外的 Boss 技能。</p>
-            </div>
+          <div className="space-y-8 duration-300 max-w-4xl pb-10 relative animate-fade-in">
+            <div className="space-y-6">
+              <div>
+                <h3 className="font-bold text-t16 text-[#2c221e]">步驟 4：冠位與負面技能</h3>
+                <p className="mt-1 text-t12 text-[#6b5a4b] leading-relaxed">一、Boss 技能：這些強大且顛覆規則的能力，只有「冠位」級別的敵人才有資格獲得。</p>
+                <p className="mt-2 text-t12 text-[#6b5a4b] leading-relaxed">※ 規則提醒：您可以透過替換掉相同數量的「定位技能」來獲得額外的 Boss 技能。</p>
+              </div>
 
             {/* Global Sticky Block for Step 5 */}
             <div className="sticky top-2 z-40 space-y-3 duration-300 animate-fade-in">
@@ -4228,23 +4361,18 @@ export default function App({
                 })()}
               </div>
             )}
-          </div>
-        );
-      case 6:
-        return (
-          <div className="space-y-6 duration-300 max-w-4xl pb-10 animate-fade-in">
-            <div>
-              <h3 className="font-bold text-t16 text-[#2c221e]">步驟 6：配置負面技能</h3>
-              <p className="mt-1 text-t12 text-[#6b5a4b] leading-relaxed">為你的 NPC 配備一個顯著的弱點以換取額外的額度。</p>
-              {/* 「換取額度」原本兌現時沒有任何回饋——額度只反映在左側面板的數字上，
-                  而「(包含負面技能獎勵 +N)」那行寫在步驟 4。所以在這裡把兌現結果說出來。
-                  第二十八輪：`emerald-800` 換成墨階 ＋ `✓`。這是「標記」（已選定），不是成功度。 */}
-              {(state.selectedNegativeSkills || []).length > 0 && (
-                <p className="mt-2 text-t12 text-[#3c2415] font-bold">
-                  ✓ 已選定弱點：定位技能額度 +{(state.selectedNegativeSkills || []).length}（在步驟 4 的「定位技能」可以看到）
-                </p>
-              )}
             </div>
+
+            <div className="pt-6 border-t border-[#d6c7ab] space-y-4">
+              <div>
+                <h4 className="font-bold text-t16 text-[#2c221e]">二、配置負面技能（選配）</h4>
+                <p className="mt-1 text-t12 text-[#6b5a4b] leading-relaxed">為你的 NPC 配備一個顯著的弱點以換取額外的額度。</p>
+                {(state.selectedNegativeSkills || []).length > 0 && (
+                  <p className="mt-2 text-t12 text-[#3c2415] font-bold">
+                    ✓ 已選定弱點：定位技能額度 +{(state.selectedNegativeSkills || []).length}（在步驟 3 的「定位技能」可以看到）
+                  </p>
+                )}
+              </div>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               {NEGATIVE_SKILLS_DATA.map(skill => {
                 const selection = (state.selectedNegativeSkills || []).find(s => s.id === skill.id);
@@ -4276,14 +4404,15 @@ export default function App({
                 );
               })}
             </div>
+            </div>
           </div>
         );
-      case 7:
+      case 6:
         return (
-          <div className="space-y-4 duration-300 max-w-3xl pb-10 animate-fade-in">
+          <div className="space-y-6 duration-300 max-w-3xl pb-10 animate-fade-in">
             <div>
-              <h3 className="font-bold text-t16 text-[#2c221e]">步驟 7：設定稱呼與特質</h3>
-              <p className="mt-1 text-t12 text-[#6b5a4b] leading-relaxed">為你的 NPC 起個名字，並設定頭像、特質與背景故事。</p>
+              <h3 className="font-bold text-t16 text-[#2c221e]">步驟 6：命名、特質與戰術</h3>
+              <p className="mt-1 text-t12 text-[#6b5a4b] leading-relaxed">為你的 NPC 起個名字，設定頭像、特質與背景故事，並寫下戰鬥中的行動輪替。</p>
             </div>
             <div className="bg-[#fffdf9] p-6 rounded border border-[#d6c7ab] space-y-5">
               <div>
@@ -4506,17 +4635,18 @@ export default function App({
                 </div>
               )}
             </div>
-          </div>
-        );
-      case 8:
-        return (
-          <div className="space-y-4 duration-300 max-w-3xl pb-10 animate-fade-in">
-            <div>
-              <h3 className="font-bold text-t16 text-[#2c221e]">步驟 8：戰術與行動</h3>
-              <p className="mt-1 text-t12 text-[#6b5a4b] leading-relaxed">最後決定 NPC 的戰術。</p>
-            </div>
-            <div className="bg-[#fffdf9] p-4 rounded border border-[#d6c7ab] mb-6">
-              <textarea className="w-full bg-[#fffdf9] border border-[#d6c7ab] rounded p-3 text-[#2c221e] outline-none h-48 resize-none focus:border-[#3c2415] text-sm leading-relaxed font-medium" value={state.tactics || ""} onChange={e => setState({ ...state, tactics: e.target.value })} placeholder="描述這個 NPC 在戰鬥中會怎麼行動。例如：優先攻擊施法者；血量低於一半時退到後排，改用遠程攻擊。" />
+
+            <div className="bg-[#fffdf9] p-6 rounded border border-[#d6c7ab] space-y-3">
+              <div>
+                <h4 className="font-bold text-t14 text-[#2c221e]">戰術與行動輪替</h4>
+                <p className="mt-0.5 text-t12 text-[#6b5a4b]">描述這個 NPC 在戰鬥中會怎麼行動或循環出招。</p>
+              </div>
+              <textarea
+                className="w-full bg-[#fffdf9] border border-[#d6c7ab] rounded p-3 text-[#2c221e] outline-none h-40 resize-none focus:border-[#3c2415] text-sm leading-relaxed font-medium"
+                value={state.tactics || ""}
+                onChange={e => setState({ ...state, tactics: e.target.value })}
+                placeholder="描述這個 NPC 在戰鬥中會怎麼行動。例如：優先攻擊施法者；血量低於一半時退到後排，改用遠程攻擊。"
+              />
             </div>
           </div>
         );
@@ -4769,59 +4899,106 @@ export default function App({
               </div>
             ) : (
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
-                {filteredLibrary.map(npc => (
-                  <div key={npc.id} className="bg-[#fffdf9] border border-[#d6c7ab] rounded overflow-hidden shadow-md flex flex-col group hover:border-[#3c2415] transition-all hover:shadow-lg">
-                    <div className="h-32 bg-[#f4ebd9] relative flex items-center justify-center border-b border-[#d6c7ab] overflow-hidden">
-                      {npc.avatarBase64 ? (
-                        <img
-                          src={npc.avatarBase64}
-                          className="w-full h-full opacity-80 group-hover:opacity-100 transition-opacity duration-500 pixelated"
-                          style={{
-                            imageRendering: 'pixelated',
-                            objectFit: npc.avatarFit || 'cover',
-                            transform: `translate(${npc.avatarOffsetX || 0}px, ${npc.avatarOffsetY || 0}px) scale(${npc.avatarScale || 1})`,
-                            transformOrigin: 'center center'
-                          }}
-                        />
-                      ) : (
-                        <ImageIcon size={32} className="text-[#7c6a58]" />
-                      )}
-                      <div className="absolute top-2 right-2 flex gap-1">
-                        <span className="bg-[#fffdf9]/90 text-[#a63d40] text-t10 font-bold px-2 py-0.5 rounded border border-[#d6c7ab]">Lv. {npc.level}</span>
+                {filteredLibrary.map(npc => {
+                  const summary = getNpcCardSummary(npc);
+                  const LibRoleIcon = ROLE_ICONS[npc.role] || ROLE_DESCRIPTIONS[npc.role]?.Icon;
+                  const crisisHp = Math.floor((summary.stats.HP || 0) / 2);
+                  return (
+                    <div
+                      key={npc.id}
+                      data-testid={`npc-library-card-${npc.id}`}
+                      className="bg-[#fffdf9] border border-[#d6c7ab] rounded overflow-hidden flex flex-col group hover:border-[#3c2415] transition-all"
+                    >
+                      {/* 頂部主題色條（與玩家名冊卡對齊） */}
+                      <div className="h-1.5 w-full" style={{ backgroundColor: currentTheme.accent }} />
+                      <div className="h-28 bg-[#f4ebd9] relative flex items-center justify-center border-b border-[#d6c7ab] overflow-hidden">
+                        {npc.avatarBase64 ? (
+                          <img
+                            src={npc.avatarBase64}
+                            alt={npc.name || 'NPC'}
+                            className="w-full h-full opacity-85 group-hover:opacity-100 transition-opacity duration-300 pixelated"
+                            style={{
+                              imageRendering: 'pixelated',
+                              objectFit: npc.avatarFit || 'cover',
+                              transform: `translate(${npc.avatarOffsetX || 0}px, ${npc.avatarOffsetY || 0}px) scale(${npc.avatarScale || 1})`,
+                              transformOrigin: 'center center'
+                            }}
+                          />
+                        ) : (
+                          <ImageIcon size={30} className="text-[#7c6a58]" />
+                        )}
+                        <div className="absolute top-2 right-2 flex gap-1">
+                          <span className="bg-[#fffdf9]/95 text-[#a63d40] text-t10 font-bold px-2 py-0.5 rounded border border-[#d6c7ab]">Lv. {npc.level}</span>
+                        </div>
+                      </div>
+                      <div className="p-4 flex-1 flex flex-col gap-3">
+                        <div>
+                          <h3 className="text-lg font-bold text-[#3c2415] truncate">{npc.name || "未知實體"}</h3>
+                          <p className="text-t12 text-[#6b5a4b] font-bold tracking-wider mt-0.5 flex items-center gap-1.5 flex-wrap">
+                            <span>【{npc.rank}】</span>
+                            {LibRoleIcon && <LibRoleIcon className="w-3.5 h-3.5 text-[#3c2415] shrink-0 inline" />}
+                            <span>{npc.role}</span>
+                            {summary.speciesName && <span className="text-[#7c6a58] font-normal">· {summary.speciesName}</span>}
+                          </p>
+                          <div className="flex flex-wrap gap-1.5 mt-2">
+                            <span className={`text-t10 font-bold px-1.5 py-0.5 rounded border ${
+                              npc.isFreeModeEnabled
+                                ? 'bg-[#f9f5eb] text-[#8c2d36] border-[#a63d40]/50'
+                                : 'bg-[#f9f5eb] text-[#3c2415] border-[#d6c7ab]'
+                            }`}>
+                              {npc.isFreeModeEnabled ? '自由模式' : '嚴謹模式'}
+                            </span>
+                            <span className="text-t10 px-1.5 py-0.5 rounded border border-[#d6c7ab] bg-[#f9f5eb] text-[#6b5a4b] truncate max-w-[160px]">
+                              {summary.vulnerabilities.length > 0 ? `弱：${summary.vulnerabilities.join('・')}` : '無弱點'}
+                            </span>
+                          </div>
+                        </div>
+
+                        {/* 核心數值摘要條（對齊玩家名冊卡 4 格） */}
+                        <div className="grid grid-cols-4 gap-1.5 text-center bg-[#f9f5eb] border border-[#e8dcc4] rounded p-2 text-t11">
+                          <div>
+                            <div className="text-[#6b5a4b] text-t10">HP</div>
+                            <div className="font-black text-[#8c2d36]">{summary.stats.HP}</div>
+                            <div className="text-t10 text-[#6b5a4b]">危{crisisHp}</div>
+                          </div>
+                          <div>
+                            <div className="text-[#6b5a4b] text-t10">MP</div>
+                            <div className="font-black text-[#3c2415]">{summary.stats.MP}</div>
+                          </div>
+                          <div>
+                            <div className="text-[#6b5a4b] text-t10">防 / 魔</div>
+                            <div className="font-black text-[#2c221e]">{summary.stats.Def}/{summary.stats.MDef}</div>
+                          </div>
+                          <div>
+                            <div className="text-[#6b5a4b] text-t10">先攻</div>
+                            <div className="font-black text-[#2c221e]">{summary.stats.Init}</div>
+                          </div>
+                        </div>
+
+                        <div className="mt-auto flex flex-wrap gap-1.5">
+                          <button onClick={() => { setState(npc); setActiveMainTab('build'); }} className="flex-1 bg-[#f4ebd9] hover:bg-[#e8dcc4] text-[#3c2415] py-1.5 px-2 rounded text-xs font-bold flex justify-center items-center gap-1 transition-colors border border-[#d6c7ab] cursor-pointer"><Edit3 size={13} /> 編輯</button>
+                          <button onClick={() => { setState(npc); setActiveMainTab('preview'); }} className="flex-1 bg-[#f4ebd9] hover:bg-[#e8dcc4] text-[#3c2415] py-1.5 px-2 rounded text-xs font-bold flex justify-center items-center gap-1 transition-colors border border-[#d6c7ab] cursor-pointer"><Eye size={13} /> 預覽</button>
+                          <button onClick={() => handleDuplicateNpc(npc)} className="bg-[#f4ebd9] hover:bg-[#e8dcc4] text-[#3c2415] px-2.5 py-1.5 rounded text-xs font-bold flex justify-center items-center gap-1 transition-colors border border-[#d6c7ab] cursor-pointer" title={`複製「${npc.name || "未知實體"}」`} aria-label={`複製「${npc.name || "未知實體"}」`}><Copy size={13} /> 複製</button>
+                          <button onClick={() => handleExportJSON(npc)} className="bg-[#f4ebd9] hover:bg-[#e8dcc4] text-[#3c2415] px-2.5 py-1.5 rounded transition-colors border border-[#d6c7ab] flex justify-center items-center cursor-pointer" title={`匯出「${npc.name || "未知實體"}」的 JSON 存檔`} aria-label={`匯出「${npc.name || "未知實體"}」的 JSON 存檔`}><Download size={14} /></button>
+                          <button onClick={() => handleSendToCombat(npc)} className="bg-[#f4ebd9] hover:bg-[#e8dcc4] text-[#8c2d36] px-2.5 py-1.5 rounded text-xs font-bold flex justify-center items-center gap-1 transition-colors border border-[#8c2d36]/50 cursor-pointer" title="推入戰鬥房間"><GiCrossedSwords size={13} /> 入戰</button>
+                          <button onClick={() => {
+                            if (window.confirm(`確定要刪除「${npc.name || "未知實體"}」嗎？此操作無法復原。`)) {
+                              setLibrary(prev => {
+                                let newLib = prev.filter(n => n.id !== npc.id);
+                                newLib = newLib.map(n => ({
+                                  ...n,
+                                  linkedNpcs: (n.linkedNpcs || []).filter(id => id !== npc.id)
+                                }));
+                                return newLib;
+                              });
+                              showToast(`已刪除「${npc.name || "未知實體"}」`);
+                            }
+                          }} title={`刪除「${npc.name || "未知實體"}」`} aria-label={`刪除「${npc.name || "未知實體"}」`} className="bg-[#f9f5eb] hover:bg-[#f4ebd9] text-[#8c2d36] px-2.5 py-1.5 rounded transition-colors border border-[#8c2d36]/30 cursor-pointer"><Trash2 size={14} /></button>
+                        </div>
                       </div>
                     </div>
-                    <div className="p-4 flex-1 flex flex-col">
-                      <h3 className="text-xl font-bold text-[#3c2415] mb-1 truncate drop-shadow-sm">{npc.name || "未知實體"}</h3>
-                      <p className="text-xs text-[#6b5a4b] font-bold tracking-wider mb-5 flex items-center gap-1.5">
-                        <span className="text-[#6b5a4b]">【{npc.rank}】</span>
-                        {(() => {
-                          const LibRoleIcon = ROLE_ICONS[npc.role] || ROLE_DESCRIPTIONS[npc.role]?.Icon;
-                          return LibRoleIcon ? <LibRoleIcon className="w-3.5 h-3.5 text-[#3c2415] shrink-0 inline" /> : null;
-                        })()}
-                        <span>{npc.role}</span>
-                      </p>
-                      <div className="mt-auto flex gap-2">
-                        <button onClick={() => { setState(npc); setActiveMainTab('build'); }} className="flex-1 bg-[#f4ebd9] hover:bg-[#e8dcc4] text-[#3c2415] py-2 rounded text-sm font-bold flex justify-center items-center gap-1 transition-colors border border-[#d6c7ab]"><Edit3 size={14} /> 編輯</button>
-                        <button onClick={() => { setState(npc); setActiveMainTab('preview'); }} className="flex-1 bg-[#f4ebd9] hover:bg-[#e8dcc4] text-[#3c2415] py-2 rounded text-sm font-bold flex justify-center items-center gap-1 transition-colors border border-[#d6c7ab]"><Eye size={14} /> 預覽</button>
-                        <button onClick={() => handleExportJSON(npc)} className="bg-[#f4ebd9] hover:bg-[#e8dcc4] text-[#3c2415] px-3 py-2 rounded transition-colors border border-[#d6c7ab] flex justify-center items-center" title={`匯出「${npc.name || "未知實體"}」的 JSON 存檔`} aria-label={`匯出「${npc.name || "未知實體"}」的 JSON 存檔`}><Download size={16} /></button>
-                <button onClick={() => handleSendToCombat(npc)} className="bg-[#f4ebd9] hover:bg-[#e8dcc4] text-[#8c2d36] px-3 py-2 rounded text-sm font-bold flex justify-center items-center gap-1 transition-colors border border-[#8c2d36]/50" title="推入戰鬥房間"><GiCrossedSwords size={14} /> 入戰</button>
-                        <button onClick={() => {
-                          if (window.confirm(`確定要刪除「${npc.name || "未知實體"}」嗎？此操作無法復原。`)) {
-                            setLibrary(prev => {
-                              let newLib = prev.filter(n => n.id !== npc.id);
-                              newLib = newLib.map(n => ({
-                                ...n,
-                                linkedNpcs: (n.linkedNpcs || []).filter(id => id !== npc.id)
-                              }));
-                              return newLib;
-                            });
-                            showToast(`已刪除「${npc.name || "未知實體"}」`);
-                          }
-                        }} title={`刪除「${npc.name || "未知實體"}」`} aria-label={`刪除「${npc.name || "未知實體"}」`} className="bg-[#f9f5eb] hover:bg-[#f4ebd9] text-[#8c2d36] px-3 py-2 rounded transition-colors border border-[#8c2d36]/30"><Trash2 size={16} /></button>
-                      </div>
-                    </div>
-                  </div>
-                ))}
+                  );
+                })}
               </div>
             )}
 
@@ -4829,162 +5006,147 @@ export default function App({
         </div>
       )}
 
-      {/* Global Budgets HUD - shows when in build mode with an NPC */}
-      {activeMainTab === 'build' && state && (
-        <>
-          <div className="flex-shrink-0 bg-[#f4ebd9]/95 backdrop-blur border-b border-[#d6c7ab] px-3 py-1.5 flex flex-wrap items-center gap-2">
-            {/* 定位技能 */}
-            {maxRoleSkills > 0 && (
-              <button
-                onClick={() => { setCurrentStep(4); setStep4SubTab('skills'); }}
-                className={`flex items-center gap-1.5 text-t10 font-bold px-2.5 py-1 rounded-full border transition-all hover:border-[#3c2415] ${
-                  usedRoleSkills > maxRoleSkills
-                    ? 'bg-[#f4ebd9] text-[#8c2d36] border-[#8c2d36]'
-                    : usedRoleSkills >= maxRoleSkills
-                    ? 'bg-[#f4ebd9] text-[#3c2415] border-[#3c2415]'
-                    : 'bg-[#f4ebd9] text-[#3c2415] border-[#d6c7ab]'
-                }`}
-                title="點擊前往定位技能配置"
-              >
-                ❖ 定位技能 {usedRoleSkills}/{maxRoleSkills}
-              </button>
-            )}
-            {/* 咒語容量 */}
-            {allSpellbooksToRender.length > 0 && (() => {
-              const usedSpells = allSpellbooksToRender.reduce((s, b) => s + (b.selectedSpells || []).length, 0);
-              const maxSpells = allSpellbooksToRender.reduce((s, b) => s + (b.spellConfig?.capacity || 0), 0);
-              return (
-                <button
-                  onClick={() => { setCurrentStep(4); setStep4SubTab('skills'); }}
-                  className={`flex items-center gap-1.5 text-t10 font-bold px-2.5 py-1 rounded-full border transition-all hover:border-[#3c2415] ${
-                    usedSpells > maxSpells
-                      ? 'bg-[#f4ebd9] text-[#8c2d36] border-[#8c2d36]'
-                      : usedSpells >= maxSpells
-                      ? 'bg-[#f4ebd9] text-[#3c2415] border-[#3c2415]'
-                      : 'bg-[#f4ebd9] text-[#3c2415] border-[#d6c7ab]'
-                  }`}
-                  title="點擊前往咒語配置"
-                >
-                  ✦ 咒語容量 {usedSpells}/{maxSpells}
-                </button>
-              );
-            })()}
-            {/* 屬性相性 (弱點 / 抗性 / 免疫) */}
-            <button
-              onClick={() => { setCurrentStep(4); setStep4SubTab('stats'); }}
-              className="flex items-center gap-1.5 text-t10 font-bold px-2.5 py-1 rounded-full border border-[#d6c7ab] bg-[#f9f5eb] text-[#3c2415] transition-all hover:border-[#3c2415]"
-              title="數字只計算你手動分配的額度；物種自帶的抗性另計、不佔額度。點擊前往相性配置"
-            >
-              <span className="text-t12 font-normal opacity-70">手動</span>
-              ▽ 弱 {currentAffinities.vul} | ▼ 抗 {currentAffinities.res} | ◆ 免 {currentAffinities.imm}
-              {speciesAffinitySummary && (
-                <span className="hidden md:inline ml-1 pl-1.5 border-l border-[#d6c7ab] text-[#6b5a4b] font-normal">
-                  物種：{speciesAffinitySummary}
-                </span>
-              )}
-            </button>
+      {/* 構築頁：頂部一行可折疊規則摘要條 ＋ 左側浮動 4 卡側欄 ＋ 主表單 ＋ 可開關即時預覽抽屜 */}
+      {activeMainTab === 'build' && state && (() => {
+        const spObj = SPECIES_DATA.find(s => s.id === state.selectedSpeciesId);
+        const spMax = spObj?.benefitsConfig?.maxPicks ?? Infinity;
+        const spOver = Math.max(0, (state.speciesConfig?.selectedBenefits || []).length - spMax);
+        const affOver = ['vul', 'res', 'imm', 'abs'].reduce((sum, k) => sum + Math.max(0, (currentAffinities[k] || 0) - (affinityBudgets[k] || 0)), 0);
+        const deviations = getFreeModeDeviations(state, {
+          overBudgetSkillCount,
+          overBudgetAffinityCount: affOver,
+          overSpeciesBenefitCount: spOver,
+        });
+        const usedSpells = allSpellbooksToRender.reduce((s, b) => s + (b.selectedSpells || []).length, 0);
+        const maxSpells = allSpellbooksToRender.reduce((s, b) => s + (b.spellConfig?.capacity || 0), 0);
+        const totalVulCount = (currentAffinities.vul || 0) + Object.values(speciesAffinities || {}).filter(v => v === 'vul').length;
+        const { reminders, stepMeta } = getNpcCompletenessChecks(state, {
+          usedRoleSkills,
+          maxRoleSkills,
+          usedSpells,
+          maxSpells,
+          totalVulCount,
+        });
 
-            {/* 手機／窄螢幕專用自由模式切換藥丸（桌面版已由左側步驟欄底部唯一承擔，避免重複） */}
-            <button
-              type="button"
-              data-testid="hud-free-mode-toggle"
-              onClick={handleFreeModeToggleClick}
-              className={`md:hidden ml-auto flex items-center gap-1.5 text-t11 font-black px-3 py-1 rounded-full border-2 transition-all cursor-pointer ${
-                state.isFreeModeEnabled
-                  ? 'bg-[#a63d40] text-[#fffdf9] border-[#8c3235] hover:bg-[#8c3235]'
-                  : 'bg-[#fffdf9] text-[#3c2415] border-[#3c2415]/60 hover:bg-[#e8dcc4]'
-              }`}
-              title={state.isFreeModeEnabled ? '目前為自由模式，點擊切回嚴謹模式' : '點擊切換至自由模式以解除規則限制'}
-            >
-              {state.isFreeModeEnabled ? <Unlock size={13} /> : <Lock size={13} />}
-              <span>{state.isFreeModeEnabled ? '自由模式中' : '切換自由模式'}</span>
-            </button>
+        return (
+        <>
+          {/* 頂部單行可折疊「Quick Assembly 規則摘要條」（對齊玩家 CreationRulesPanel） */}
+          <div
+            data-testid={state.isFreeModeEnabled ? 'free-mode-banner' : 'npc-rules-summary-bar'}
+            className={`flex-shrink-0 border-b px-4 py-2 text-xs text-[#3c2415] transition-colors ${
+              state.isFreeModeEnabled ? 'bg-[#f9f5eb] border-[#a63d40]/60' : 'bg-[#fffdf9] border-[#d6c7ab]'
+            }`}
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2 min-w-0">
+                <span className={`w-2 h-2 rounded-full shrink-0 ${state.isFreeModeEnabled ? 'bg-[#a63d40]' : 'bg-[#6b5a4b]'}`} aria-hidden="true" />
+                <span className={`font-black shrink-0 ${state.isFreeModeEnabled ? 'text-[#8c2d36]' : 'text-[#3c2415]'}`}>
+                  {state.isFreeModeEnabled ? '自由模式運作中' : 'Quick Assembly 標準規則'}
+                </span>
+                <span className="text-[#6b5a4b] truncate">
+                  {state.isFreeModeEnabled
+                    ? (deviations.length > 0 ? `目前偏離原書：${deviations.join('、')}` : '尚未修改任何超出原書的項目')
+                    : '目前所有數值與額度皆對齊 Bestiary Vol. 1 原書'}
+                </span>
+              </div>
+              <button
+                type="button"
+                data-testid="toggle-balance-guide"
+                onClick={() => setIsBalanceGuideOpen(prev => !prev)}
+                className="px-2.5 py-1 rounded border border-[#d6c7ab] bg-[#fffdf9] hover:bg-[#f4ebd9] text-[#3c2415] font-bold text-t11 transition-colors shrink-0 cursor-pointer"
+              >
+                {isBalanceGuideOpen ? '收合規則與平衡參考 ▴' : '展開規則與平衡參考 ▾'}
+              </button>
+            </div>
+            {isBalanceGuideOpen && (
+              <div data-testid="free-mode-balance-guide" className="mt-2.5 pt-2.5 border-t border-[#d6c7ab] grid grid-cols-1 md:grid-cols-2 gap-2.5 text-t12 leading-relaxed">
+                <div className="bg-[#fffdf9] border border-[#d6c7ab] rounded p-2.5">
+                  <div className="font-black text-[#2c221e] mb-1">原書核心算法（Bestiary Vol. 1）</div>
+                  <p className="text-[#6b5a4b]">HP＝（等級基礎＋定位客製化）× 階級倍率；先攻＝（靈巧＋洞察）÷ 2 ＋ 階級加值；物理弱點與負面技能各贈送 +1 定位技能；少量／大量／巨量依 NPC 等級換算。</p>
+                </div>
+                <div className="bg-[#fffdf9] border border-[#d6c7ab] rounded p-2.5">
+                  <div className="font-black text-[#2c221e] mb-1">自由模式平衡尺度建議</div>
+                  <p className="text-[#6b5a4b]">HP 建議落在標準值 ±20% 內；物防／魔防與先攻調整建議單項不超過 ±2；務必保留至少 1–2 個玩家隊伍可觸及的弱點；單一 NPC 建議不超過 2 個 Boss 技能以免節奏過於繁雜。</p>
+                </div>
+              </div>
+            )}
           </div>
 
-          {/* 自由模式常駐橫幅（僅開啟時顯示，預設精簡一行） */}
-          {state.isFreeModeEnabled && (() => {
-            const spObj = SPECIES_DATA.find(s => s.id === state.selectedSpeciesId);
-            const spMax = spObj?.benefitsConfig?.maxPicks ?? Infinity;
-            const spOver = Math.max(0, (state.speciesConfig?.selectedBenefits || []).length - spMax);
-            const affOver = ['vul', 'res', 'imm', 'abs'].reduce((sum, k) => sum + Math.max(0, (currentAffinities[k] || 0) - (affinityBudgets[k] || 0)), 0);
-            const deviations = getFreeModeDeviations(state, {
-              overBudgetSkillCount,
-              overBudgetAffinityCount: affOver,
-              overSpeciesBenefitCount: spOver,
-            });
-            return (
-              <div data-testid="free-mode-banner" className="flex-shrink-0 bg-[#f9f5eb] border-b-2 border-[#a63d40]/60 px-4 py-2 text-xs text-[#3c2415]">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="flex items-center gap-2 min-w-0">
-                    <Unlock size={14} className="text-[#a63d40] shrink-0" />
-                    <span className="font-black text-[#8c2d36] shrink-0">自由模式運作中</span>
-                    <span className="text-[#6b5a4b] truncate">
-                      {deviations.length > 0 ? `目前偏離原書：${deviations.join('、')}` : '尚未修改任何超出原書的項目'}
-                    </span>
-                  </div>
-                  <div className="flex items-center gap-2 shrink-0">
-                    <button
-                      type="button"
-                      data-testid="toggle-balance-guide"
-                      onClick={() => setIsBalanceGuideOpen(prev => !prev)}
-                      className="px-2.5 py-1 rounded border border-[#d6c7ab] bg-[#fffdf9] hover:bg-[#f4ebd9] text-[#3c2415] font-bold text-t11 transition-colors"
-                    >
-                      {isBalanceGuideOpen ? '收合平衡參考' : '查看平衡參考'}
-                    </button>
+          <div className="flex-1 flex overflow-hidden relative bg-[#fbf7ee]">
+            {/* 桌面左側浮動 4 卡側欄（與玩家 CharacterEditor 同構） */}
+            <aside className="hidden md:flex w-64 bg-[#fbf7ee] border-r border-[#e8dcc4] flex-col gap-3 p-3 overflow-y-auto custom-scrollbar flex-shrink-0">
+              {/* 卡片 1：NPC 身分小卡 ＋ 精簡預算徽章 */}
+              <div data-testid="npc-sidebar-identity" className="shrink-0 rounded border border-[#d6c7ab] bg-[#fffdf9] p-3 overflow-hidden">
+                <div className="h-1.5 -mx-3 -mt-3 mb-2.5 transition-colors" style={{ backgroundColor: currentTheme.accent }} />
+                <div className="flex items-center gap-2.5">
+                  <button
+                    type="button"
+                    onClick={() => setCurrentStep(6)}
+                    className="w-10 h-10 rounded border border-[#d6c7ab] bg-[#f4ebd9] overflow-hidden shrink-0 flex items-center justify-center font-bold text-[#3c2415] cursor-pointer"
+                    title="點擊前往第 6 步設定名稱與頭像"
+                  >
+                    {state.avatarBase64 ? (
+                      <img src={state.avatarBase64} alt={state.name || 'NPC'} className="w-full h-full object-cover pixelated" style={{ imageRendering: 'pixelated' }} />
+                    ) : (
+                      <span>{(state.name || '怪').slice(0, 1)}</span>
+                    )}
+                  </button>
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center justify-between gap-1.5">
+                      <h3 className="font-black text-t14 text-[#2c221e] truncate">{state.name || '新怪物'}</h3>
+                      <span className="text-t10 font-bold px-1.5 py-0.5 rounded bg-[#f4ebd9] text-[#3c2415] border border-[#d6c7ab] shrink-0">Lv {state.level}</span>
+                    </div>
+                    <p className="text-t12 text-[#6b5a4b] truncate mt-0.5">
+                      {[state.rank, spObj?.name, state.role].filter(Boolean).join(' · ')}
+                    </p>
                   </div>
                 </div>
-                {isBalanceGuideOpen && (
-                  <div data-testid="free-mode-balance-guide" className="mt-2.5 pt-2.5 border-t border-[#d6c7ab] grid grid-cols-1 md:grid-cols-2 gap-2.5 text-t12 leading-relaxed">
-                    <div className="bg-[#fffdf9] border border-[#d6c7ab] rounded p-2.5">
-                      <div className="font-black text-[#2c221e] mb-1">數值與體質尺度</div>
-                      <p className="text-[#6b5a4b]">HP 建議落在標準值 ±20% 內；物防／魔防與先攻建議單項不超過 ±2。四維骰子調高一項時，建議調降另一項以維持定位特色。</p>
-                    </div>
-                    <div className="bg-[#fffdf9] border border-[#d6c7ab] rounded p-2.5">
-                      <div className="font-black text-[#2c221e] mb-1">相性與技能尺度</div>
-                      <p className="text-[#6b5a4b]">務必保留至少 1–2 個玩家隊伍可觸及的弱點，避免過多常駐免疫／吸收；單一 NPC 建議不超過 2 個 Boss 技能以免節奏過於繁雜。</p>
-                    </div>
-                  </div>
-                )}
-              </div>
-            );
-          })()}
-
-          <div className="flex-1 flex overflow-hidden relative">
-            {/* 步驟側邊欄 ( md:flex, 手機端隱藏轉為頂部條 ) */}
-            <div className="hidden md:flex w-64 bg-[#f4ebd9] border-r border-[#d6c7ab] flex-col overflow-y-auto custom-scrollbar flex-shrink-0">
-              <div className="p-4 border-b border-[#d6c7ab]">
-                <h2 className="text-xs font-black text-[#6b5a4b] uppercase tracking-wider">建構步驟</h2>
-              </div>
-              <div className="p-2 space-y-1 flex-1">
-                {steps.map((s) => (
+                <div className="mt-2.5 pt-2 border-t border-[#e8dcc4] flex flex-wrap gap-1.5 text-t10">
+                  {maxRoleSkills > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => { setCurrentStep(3); setStep4SubTab('skills'); }}
+                      className={`px-1.5 py-0.5 rounded border font-bold cursor-pointer ${
+                        usedRoleSkills > maxRoleSkills
+                          ? 'bg-[#f9f5eb] text-[#8c2d36] border-[#8c2d36]'
+                          : 'bg-[#f9f5eb] text-[#3c2415] border-[#d6c7ab]'
+                      }`}
+                      title="點擊前往第 3 步定位技能配置"
+                    >
+                      ❖ 技能 {usedRoleSkills}/{maxRoleSkills}
+                    </button>
+                  )}
+                  {maxSpells > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => { setCurrentStep(3); setStep4SubTab('skills'); }}
+                      className={`px-1.5 py-0.5 rounded border font-bold cursor-pointer ${
+                        usedSpells > maxSpells
+                          ? 'bg-[#f9f5eb] text-[#8c2d36] border-[#8c2d36]'
+                          : 'bg-[#f9f5eb] text-[#3c2415] border-[#d6c7ab]'
+                      }`}
+                      title="點擊前往第 3 步咒語配置"
+                    >
+                      ✦ 咒語 {usedSpells}/{maxSpells}
+                    </button>
+                  )}
                   <button
-                    key={s.num}
-                    onClick={() => setCurrentStep(s.num)}
-                    className={`w-full flex items-center justify-between px-3 py-2.5 rounded text-left transition-all ${
-                      currentStep === s.num
-                        ? 'bg-[#fffdf9] text-[#2c221e] font-black border border-[#d6c7ab]'
-                        : 'text-[#6b5a4b] hover:bg-[#e8dcc4] hover:text-[#2c221e]'
-                    }`}
+                    type="button"
+                    onClick={() => { setCurrentStep(3); setStep4SubTab('stats'); }}
+                    className="px-1.5 py-0.5 rounded border border-[#d6c7ab] bg-[#f9f5eb] text-[#3c2415] font-bold cursor-pointer"
+                    title="手動相性額度（物種自帶相性另計）。點擊前往第 3 步相性配置"
                   >
-                    <div className="flex items-center gap-3">
-                      <span
-                        className={`w-6 h-6 rounded-full flex items-center justify-center text-xs font-black ${
-                          currentStep === s.num
-                            ? 'text-white'
-                            : 'bg-[#d6c7ab] text-[#6b5a4b]'
-                        }`}
-                        style={{ backgroundColor: currentStep === s.num ? workshopTheme.accent : undefined }}
-                      >
-                        {s.num}
-                      </span>
-                      <span className="font-bold text-sm tracking-widest whitespace-nowrap">{s.title}</span>
-                    </div>
+                    ▽ 弱 {currentAffinities.vul} · ▼ 抗 {currentAffinities.res} · ◆ 免 {currentAffinities.imm}
                   </button>
-                ))}
+                </div>
               </div>
 
-              {/* 側邊欄底部：規則模式兩段切換卡片 */}
-              <div data-testid="sidebar-rule-mode" className="p-3 m-2 mt-auto rounded border border-[#d6c7ab] bg-[#fffdf9] space-y-2">
+              {/* 卡片 2：規則模式兩段切換卡（全畫面唯一切換入口） */}
+              <div
+                data-testid="sidebar-rule-mode"
+                className="shrink-0 p-3 rounded border bg-[#fffdf9] space-y-2 transition-colors"
+                style={{ borderColor: state.isFreeModeEnabled ? '#a63d40' : '#d6c7ab' }}
+              >
                 <div className="text-t11 font-black text-[#3c2415] tracking-wider flex items-center justify-between">
                   <span>規則模式</span>
                   {state.isFreeModeEnabled ? <Unlock size={13} className="text-[#a63d40]" /> : <Lock size={13} className="text-[#6b5a4b]" />}
@@ -4993,7 +5155,7 @@ export default function App({
                   <button
                     type="button"
                     onClick={() => { if (state.isFreeModeEnabled) handleFreeModeToggleClick(); }}
-                    className={`py-1.5 rounded text-t11 font-black transition-all ${
+                    className={`py-1.5 rounded text-t11 font-black transition-all cursor-pointer ${
                       !state.isFreeModeEnabled
                         ? 'bg-[#fffdf9] text-[#2c221e] border border-[#d6c7ab]'
                         : 'text-[#6b5a4b] hover:text-[#2c221e]'
@@ -5004,7 +5166,7 @@ export default function App({
                   <button
                     type="button"
                     onClick={() => { if (!state.isFreeModeEnabled) handleFreeModeToggleClick(); }}
-                    className={`py-1.5 rounded text-t11 font-black transition-all ${
+                    className={`py-1.5 rounded text-t11 font-black transition-all cursor-pointer ${
                       state.isFreeModeEnabled
                         ? 'bg-[#a63d40] text-[#fffdf9]'
                         : 'text-[#6b5a4b] hover:text-[#2c221e]'
@@ -5014,64 +5176,158 @@ export default function App({
                   </button>
                 </div>
                 <p className="text-t12 text-[#6b5a4b] leading-relaxed">
-                  {state.isFreeModeEnabled ? '已解除規則限制，可自由微調' : '依循原書規則計算額度與數值'}
+                  {state.isFreeModeEnabled
+                    ? '已解除原書限制：可覆寫數值、解鎖物種相性與超選技能。'
+                    : '依循 Bestiary 原書規則計算額度與數值。'}
                 </p>
               </div>
-            </div>
+
+              {/* 卡片 3：構築流程 6 步檢核表（對齊玩家創角流程清單） */}
+              <div data-testid="npc-step-checklist" className="shrink-0 rounded border border-[#d6c7ab] bg-[#fffdf9] p-2 flex flex-col gap-1">
+                <div className="px-2 py-1 flex items-center justify-between gap-2">
+                  <span className="text-t10 font-bold text-[#6b5a4b] tracking-wider">構築流程</span>
+                  <span className="text-t10 text-[#6b5a4b] flex items-center gap-1.5 shrink-0">
+                    <span className="w-1.5 h-1.5 rounded-full bg-[#9c4d16]" aria-hidden="true" />
+                    <span>提醒</span>
+                  </span>
+                </div>
+                {steps.map((s) => {
+                  const active = currentStep === s.num;
+                  const meta = stepMeta[s.num] || { sub: '', status: 'done' };
+                  return (
+                    <button
+                      key={s.num}
+                      type="button"
+                      onClick={() => setCurrentStep(s.num)}
+                      className={`w-full flex items-center justify-between gap-2 px-2.5 py-2 rounded text-left transition-all cursor-pointer ${
+                        active
+                          ? 'text-[#fffdf9] font-black'
+                          : 'text-[#3c2415] hover:bg-[#fbf7ee]'
+                      }`}
+                      style={active ? { backgroundColor: currentTheme.accent } : undefined}
+                    >
+                      <div className="flex items-center gap-2 min-w-0">
+                        <span
+                          className={`w-5 h-5 rounded-full flex items-center justify-center text-t10 font-black shrink-0 ${
+                            active ? 'bg-white/20 text-white' : 'bg-[#f4ebd9] text-[#6b5a4b]'
+                          }`}
+                        >
+                          {s.num}
+                        </span>
+                        <div className="min-w-0">
+                          <div className="text-t12 font-bold leading-tight truncate">{s.title}</div>
+                          <div className={`text-t10 truncate mt-0.5 ${active ? 'text-white/80' : 'text-[#6b5a4b]'}`}>{meta.sub}</div>
+                        </div>
+                      </div>
+                      {meta.status === 'warn' ? (
+                        <span className={`w-2 h-2 rounded-full shrink-0 ${active ? 'bg-white' : 'bg-[#9c4d16]'}`} aria-hidden="true" />
+                      ) : (
+                        <span className={`text-t11 shrink-0 ${active ? 'text-white' : 'text-[#6b5a4b]'}`}>✓</span>
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+
+              {/* 卡片 4：完整度自檢卡（對齊玩家編輯器底部自檢） */}
+              <div data-testid="npc-completeness-card" className="shrink-0 rounded border border-[#d6c7ab] bg-[#f9f5eb] p-3 space-y-1.5">
+                <div className="flex items-center justify-between">
+                  <span className="text-t11 font-black text-[#3c2415]">完整度自檢</span>
+                  <span className={`text-t10 font-bold ${reminders.length === 0 ? 'text-[#3c2415]' : 'text-[#9c4d16]'}`}>
+                    {reminders.length === 0 ? '全數就緒' : `${reminders.length} 項提醒`}
+                  </span>
+                </div>
+                {reminders.length === 0 ? (
+                  <p className="text-t12 text-[#6b5a4b] leading-relaxed">
+                    ✓ 核心數值、物種、弱點與戰術皆已配置完成。
+                  </p>
+                ) : (
+                  <ul className="space-y-1">
+                    {reminders.map((r, idx) => (
+                      <li key={idx}>
+                        <button
+                          type="button"
+                          onClick={() => setCurrentStep(r.step)}
+                          className="text-left text-t12 text-[#6b5a4b] hover:text-[#3c2415] hover:underline leading-relaxed cursor-pointer"
+                        >
+                          ※ {r.text}
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+            </aside>
 
             {/* 主表單與桌面雙欄容器 */}
             <div className="flex-1 flex flex-col relative overflow-hidden bg-[#fbf7ee]">
-              {/* 手機頂部橫向步驟指示條 */}
+              {/* 手機頂部橫向步驟指示條 ＋ 手機專用自由模式切換 */}
               <div className="md:hidden sticky top-0 z-30 backdrop-blur border-b px-3 py-2 flex items-center gap-2 bg-[#f4ebd9] border-[#d6c7ab]">
                 <span className="text-xs font-black tracking-wide shrink-0 text-[#3c2415]">步驟 {currentStep}/{steps.length}</span>
                 <div className="flex-1 rounded-full h-1.5 overflow-hidden bg-[#d6c7ab]">
                   <div className="h-full rounded-full transition-all duration-500 bg-[#a63d40]" style={{ width: `${(currentStep / steps.length) * 100}%` }}></div>
                 </div>
                 <select
-                  className="text-xs font-bold border px-2 py-1 rounded outline-none max-w-[140px] truncate bg-[#fffdf9] border-[#d6c7ab] text-[#3c2415]"
+                  className="text-xs font-bold border px-2 py-1 rounded outline-none max-w-[130px] truncate bg-[#fffdf9] border-[#d6c7ab] text-[#3c2415]"
                   value={currentStep}
                   onChange={e => setCurrentStep(Number(e.target.value))}
                 >
                   {steps.map(s => <option key={s.num} value={s.num}>{s.num}. {s.title}</option>)}
                 </select>
+                <button
+                  type="button"
+                  data-testid="hud-free-mode-toggle"
+                  onClick={handleFreeModeToggleClick}
+                  className={`flex items-center gap-1 text-t10 font-black px-2 py-1 rounded-full border transition-all cursor-pointer shrink-0 ${
+                    state.isFreeModeEnabled
+                      ? 'bg-[#a63d40] text-[#fffdf9] border-[#8c3235]'
+                      : 'bg-[#fffdf9] text-[#3c2415] border-[#3c2415]/60'
+                  }`}
+                  title={state.isFreeModeEnabled ? '目前為自由模式，點擊切回嚴謹模式' : '點擊切換至自由模式'}
+                >
+                  {state.isFreeModeEnabled ? <Unlock size={11} /> : <Lock size={11} />}
+                  <span>{state.isFreeModeEnabled ? '自由' : '嚴謹'}</span>
+                </button>
               </div>
 
-              {/* 可滾動的主內容區 (桌面雙欄 xl+) */}
+              {/* 可滾動的主內容區 (桌面雙欄 xl+，右側預覽抽屜可收合) */}
               <div className="flex-1 overflow-hidden flex">
                 {/* 左半欄：步驟表單 */}
                 <div className="flex-1 overflow-y-auto custom-scrollbar relative">
-                  <div className="mx-auto flex flex-col min-h-full max-w-4xl px-4 py-6 md:px-8 md:py-8 relative xl:max-w-none xl:px-6">
+                  <div className={`mx-auto flex flex-col min-h-full px-4 py-6 md:px-8 md:py-8 relative ${isPreviewDrawerOpen ? 'max-w-4xl xl:max-w-none xl:px-6' : 'max-w-5xl'}`}>
                     {renderStepContent()}
                   </div>
                 </div>
 
-                {/* 右半欄：常駐角色卡預覽 (僅 xl+ 顯示) */}
-                <div className="hidden xl:flex w-[45%] flex-shrink-0 border-l flex-col overflow-y-auto custom-scrollbar bg-[#f4ebd9] border-[#d6c7ab]">
-                  <div className="sticky top-0 z-10 backdrop-blur border-b px-4 py-2 flex items-center gap-2 bg-[#f4ebd9] border-[#d6c7ab]">
-                    <Eye size={14} className="text-[#6b5a4b]" />
-                    <span className="text-xs font-black tracking-widest text-[#3c2415]">即時預覽</span>
-                    <span className="text-t10 ml-auto border px-2 py-0.5 rounded bg-[#fffdf9] border-[#d6c7ab] text-[#3c2415]">修改左側數值，預覽即時同步</span>
+                {/* 右半欄：可開關古典雙線即時預覽抽屜 (xl+ 顯示) */}
+                {isPreviewDrawerOpen && (
+                  <div data-testid="npc-live-preview-drawer" className="hidden xl:flex w-[44%] flex-shrink-0 border-l flex-col overflow-y-auto custom-scrollbar bg-[#f4ebd9] border-[#d6c7ab]">
+                    <div className="sticky top-0 z-10 backdrop-blur border-b px-4 py-2 flex items-center gap-2 bg-[#f4ebd9] border-[#d6c7ab]">
+                      <Eye size={14} className="text-[#6b5a4b]" />
+                      <span className="text-xs font-black tracking-widest text-[#3c2415]">即時預覽</span>
+                      <span className="text-t10 ml-auto border px-2 py-0.5 rounded bg-[#fffdf9] border-[#d6c7ab] text-[#3c2415]">修改左側數值，預覽即時同步</span>
+                    </div>
+                    <div className="px-4 py-4">
+                      {renderCharacterCard()}
+                    </div>
                   </div>
-                  <div className="px-4 py-4">
-                    {renderCharacterCard()}
-                  </div>
-                </div>
+                )}
               </div>
 
               {/* 固定在底部的全局導航按鈕 (除了步驟一保留原樣) */}
               {currentStep !== 1 && (
                 <div className="w-full border-t py-3 shrink-0 z-50 relative shadow-[0_-10px_20px_-10px_rgba(44,34,30,0.1)] bg-[#f4ebd9] border-[#d6c7ab]" style={{ paddingBottom: 'max(0.75rem, env(safe-area-inset-bottom))' }}>
                   <div className="max-w-4xl mx-auto flex justify-between items-center px-4 md:px-8">
-                    <button onClick={prevStep} title="上一步（Alt + ←）" className="flex items-center gap-2 px-5 py-2.5 rounded font-bold transition-all text-sm text-[#3c2415] bg-[#f4ebd9] hover:bg-[#e8dcc4] border border-[#d6c7ab]">
+                    <button onClick={prevStep} title="上一步（Alt + ←）" className="flex items-center gap-2 px-5 py-2.5 rounded font-bold transition-all text-sm text-[#3c2415] bg-[#f4ebd9] hover:bg-[#e8dcc4] border border-[#d6c7ab] cursor-pointer">
                       <ChevronLeft size={16} /> 上一步
                     </button>
 
-                    {currentStep === 8 ? (
-                      <button onClick={() => setActiveMainTab('preview')} className="flex items-center gap-2 px-8 py-2.5 rounded font-bold transition-all shadow-md text-sm text-[#fffdf9] bg-[#a63d40] hover:bg-[#8c3235]">
+                    {currentStep === 6 ? (
+                      <button onClick={() => setActiveMainTab('preview')} className="flex items-center gap-2 px-8 py-2.5 rounded font-bold transition-all shadow-md text-sm text-[#fffdf9] bg-[#a63d40] hover:bg-[#8c3235] cursor-pointer">
                         <Check size={16} /> 預覽角色卡
                       </button>
                     ) : (
-                      <button onClick={nextStep} title="下一步（Alt + →）" className="flex items-center gap-2 px-8 py-2.5 rounded font-bold transition-all shadow-md text-sm text-[#fffdf9] bg-[#a63d40] hover:bg-[#8c3235]">
+                      <button onClick={nextStep} title="下一步（Alt + →）" className="flex items-center gap-2 px-8 py-2.5 rounded font-bold transition-all shadow-md text-sm text-[#fffdf9] bg-[#a63d40] hover:bg-[#8c3235] cursor-pointer">
                         下一步 <ChevronRight size={16} />
                       </button>
                     )}
@@ -5130,7 +5386,8 @@ export default function App({
             </div>
           )}
         </>
-      )}
+        );
+      })()}
 
       {activeMainTab === 'preview' && state && (
         <div className="flex-1 overflow-y-auto bg-[#fbf7ee] custom-scrollbar animate-fade-in">

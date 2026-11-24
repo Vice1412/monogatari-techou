@@ -799,3 +799,101 @@ export const getFreeModeDeviations = (npc, opts = {}) => {
 
   return items;
 };
+
+/**
+ * 複製 NPC 檔案庫條目（純函式）。產生新 ID 與「（副本）」名稱，供檔案庫卡片一鍵複製使用。
+ */
+export const duplicateNpcRecord = (npc) => {
+  if (!npc) return null;
+  const clone = JSON.parse(JSON.stringify(npc));
+  const baseName = (clone.name || '未知實體').trim();
+  clone.id = `npc_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`;
+  clone.name = `${baseName}（副本）`;
+  clone.updatedAt = new Date().toISOString();
+  return clone;
+};
+
+/**
+ * 計算 NPC 檔案庫卡片摘要（純函式）：核心數值、最終弱點清單、物種名稱。
+ */
+export const getNpcCardSummary = (npc) => {
+  if (!npc) return { stats: { HP: 0, MP: 0, Init: 0, Def: 0, MDef: 0 }, vulnerabilities: [], speciesName: '' };
+  const stats = calculateNpcStats(npc);
+  const speciesAffs = getSpeciesAffinities(npc.selectedSpeciesId, npc.speciesConfig);
+  const vulnerabilities = DAMAGE_TYPES.filter(type => {
+    const manual = npc.affinities?.[type];
+    const sp = speciesAffs[type];
+    const eff = npc.isFreeModeEnabled
+      ? (manual && manual !== 'normal' ? manual : (sp || 'normal'))
+      : (sp || manual || 'normal');
+    return eff === 'vul';
+  });
+  const speciesObj = SPECIES_DATA.find(s => s.id === npc.selectedSpeciesId);
+  return {
+    stats,
+    vulnerabilities,
+    speciesName: speciesObj ? speciesObj.name : '',
+  };
+};
+
+/**
+ * 計算 NPC 構築 6 步進度副標與「完整度自檢」提醒（純函式，對齊 Bestiary Vol. 1 p.27 順序）。
+ */
+export const getNpcCompletenessChecks = (npc, ctx = {}) => {
+  if (!npc) return { reminders: [], stepMeta: {} };
+  const {
+    usedRoleSkills = 0,
+    maxRoleSkills = 0,
+    usedSpells = 0,
+    maxSpells = 0,
+    totalVulCount = 0,
+  } = ctx;
+
+  const speciesObj = SPECIES_DATA.find(s => s.id === npc.selectedSpeciesId);
+  const customCount = (npc.skills || []).filter(s => s && typeof s.id === 'string' && s.id.startsWith('custom_')).length;
+  const bossCount = (npc.selectedBossSkills || []).length;
+  const negCount = (npc.selectedNegativeSkills || []).length;
+  const hasRealName = Boolean(npc.name && npc.name.trim() && npc.name.trim() !== '新怪物' && npc.name.trim() !== '未知實體');
+  const hasTactics = Boolean(npc.tactics && npc.tactics.trim());
+
+  const reminders = [];
+  if (!npc.selectedSpeciesId) {
+    reminders.push({ step: 5, text: '尚未選擇物種（卡片將不含物種抗性）。' });
+  }
+  if (!npc.isFreeModeEnabled && totalVulCount === 0) {
+    reminders.push({ step: 3, text: 'Quick Assembly 建議至少設定 1 項弱點。' });
+  }
+  const remainSkills = maxRoleSkills - usedRoleSkills;
+  if (remainSkills > 0) {
+    reminders.push({ step: 3, text: `尚餘 ${remainSkills} 項定位技能額度未使用。` });
+  }
+  const remainSpells = maxSpells - usedSpells;
+  if (remainSpells > 0) {
+    reminders.push({ step: 3, text: `尚餘 ${remainSpells} 項咒語容量未使用。` });
+  }
+  if (!hasRealName || !hasTactics) {
+    reminders.push({ step: 6, text: '建議於第 6 步補上專屬名稱與戰術輪替。' });
+  }
+
+  const step3Parts = [];
+  if (maxRoleSkills > 0) step3Parts.push(`技能 ${usedRoleSkills}/${maxRoleSkills}`);
+  if (customCount > 0) step3Parts.push(`自訂 ${customCount}`);
+  const step3Sub = step3Parts.length > 0 ? step3Parts.join('・') : '相性與基本攻擊';
+  const step3Warn = (!npc.isFreeModeEnabled && totalVulCount === 0) || remainSkills > 0 || remainSpells > 0;
+
+  const step4Parts = [];
+  if (npc.rank === '冠位') step4Parts.push(`冠位 ${bossCount} 項`);
+  if (negCount > 0) step4Parts.push(`負面 ${negCount} 項`);
+  const step4Sub = step4Parts.length > 0 ? step4Parts.join('・') : '選配';
+
+  const stepMeta = {
+    1: { sub: npc.role || '未選擇', status: npc.role ? 'done' : 'warn' },
+    2: { sub: `Lv.${npc.level || 5} ${npc.rank || '小兵'}`, status: 'done' },
+    3: { sub: step3Sub, status: step3Warn ? 'warn' : 'done' },
+    4: { sub: step4Sub, status: 'done' },
+    5: { sub: speciesObj ? speciesObj.name : '尚未選擇', status: speciesObj ? 'done' : 'warn' },
+    6: { sub: hasRealName && hasTactics ? '已完成定型' : '建議補充名稱／戰術', status: hasRealName && hasTactics ? 'done' : 'warn' },
+  };
+
+  return { reminders, stepMeta };
+};

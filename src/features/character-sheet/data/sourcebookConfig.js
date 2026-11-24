@@ -811,11 +811,13 @@ export const ATTRIBUTE_KEYS = Object.freeze(['dex', 'ins', 'mig', 'wlp']);
  * `text-[${hex}]` 不會生成任何 class。護欄 H15 擋「回退成色相令牌」與「四色撞色」，
  * H15-b 擋「再長出第六份拷貝」。
  */
+// 2026-11-22 使用者裁定：四維（DEX/INS/MIG/WLP）並無官方色相語意，不做無意義的
+// 彩虹色區分，統一採書頁深墨 `#2c221e` 以保持版面沉穩與易讀性。
 export const ATTRIBUTE_COLORS = Object.freeze({
-  dex: 'text-[#336327]',
-  ins: 'text-[#216163]',
-  mig: 'text-[#91259d]',
-  wlp: 'text-[#3d458f]'
+  dex: 'text-[#2c221e]',
+  ins: 'text-[#2c221e]',
+  mig: 'text-[#2c221e]',
+  wlp: 'text-[#2c221e]'
 });
 
 /**

@@ -274,28 +274,28 @@ section('E. SSR 介面渲染守門');
     edHtml.includes('title="上移"') && edHtml.includes('title="下移"') && edHtml.includes('title="複製"') && !edHtml.includes('opacity-0 group-hover:opacity-100'));
 
   const freeDraft = makeNpc({ isFreeModeEnabled: true });
-  const step4Html = renderToStaticMarkup(React.createElement(NPCWorkshop, {
+  const step3Html = renderToStaticMarkup(React.createElement(NPCWorkshop, {
     initialDraft: freeDraft,
     initialMainTab: 'build',
-    initialStep: 4,
+    initialStep: 3,
   }));
-  check('步驟 4：側邊欄渲染獨立的「規則模式」切換卡片', step4Html.includes('data-testid="sidebar-rule-mode"'));
-  check('步驟 4：頂部 HUD 自由模式藥丸僅限手機（md:hidden），桌面不與側邊欄重複',
-    step4Html.includes('data-testid="hud-free-mode-toggle"') && /data-testid="hud-free-mode-toggle"[^>]*md:hidden/.test(step4Html));
-  const bannerMatch = step4Html.match(/data-testid="free-mode-banner"[\s\S]*?<\/div><div class="flex-1 flex overflow-hidden/);
+  check('步驟 3：側邊欄渲染獨立的「規則模式」切換卡片', step3Html.includes('data-testid="sidebar-rule-mode"'));
+  check('步驟 3：手機自由模式按鈕位在 md:hidden 手機頂條內，桌面不與側邊欄重複',
+    step3Html.includes('data-testid="hud-free-mode-toggle"') && /md:hidden sticky top-0[\s\S]*?data-testid="hud-free-mode-toggle"/.test(step3Html));
+  const bannerMatch = step3Html.match(/data-testid="free-mode-banner"[\s\S]*?<\/div><div class="flex-1 flex overflow-hidden/);
   const bannerHtml = bannerMatch ? bannerMatch[0] : '';
-  check('步驟 4：自由模式渲染常駐橫幅與查看平衡參考按鈕（橫幅內不再重複放切回按鈕）',
-    step4Html.includes('data-testid="free-mode-banner"') && bannerHtml.includes('查看平衡參考') && !bannerHtml.includes('切回嚴謹模式'));
-  check('步驟 4：自訂能力表單提供「基本攻擊」分類選項',
-    step4Html.includes('data-testid="custom-skill-category"') && step4Html.includes('<option value="attack">基本攻擊</option>'));
+  check('步驟 3：自由模式渲染規則摘要條與展開平衡參考按鈕（橫幅內不再重複放切回按鈕）',
+    step3Html.includes('data-testid="free-mode-banner"') && bannerHtml.includes('展開規則與平衡參考') && !bannerHtml.includes('切回嚴謹模式'));
+  check('步驟 3：自訂能力表單提供「基本攻擊」分類選項',
+    step3Html.includes('data-testid="custom-skill-category"') && step3Html.includes('<option value="attack">基本攻擊</option>'));
 
-  const step8Html = renderToStaticMarkup(React.createElement(NPCWorkshop, {
+  const step6Html = renderToStaticMarkup(React.createElement(NPCWorkshop, {
     initialDraft: freeDraft,
     initialMainTab: 'build',
-    initialStep: 8,
+    initialStep: 6,
   }));
-  check('步驟 8：不再重複出現「立即查看角色卡」與底部「預覽角色卡」兩顆主鈕',
-    step8Html.includes('預覽角色卡') && !step8Html.includes('立即查看角色卡'));
+  check('步驟 6：不再重複出現「立即查看角色卡」與底部「預覽角色卡」兩顆主鈕',
+    step6Html.includes('預覽角色卡') && !step6Html.includes('立即查看角色卡'));
 
   const previewHtml = renderToStaticMarkup(React.createElement(NPCWorkshop, {
     initialDraft: freeDraft,

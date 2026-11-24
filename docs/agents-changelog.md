@@ -9,6 +9,16 @@
 
 ---
 
+*2026-11-22（全站四維色票去彩虹化）：依使用者裁定，四維（`DEX / INS / MIG / WLP`）本身無官方色相語意，不做無意義的綠／青／紫／藍區分；已於單一來源 `src/features/character-sheet/data/sourcebookConfig.js` 將 `ATTRIBUTE_COLORS` 四項統一收斂為書頁深墨 `text-[#2c221e]`（全站 NPC 工坊、角色卡、即時預覽與夥伴卡同步生效），並更新 `tests/uiSystem.test.mjs` H15 護欄。`test:emoji`、`test:uisystem`、`test:npcworkshopui`、`test:ui`（664/664）與 `npm run build`（16.46s）全數通過。*
+
+*2026-11-22（NPC 助手版面細修：側欄防壓縮、步驟 1 橫式寬卡與官方雙列體質表）：依使用者截圖回饋完成三項視覺精修（`NPCWorkshop.jsx`、`CharacterClassicPreviewCard.jsx`、`tests/npcWorkshopUI.test.mjs`、`tests/uiSystem.test.mjs`）：① 左側浮動 4 卡全數補上 `shrink-0` 防止固定視窗高度壓扁身分小卡並補上回歸護欄；② 步驟 1 將 6 個定位快選格移至上排滿寬對齊，中央改為「左標誌＋右大字敘述與 Lv.5 起始體質條」的橫式寬卡、箭頭移出卡外並清除該檔最後 2 處舊漸層；③ NPC 預覽卡、步驟 3 嚴謹模式唯讀數值條與玩家古典雙線預覽卡全面對齊《Fabula Ultima》官方雙列體質模板（第一列四維＋實心紅底 HP／危機＋實心墨底 MP＋先攻，第二列 DEF／M.DEF＋官方九相屬性一字條）。`test:emoji`、`test:npcworkshopui`（73/73）、`test:uisystem`（295/295）、`test:ui`（664/664）與 `npm run build`（18.60s）全數通過。*
+
+*2026-11-22（角色卡與 NPC 助手「各取其長」UI 統一三階段實裝）：依使用者核准之 `implementation_plan.md` 完成「工作台外殼統一採玩家角色卡風格、成品即時預覽統一採 NPC 古典雙線風」全套實裝：
+① NPC 助手工作台外殼與原書 6 步對齊（`NPCWorkshop.jsx`、`npcEngine.js`）：嚴格對齊《Bestiary Vol. 1》Quick Assembly（印刷 p.27）順序收斂為 6 步（1 選擇定位 → 2 等級與階級 → 3 定位配置與能力 → 4 冠位與負面技能 → 5 物種與種族選項〔附回第 3 步調整捷徑〕 → 6 命名、特質與戰術）；左側欄改為與玩家角色卡同構之浮動 4 卡側欄（頂部色條身分小卡＋精簡預算徽章、規則模式兩段卡、帶進度副標與完成勾號／提醒圓點的 6 步檢核表、`getNpcCompletenessChecks` 完整度自檢卡）；頂部改為一行可折疊「Quick Assembly 規則摘要條」（收合顯示標準／偏離摘要，展開檢視原書核心算法與平衡尺度建議）；右側古典雙線即時預覽卡升級為可一鍵收合抽屜（Header `隱藏預覽 / 即時預覽`）。
+② NPC 檔案庫名冊卡統一（`NPCWorkshop.jsx`、`npcEngine.js`）：新增純函式 `duplicateNpcRecord` 與 `getNpcCardSummary`，替每張檔案庫卡片補上頂部 6px 主題色條、規則模式與弱點徽章、HP（危）／MP／物防魔防／先攻 4 格核心數值條與「複製」按鈕，視覺與操作完全對齊玩家冒險者名冊卡。
+③ 玩家角色卡古典雙線即時預覽抽屜（新增 `CharacterClassicPreviewCard.jsx`，接入 `CharacterEditor.jsx`）：於玩家編輯器側欄新增「即時預覽卡」開關（預設收合不搶表單寬度），展開後於右側顯示與 NPC 同款雙線古典羊皮紙預覽卡，同步呈現四維大骰子、HP／危機（`.fu-icon` `w`）／MP／IP／防魔先攻、裝備配置與已習得技能。
+④ 驗證：更新 `tests/npcWorkshopUI.test.mjs`（73/73 通過，含新純函式與 `CharacterClassicPreviewCard` SSR 護欄）、`tests/npcCustomEffects.test.mjs`（37/37 通過）與 `tests/sentinelMigration.test.mjs`（60/60 通過）；`test:emoji`、`test:affinity`、`test:propernouns`、`test:uisystem`（295/295）、`test:npcworkshop`、`test:npcattack`、`test:npcdrag`、`test:ui`（664/664）與 `npm run build`（15.18s）全部通過。*
+
 *2026-11-19（NPC 助手重複按鈕全面清查與收斂）：依使用者回報清除 NPC 工坊同畫面重複控制項：① 嚴謹／自由模式切換移除頂部 Header 舊鈕、步驟 4 唯讀數值條捷徑鈕與自由模式橫幅重複切回鈕，頂部 HUD 藥丸改為 `md:hidden`（僅手機顯示），桌面統一由左側步驟欄底部「規則模式」兩段卡片唯一承擔；② 預覽頁移除重複的「卡片風格」下拉選單（統一由頂部 Header 6 色圓圈切換）；③ 步驟 8 移除內容區底部重複的「立即查看角色卡」（統一由固定底部導航列「預覽角色卡」承擔）。同步於 `tests/npcCustomEffects.test.mjs` 補齊 3 條防重複回歸護欄（37/37 通過），`test:emoji`、`test:npcworkshopui`、`test:uisystem` 與 `npm run build` 皆通過。*
 
 *2026-11-19（NPC 助手全面體檢、Quick Assembly 原書校準、自訂能力擴充與自由模式重設計）：以 GM／玩家視角完整巡檢 NPC 工坊所有自訂效果操作路徑並逐條對照《Bestiary Vol. 1》Quick Assembly（印刷 p.24–74），經使用者裁定與文案預審後完成三批改版：

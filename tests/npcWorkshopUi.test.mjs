@@ -34,7 +34,13 @@ import EditableSkill from '../src/features/npc-workshop/components/EditableSkill
 import ReadOnlySkill from '../src/features/npc-workshop/components/ReadOnlySkill.jsx';
 import FreeModeConfirmModal from '../src/features/npc-workshop/components/FreeModeConfirmModal.jsx';
 import AvatarCropperModal from '../src/features/npc-workshop/components/AvatarCropperModal.jsx';
-import { createNewNPC } from '../src/features/npc-workshop/utils/npcEngine.js';
+import CharacterClassicPreviewCard from '../src/features/character-sheet/components/CharacterClassicPreviewCard.jsx';
+import {
+  createNewNPC,
+  duplicateNpcRecord,
+  getNpcCardSummary,
+  getNpcCompletenessChecks,
+} from '../src/features/npc-workshop/utils/npcEngine.js';
 // F 段（建角草稿讀回）需要注入儲存後端與權威鍵常數：
 // 直接墊一個假 localStorage 會測到「假的 store」，而草稿的洞正是發生在真 store 上。
 import { STORAGE_KEYS } from '../src/data/keys.js';
@@ -230,7 +236,7 @@ RENDER_CASES.forEach(([label, Component, props]) => {
 //   證明不了「版面一模一樣」。真正要搬這 2,100 行時，還需要逐步驟的內容斷言。
 
 lines.push('');
-lines.push('E. 建角流程 8 道步驟（桌機 1280px，測試注入點）');
+lines.push('E. 建角流程 6 道步驟（對齊 Bestiary Vol. 1 p.27，桌機 1280px）');
 
 const renderWizard = (step) => renderToStaticMarkup(React.createElement(NPCWorkshop, {
   setHeaderExtraLeft: () => {},
@@ -243,7 +249,7 @@ const renderWizard = (step) => renderToStaticMarkup(React.createElement(NPCWorks
 
 const stepHtml = {};
 const stepErrors = {};
-for (let step = 1; step <= 8; step += 1) {
+for (let step = 1; step <= 6; step += 1) {
   try {
     stepHtml[step] = renderWizard(step);
   } catch (e) {
@@ -251,7 +257,7 @@ for (let step = 1; step <= 8; step += 1) {
   }
 }
 
-for (let step = 1; step <= 8; step += 1) {
+for (let step = 1; step <= 6; step += 1) {
   const err = stepErrors[step];
   check(
     `第 ${step} 步渲染完成（不拋例外）`,
@@ -260,34 +266,36 @@ for (let step = 1; step <= 8; step += 1) {
   );
 }
 
-// 步驟導覽本身一定在（左側 8 個步驟按鈕）——這是「確實走到建角流程」的證據。
+// 步驟導覽與浮動 4 卡側欄本身一定在——這是「確實走到統一化建角流程」的證據。
 const firstOk = stepHtml[1];
 if (firstOk !== undefined) {
-  check('建角流程外框有渲染（含步驟導覽）', firstOk.includes('建構步驟'), '找不到「建構步驟」');
+  check('建角流程外框有渲染（含構築流程檢核表）', firstOk.includes('構築流程'), '找不到「構築流程」');
+  check('建角流程含頂部 Quick Assembly 規則摘要條', firstOk.includes('data-testid="npc-rules-summary-bar"'), '找不到規則摘要條');
+  check('建角流程含左側身分小卡（且具 shrink-0 防高度壓扁）', /data-testid="npc-sidebar-identity"[^>]*shrink-0/.test(firstOk), '找不到左側身分小卡或缺少 shrink-0');
+  check('建角流程含左側完整度自檢卡', firstOk.includes('data-testid="npc-completeness-card"'), '找不到完整度自檢卡');
+  check('建角流程含右側可開關即時預覽抽屜', firstOk.includes('data-testid="npc-live-preview-drawer"'), '找不到即時預覽抽屜');
   check('建角流程輸出有實質內容（> 2000 字元）', firstOk.length > 2000, `長度 ${firstOk.length}`);
 }
 
 // 每一步都要有實質輸出，且**彼此不同**（若某步渲染成空白，長度會塌掉）。
-for (let step = 1; step <= 8; step += 1) {
+for (let step = 1; step <= 6; step += 1) {
   const html = stepHtml[step];
   if (html === undefined) continue;
   check(`第 ${step} 步輸出有實質內容（> 1500 字元）`, html.length > 1500, `長度 ${html.length}`);
 }
 const distinctCount = new Set(Object.values(stepHtml)).size;
-check('8 道步驟的輸出彼此不同（不是同一份畫面）', distinctCount === 8, `相異輸出數 ${distinctCount}`);
+check('6 道步驟的輸出彼此不同（不是同一份畫面）', distinctCount === 6, `相異輸出數 ${distinctCount}`);
 
-// 逐步驟的內容錨點。這些字串是**機械掃描 8 份輸出後挑出的「只出現在該步」**的文案
-// （不是手挑的、也不是導覽列文字——導覽列在 8 份裡都有，所以不可能被選中）。
-// 它們的作用：若拆檔時某一步的內容被搬掉／漏渲染，該步的錨點會消失，這裡就會紅。
+// 逐步驟的內容錨點（對齊 Bestiary Vol. 1 p.27 順序：1 定位 → 2 等級 → 3 配置與能力 → 4 冠位與負面 → 5 物種 → 6 命名、特質與戰術）。
 const STEP_ANCHORS = [
   [1, '選擇NPC的定位'],
   [2, '分配等級與階級'],
-  [3, '設定物種'],
-  [4, '調整數值與能力'],
-  [5, '規則提醒'],
-  [6, '配置負面技能'],
-  [7, '設定稱呼與特質'],
-  [8, '戰術與行動'],
+  [3, '步驟 3：定位配置與能力'],
+  [4, '步驟 4：冠位與負面技能'],
+  [4, '二、配置負面技能'],
+  [5, '步驟 5：物種與種族選項'],
+  [6, '步驟 6：命名、特質與戰術'],
+  [6, '戰術與行動輪替'],
 ];
 STEP_ANCHORS.forEach(([step, needle]) => {
   const html = stepHtml[step];
@@ -351,11 +359,11 @@ const draftKey = STORAGE_KEYS.npcDraft;
 
 // F1：離開時人在建角頁 → 直接接回同一頁、同一步。
 const restoredBuild = withBackend(
-  { [draftKey]: JSON.stringify({ npc: draftNpc, mainTab: 'build', step: 3, subTab: 'skills' }) },
+  { [draftKey]: JSON.stringify({ npc: draftNpc, mainTab: 'build', step: 5, subTab: 'skills' }) },
   () => renderPlain()
 );
-check('草稿（建角頁離開）→ 回到建角流程而不是檔案庫', restoredBuild.includes('建構步驟'), '找不到「建構步驟」');
-check('草稿記著的步驟被接回（第 3 步「設定物種」）', restoredBuild.includes('設定物種'), '找不到「設定物種」');
+check('草稿（建角頁離開）→ 回到建角流程而不是檔案庫', restoredBuild.includes('構築流程'), '找不到「構築流程」');
+check('草稿記著的步驟被接回（第 5 步「物種與種族選項」）', restoredBuild.includes('步驟 5：物種與種族選項'), '找不到「步驟 5：物種與種族選項」');
 check('接回建角頁時不顯示接續提示條', !restoredBuild.includes(DRAFT_BANNER), '不該出現提示條');
 
 // F2：離開時人在檔案庫 → 停在檔案庫，改由提示條提供選擇。
@@ -404,33 +412,73 @@ check('注入 initialDraft 時草稿內容不出現', !injectedWins.includes('�
 
 // F6：草稿記著的子頁被接回（第 4 步的「數值」頁）。
 const restoredStats = withBackend(
-  { [draftKey]: JSON.stringify({ npc: draftNpc, mainTab: 'build', step: 4, subTab: 'stats' }) },
+  { [draftKey]: JSON.stringify({ npc: draftNpc, mainTab: 'build', step: 3, subTab: 'stats' }) },
   () => renderPlain()
 );
-check('草稿記著的第 4 步子頁被接回（數值頁）', restoredStats.includes('基礎數值與相性'), '找不到「基礎數值與相性」');
+check('草稿記著的第 3 步子頁被接回（數值頁）', restoredStats.includes('基礎數值與相性'), '找不到「基礎數值與相性」');
 
-// ── G. 第 4 步的介面深度（2026-10-22，`docs/decisions.md` §BT）──
-// 使用者的原話是「沒有必要把他們藏得這麼深」。修法是把子頁從三頁收成兩頁、
-// 預設停在能力頁，並讓「基礎攻擊」「咒語書」預設展開。
-// 這裡守的就是「不點任何東西也看得到」——SSR 沒有點擊可言，所以能直接斷言。
+// ── G. 第 3 步的介面深度（2026-10-22，`docs/decisions.md` §BT）──
+// 2026-11-22：對齊 Bestiary Vol. 1 p.27 後，原第 4 步「調整數值與能力」移至第 3 步。
+// 這裡守的仍是「不點任何東西也看得到」。
 
 lines.push('');
-lines.push('G. 第 4 步預設就看得到技能與咒語');
+lines.push('G. 第 3 步預設就看得到技能與咒語');
 
-const step4Default = stepHtml[4] || '';
-check('第 4 步預設顯示「技能・咒語・能力」子頁', step4Default.includes('技能・咒語・能力'), '找不到子頁標籤');
-check('第 4 步預設就看得到「攻擊與技能庫」區塊', step4Default.includes('攻擊與技能庫'), '找不到區塊標題');
-check('第 4 步預設就看得到「咒語與自訂能力」區塊', step4Default.includes('咒語與自訂能力'), '找不到區塊標題');
+const step3Default = stepHtml[3] || '';
+check('第 3 步預設顯示「技能・咒語・能力」子頁', step3Default.includes('技能・咒語・能力'), '找不到子頁標籤');
+check('第 3 步預設就看得到「攻擊與技能庫」區塊', step3Default.includes('攻擊與技能庫'), '找不到區塊標題');
+check('第 3 步預設就看得到「咒語與自訂能力」區塊', step3Default.includes('咒語與自訂能力'), '找不到區塊標題');
 check(
   '「基礎攻擊與核心能力」預設展開（技能卡直接渲染出來）',
-  step4Default.includes('skill-card-'),
+  step3Default.includes('skill-card-'),
   '找不到任何 skill-card'
 );
 check(
   '兩個子頁標籤同時存在（數值／能力）',
-  step4Default.includes('基礎數值與相性') && step4Default.includes('技能・咒語・能力'),
+  step3Default.includes('基礎數值與相性') && step3Default.includes('技能・咒語・能力'),
   '子頁標籤不完整'
 );
+
+// ── H. 統一化新純函式與玩家古典雙線預覽卡 ─────────────────────
+
+lines.push('');
+lines.push('H. 統一化新純函式與玩家古典雙線預覽卡');
+
+const sampleNpc = {
+  ...createNewNPC(),
+  id: 'npc_orig_1',
+  name: '霜焰傀儡',
+  level: 30,
+  rank: '精英',
+  role: '暴徒',
+  selectedSpeciesId: 'sp_construct',
+  affinities: { 電: 'vul', 冰: 'vul' },
+  tactics: '',
+};
+const clonedNpc = duplicateNpcRecord(sampleNpc);
+check('duplicateNpcRecord 產生新 ID 且名稱加「（副本）」', clonedNpc && clonedNpc.id !== sampleNpc.id && clonedNpc.name === '霜焰傀儡（副本）', clonedNpc?.name || '');
+
+const summary = getNpcCardSummary(sampleNpc);
+check('getNpcCardSummary 計算出有效 HP/MP/防禦與弱點清單', summary.stats.HP > 0 && summary.vulnerabilities.includes('電') && summary.vulnerabilities.includes('冰'), JSON.stringify(summary));
+
+const comp = getNpcCompletenessChecks(sampleNpc, { usedRoleSkills: 1, maxRoleSkills: 2, usedSpells: 0, maxSpells: 0, totalVulCount: 2 });
+check('getNpcCompletenessChecks 偵測尚餘定位技能與缺戰術提醒', comp.reminders.length >= 2 && comp.stepMeta[3].status === 'warn' && comp.stepMeta[5].status === 'done', JSON.stringify(comp.reminders));
+
+const pcPreviewHtml = renderToStaticMarkup(React.createElement(CharacterClassicPreviewCard, {
+  character: {
+    name: '艾莉絲',
+    identity: '尋星劍士',
+    theme: '責任',
+    origin: '星穹塔',
+    zenit: 120,
+    attributes: { dex: 8, ins: 10, mig: 6, wlp: 8 },
+    classes: [{ className: '元素使', level: 3, skills: [{ name: '元素魔法', sl: 2 }] }],
+  },
+  stats: { maxHp: 40, crisisThreshold: 20, maxMp: 55, maxIp: 6, def: 11, mdef: 11, init: 0 },
+  theme: { accent: '#a63d40', accentDark: '#5a1e22', border: '#d6c7ab', cardBg: '#fffdf9', subpanelBg: '#f4ebd9', textDark: '#2c221e', textMuted: '#6b5a4b' },
+  mainHandLabel: '精鋼細劍',
+}));
+check('CharacterClassicPreviewCard 可獨立渲染且含古典雙線與四維', pcPreviewHtml.includes('data-testid="pc-classic-preview-card"') && pcPreviewHtml.includes('艾莉絲') && pcPreviewHtml.includes('精鋼細劍') && pcPreviewHtml.includes('元素魔法'), `長度 ${pcPreviewHtml.length}`);
 
 
 // ── 輸出 ──────────────────────────────────────────────────────

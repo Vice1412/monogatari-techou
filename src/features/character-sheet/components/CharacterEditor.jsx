@@ -8,7 +8,8 @@ import {
   ChevronDown,
   SlidersHorizontal,
   Play,
-  Check
+  Check,
+  Eye
 } from 'lucide-react';
 import {
   GiSparkles,
@@ -40,6 +41,7 @@ import { renderTextWithAffinities } from '../../../components/ui/FUIcon';
 import TermHint from '../../../components/ui/TermHint';
 import { TERMS } from '../data/glossary';
 import IdentityTablesModal from './IdentityTablesModal';
+import CharacterClassicPreviewCard from './CharacterClassicPreviewCard';
 import AttributeMatrixPicker from './AttributeMatrixPicker';
 import ClassSkillCard from './ClassSkillCard';
 import ClassPickerModal from './ClassPickerModal';
@@ -154,7 +156,9 @@ export default function CharacterEditor({
   initialTab = 1,
   // 同團的其他角色（底力技的「不得有兩名以上角色擁有相同觸發／效果」需要看得到隊友）。
   // 不傳就是空陣列：此時底力技區塊完全正常，只是沒有「隊友已選」的提示。
-  roster = []
+  roster = [],
+  // SSR 護欄用：允許測試展開右側「古典雙線即時預覽抽屜」；生產端預設收合不搶表單寬度。
+  defaultPreviewOpen = false
 }) {
   // 分頁編號一定要是合法數字。這裡是最後一道防線：
   // 曾經有一次呼叫端寫成 `onClick={onOpenEditor}`，React 就把**點擊事件物件**當成分頁編號傳進來，
@@ -168,6 +172,7 @@ export default function CharacterEditor({
   const [isPresetsModalOpen, setIsPresetsModalOpen] = useState(false);
   const [isValidationModalOpen, setIsValidationModalOpen] = useState(false);
   const [isIdentityModalOpen, setIsIdentityModalOpen] = useState(false);
+  const [isPreviewDrawerOpen, setIsPreviewDrawerOpen] = useState(Boolean(defaultPreviewOpen));
   const [isCardPreviewModalOpen, setIsCardPreviewModalOpen] = useState(false);
   // 舊譯名（負疚／職責）先正規化成官方主題名，否則舊卡的選單會落在「自訂」那一側
   const [isCustomTheme, setIsCustomTheme] = useState(() => !CANONICAL_THEMES.includes(normalizeTheme(character?.theme)) && Boolean(character?.theme));
@@ -1186,6 +1191,25 @@ export default function CharacterEditor({
             className="rounded border shadow-e1 p-2.5 flex flex-col gap-2 transition-colors"
             style={{ backgroundColor: theme.cardBg, borderColor: theme.border }}
           >
+
+            {/* 右側古典雙線即時預覽抽屜開關（預設收合，需要邊填邊看時一鍵展開） */}
+            <button
+              type="button"
+              data-testid="toggle-pc-preview-drawer"
+              onClick={() => setIsPreviewDrawerOpen(prev => !prev)}
+              className="w-full text-left px-3 py-2 rounded border transition-all shadow-e1 hover:opacity-90 cursor-pointer"
+              style={{
+                borderColor: isPreviewDrawerOpen ? theme.accent : theme.border,
+                color: isPreviewDrawerOpen ? '#fffdf9' : theme.textDark,
+                backgroundColor: isPreviewDrawerOpen ? theme.accent : theme.cardBg
+              }}
+              title="在右側展開與 NPC 同款的古典雙線即時預覽卡，修改左側時同步更新"
+            >
+              <span className="flex items-center gap-1.5 text-xs font-bold">
+                <Eye className="w-3.5 h-3.5 shrink-0" />
+                <span>{isPreviewDrawerOpen ? '隱藏預覽卡' : '即時預覽卡'}</span>
+              </span>
+            </button>
 
             {/* 卡片預覽：唯讀。標籤說的是「你來這裡做什麼」，不是內部概念——
                 舊的「查看角色卡／進入跑團卡」對新玩家來說兩個都一樣。 */}
@@ -2605,6 +2629,38 @@ export default function CharacterEditor({
             </div>
           </div>
         </div>
+
+        {/* ==================== 右側古典雙線即時預覽抽屜（預設收合） ==================== */}
+        {isPreviewDrawerOpen && (
+          <aside
+            data-testid="pc-live-preview-drawer"
+            className="w-full xl:w-[380px] shrink-0 xl:sticky xl:top-4 space-y-2"
+          >
+            <div className="flex items-center justify-between px-1 text-t11 font-bold" style={{ color: theme.textMuted }}>
+              <span className="flex items-center gap-1.5">
+                <Eye className="w-3.5 h-3.5" />
+                即時預覽（古典雙線風）
+              </span>
+              <button
+                type="button"
+                onClick={() => setIsPreviewDrawerOpen(false)}
+                className="underline hover:opacity-80 cursor-pointer"
+              >
+                收合
+              </button>
+            </div>
+            <CharacterClassicPreviewCard
+              character={character}
+              stats={stats}
+              theme={theme}
+              mainHandLabel={mainHandLabel}
+              offHandLabel={offHandLabel}
+              armorLabel={armorLabel}
+              accessoryLabel={accessoryLabel}
+              mainWeaponEval={mainWeaponEval}
+            />
+          </aside>
+        )}
       </div>
 
       {/* Character Card View Modal（抽成元件，跑團面板也能開同一個） */}

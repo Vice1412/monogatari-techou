@@ -592,7 +592,6 @@ const GRAD_OK = new Map([
   ['src/components/book/BookCoverHub.jsx', 2], // 布紋（3.5% 墨）＋書脊縫線（紙階）
   ['src/components/book/BookPageFlipOverlay.jsx', 1], // 翻頁遮罩的紙色暈影
   ['src/features/character-sheet/components/TechnosphereBead.jsx', 3], // 珠子的內陰影／高光／柱面
-  ['src/features/npc-workshop/NPCWorkshop.jsx', 2], // 羊皮紙髮絲線 ＋ hover 光掃
   ['src/index.css', 1], // 只剩皮革封面；第三十八輪刪掉 body 的兩條 3%（那是琥珀與書頁棕的 rgba）
 ]);
 
@@ -1600,9 +1599,11 @@ check(
 );
 
 const attr15Hexes = ATTR_FOUR.map((k) => attrColours.get(k));
+// 2026-11-22 使用者裁定：四維本身沒有官方色相語意，不做無意義的顏色區分，
+// 統一收斂為書頁深墨 `#2c221e`（仍維持單一來源 `ATTRIBUTE_COLORS`）。
 check(
-  '四屬性四色兩兩不同（身份必須一對一）',
-  new Set(attr15Hexes.filter(Boolean)).size === 4,
+  '四屬性色票統一為書頁深墨（不做無意義色相區分）',
+  new Set(attr15Hexes.filter(Boolean)).size === 1 && attr15Hexes[0] === '#2c221e',
   `${new Set(attr15Hexes.filter(Boolean)).size} 色／4 個身份　${attr15Hexes.join(' ')}`
 );
 
@@ -1682,47 +1683,18 @@ const hueGap = (a, b) => {
   return d > 180 ? 360 - d : d;
 };
 
-// H15-e. 避開強調色的家族。`#a63d40`（強調）／`#8c2d36`（危險紅）／`#76252d`（強調 hover）
-// 三個都在同一個紅色家族裡；屬性色一旦靠近，使用者就分不出「這是屬性」與「這裡可以按」。
+// H15-e. 避開強調色與彩虹色相：四屬性統一採無彩色／深墨，不得與強調色同值。
 const ACCENT_FAMILY = ['#a63d40', '#8c2d36', '#76252d'];
 const attrAccentClash = [];
 for (const [key, hex] of ATTR_FOUR.map((k) => [k, attrColours.get(k)])) {
   for (const acc of ACCENT_FAMILY) {
     if (hex === acc) attrAccentClash.push(`${key} 與 ${acc} 同值`);
-    else if (hueGap(hueOf(hex), hueOf(acc)) < 20) attrAccentClash.push(`${key} ${hex} 距 ${acc} 僅 ${hueGap(hueOf(hex), hueOf(acc)).toFixed(0)}°`);
   }
 }
 check(
-  '四屬性色票避開強調色家族（≥ 20° 且不得同值）',
+  '四屬性色票避開強調色家族（不得同值）',
   attrAccentClash.length === 0,
-  attrAccentClash.length ? `${attrAccentClash.length} 處：${attrAccentClash[0]}` : '0 處／四色都不在紅色家族'
-);
-
-// H15-f. 與九相的距離。兩組身份集會在 NPC 工坊的同一張卡上相遇，色相太近就等於同一個身份。
-// 例外只准靠**飽和度**分開（九相自己就有兩組登記例外：光↔土 16°、冰↔物理 6°），
-// 所以判準是「≥ 20°，或飽和度差 ≥ 20」——不是單純的「≥ 20°」。
-const satOf = (hex) => {
-  const [r, g, b] = toRgb(hex);
-  const max = Math.max(r, g, b);
-  const min = Math.min(r, g, b);
-  const d = max - min;
-  if (!d) return 0;
-  const l = (max + min) / 2;
-  return d / (1 - Math.abs(2 * l - 1));
-};
-const attrNineClash = [];
-for (const [key, hex] of ATTR_FOUR.map((k) => [k, attrColours.get(k)])) {
-  for (const [label, nineHex] of fuiByLabel.entries()) {
-    if (!FUI_NINE.includes(label)) continue;
-    const g = hueGap(hueOf(hex), hueOf(nineHex[0]));
-    const ds = Math.abs(satOf(hex) - satOf(nineHex[0])) * 100;
-    if (g < 20 && ds < 20) attrNineClash.push(`${key} ↔ ${label}：${g.toFixed(0)}°／Δs ${ds.toFixed(0)}`);
-  }
-}
-check(
-  '四屬性與九相的距離 ≥ 20° 或 Δs ≥ 20',
-  attrNineClash.length === 0,
-  attrNineClash.length ? `${attrNineClash.length} 組太近：${attrNineClash[0]}` : '0 組／4 色 × 9 相都分得開'
+  attrAccentClash.length ? `${attrAccentClash.length} 處：${attrAccentClash[0]}` : '0 處／四屬性皆為中性深墨'
 );
 
 // H16. 相性狀態（第二十二輪）：**狀態不是身份，是序**。
