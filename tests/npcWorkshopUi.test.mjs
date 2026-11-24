@@ -40,6 +40,8 @@ import {
   duplicateNpcRecord,
   getNpcCardSummary,
   getNpcCompletenessChecks,
+  buildStep3Stations,
+  resolveActiveStep3Station,
 } from '../src/features/npc-workshop/utils/npcEngine.js';
 // F 段（建角草稿讀回）需要注入儲存後端與權威鍵常數：
 // 直接墊一個假 localStorage 會測到「假的 store」，而草稿的洞正是發生在真 store 上。
@@ -63,9 +65,9 @@ if (typeof globalThis.window === 'undefined') {
   globalThis.window = {
     innerWidth: 1280,
     innerHeight: 800,
-    addEventListener: () => {},
-    removeEventListener: () => {},
-    matchMedia: () => ({ matches: false, addEventListener: () => {}, removeEventListener: () => {} }),
+    addEventListener: () => { },
+    removeEventListener: () => { },
+    matchMedia: () => ({ matches: false, addEventListener: () => { }, removeEventListener: () => { } }),
     confirm: () => false,
     getComputedStyle: () => ({ getPropertyValue: () => '' }),
   };
@@ -73,20 +75,20 @@ if (typeof globalThis.window === 'undefined') {
 if (typeof globalThis.document === 'undefined') {
   globalThis.document = {
     activeElement: null,
-    createElement: () => ({ style: {}, appendChild: () => {}, removeChild: () => {}, setAttribute: () => {} }),
+    createElement: () => ({ style: {}, appendChild: () => { }, removeChild: () => { }, setAttribute: () => { } }),
     getElementById: () => null,
-    addEventListener: () => {},
-    removeEventListener: () => {},
-    body: { appendChild: () => {}, removeChild: () => {} },
-    head: { appendChild: () => {} },
+    addEventListener: () => { },
+    removeEventListener: () => { },
+    body: { appendChild: () => { }, removeChild: () => { } },
+    head: { appendChild: () => { } },
   };
 }
 
 const renderWorkshop = (width) => {
   globalThis.window.innerWidth = width;
   return renderToStaticMarkup(React.createElement(NPCWorkshop, {
-    setHeaderExtraLeft: () => {},
-    setHeaderExtraRight: () => {},
+    setHeaderExtraLeft: () => { },
+    setHeaderExtraRight: () => { },
     onSubNavChange: null,
   }));
 };
@@ -165,7 +167,7 @@ if (mobileError === null) {
 lines.push('');
 lines.push('C. 抽出的獨立元件逐個渲染');
 
-const noop = () => {};
+const noop = () => { };
 
 const mockSkill = {
   id: 's_test', libId: 's_test', originalName: '測試技能', customName: undefined,
@@ -239,8 +241,8 @@ lines.push('');
 lines.push('E. 建角流程 6 道步驟（對齊 Bestiary Vol. 1 p.27，桌機 1280px）');
 
 const renderWizard = (step) => renderToStaticMarkup(React.createElement(NPCWorkshop, {
-  setHeaderExtraLeft: () => {},
-  setHeaderExtraRight: () => {},
+  setHeaderExtraLeft: () => { },
+  setHeaderExtraRight: () => { },
   onSubNavChange: null,
   initialDraft: createNewNPC(),
   initialMainTab: 'build',
@@ -347,8 +349,8 @@ const withBackend = (entries, fn) => {
 };
 
 const renderPlain = (props = {}) => renderToStaticMarkup(React.createElement(NPCWorkshop, {
-  setHeaderExtraLeft: () => {},
-  setHeaderExtraRight: () => {},
+  setHeaderExtraLeft: () => { },
+  setHeaderExtraRight: () => { },
   onSubNavChange: null,
   ...props,
 }));
@@ -410,33 +412,61 @@ const injectedWins = withBackend(
 check('注入的 initialDraft 不被真實草稿覆蓋', injectedWins.includes('注入體'), '找不到「注入體」');
 check('注入 initialDraft 時草稿內容不出現', !injectedWins.includes('草稿測試體'), '出現了草稿內容');
 
-// F6：草稿記著的子頁被接回（第 4 步的「數值」頁）。
+// F6：舊草稿帶 `subTab: 'stats'` 讀回第 3 步時，仍可正常渲染單頁長卷與相性區。
 const restoredStats = withBackend(
   { [draftKey]: JSON.stringify({ npc: draftNpc, mainTab: 'build', step: 3, subTab: 'stats' }) },
   () => renderPlain()
 );
-check('草稿記著的第 3 步子頁被接回（數值頁）', restoredStats.includes('基礎數值與相性'), '找不到「基礎數值與相性」');
+check('舊草稿帶 subTab 讀回第 3 步時正常渲染相性與地鐵進度條', restoredStats.includes('data-testid="step3-metro-rail"') && restoredStats.includes('屬性相性配置'), '找不到地鐵進度條或相性區');
 
-// ── G. 第 3 步的介面深度（2026-10-22，`docs/decisions.md` §BT）──
-// 2026-11-22：對齊 Bestiary Vol. 1 p.27 後，原第 4 步「調整數值與能力」移至第 3 步。
-// 這裡守的仍是「不點任何東西也看得到」。
+// ── G. 第 3 步單頁長卷與地鐵站點進度條（2026-11-24）──
+// 廢除左右子分頁與嚴謹模式唯讀基礎數值盒，改為單一連續長卷＋頂部吸頂地鐵進度條。
 
 lines.push('');
-lines.push('G. 第 3 步預設就看得到技能與咒語');
+lines.push('G. 第 3 步單頁長卷與地鐵站點進度條');
 
 const step3Default = stepHtml[3] || '';
-check('第 3 步預設顯示「技能・咒語・能力」子頁', step3Default.includes('技能・咒語・能力'), '找不到子頁標籤');
-check('第 3 步預設就看得到「攻擊與技能庫」區塊', step3Default.includes('攻擊與技能庫'), '找不到區塊標題');
-check('第 3 步預設就看得到「咒語與自訂能力」區塊', step3Default.includes('咒語與自訂能力'), '找不到區塊標題');
+check('第 3 步渲染頂部地鐵站點進度條', step3Default.includes('data-testid="step3-metro-rail"'), '找不到 step3-metro-rail');
+check('嚴謹模式下不顯示多餘的「目前基礎數值」唯讀盒', !step3Default.includes('目前基礎數值（依原書公式計算）'), '嚴謹模式不應顯示唯讀基礎數值');
+check('已移除舊左右雙子分頁標籤', !step3Default.includes('基礎數值與相性') && !step3Default.includes('技能・咒語・能力'), '殘留舊子分頁標籤');
+check('地鐵進度條不含「已看過」「可點擊」等冗字', !step3Default.includes('已看過') && !step3Default.includes('可點擊'), '出現冗餘提示字');
+check('第 3 步一頁內同時呈現反派、相性、基礎攻擊、定位技能與自訂能力錨點',
+  step3Default.includes('id="step3-sec-villain"')
+  && step3Default.includes('id="step3-sec-affinities"')
+  && step3Default.includes('id="step3-sec-attacks"')
+  && step3Default.includes('id="step3-sec-skills"')
+  && step3Default.includes('id="step3-sec-custom"'),
+  '缺少部分站點區塊錨點'
+);
 check(
   '「基礎攻擊與核心能力」預設展開（技能卡直接渲染出來）',
   step3Default.includes('skill-card-'),
   '找不到任何 skill-card'
 );
-check(
-  '兩個子頁標籤同時存在（數值／能力）',
-  step3Default.includes('基礎數值與相性') && step3Default.includes('技能・咒語・能力'),
-  '子頁標籤不完整'
+
+const strictStations = buildStep3Stations({ isFreeMode: false, hasSpellbooks: false, usedRoleSkills: 1, maxRoleSkills: 2, vulCount: 2 });
+check('buildStep3Stations（嚴謹無咒語）產生 5 站且不含自由數值／咒語書',
+  strictStations.length === 5 && strictStations.map(s => s.id).join(',') === 'villain,affinities,attacks,skills,custom',
+  strictStations.map(s => s.id).join(',')
+);
+const freeSpellStations = buildStep3Stations({ isFreeMode: true, hasSpellbooks: true, usedSpells: 1, maxSpells: 2 });
+check('buildStep3Stations（自由＋咒語書）動態納入自由數值與咒語書共 7 站',
+  freeSpellStations.length === 7 && freeSpellStations[0].id === 'free-stats' && freeSpellStations[5].id === 'spells',
+  freeSpellStations.map(s => s.id).join(',')
+);
+const mockOffsets = [
+  { id: 'villain', offsetTop: 100 },
+  { id: 'affinities', offsetTop: 320 },
+  { id: 'attacks', offsetTop: 680 },
+  { id: 'skills', offsetTop: 1120 },
+  { id: 'custom', offsetTop: 1650 },
+];
+check('resolveActiveStep3Station：捲動位置對應正確亮起站點',
+  resolveActiveStep3Station(mockOffsets, 0) === 'villain'
+  && resolveActiveStep3Station(mockOffsets, 260) === 'affinities'
+  && resolveActiveStep3Station(mockOffsets, 1050) === 'skills'
+  && resolveActiveStep3Station(mockOffsets, 1700) === 'custom',
+  'scroll-spy 站點判定不如預期'
 );
 
 // ── H. 統一化新純函式與玩家古典雙線預覽卡 ─────────────────────

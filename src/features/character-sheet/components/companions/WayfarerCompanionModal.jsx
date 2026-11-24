@@ -1,4 +1,6 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect, useRef } from 'react';
+import ReactDOM from 'react-dom';
+import { lockBodyScroll } from '../../../../components/ui/JRPGModal';
 import {
   GiPawPrint,
   GiCrossedSwords,
@@ -22,15 +24,34 @@ import {
 import { renderTextWithAffinities } from '../../../../components/ui/FUIcon';
 import { ATTRIBUTE_NAMES, ATTRIBUTE_COLORS } from '../../data/sourcebookConfig';
 
-export default function WayfarerCompanionModal({
-  isOpen,
+export default function WayfarerCompanionModal(props) {
+  if (!props.isOpen) return null;
+  return <WayfarerCompanionModalContent {...props} />;
+}
+
+function WayfarerCompanionModalContent({
   onClose,
   companionData,
   wayfarerSl = 1,
   characterLevel = 5,
   onSave
 }) {
-  if (!isOpen) return null;
+  const onCloseRef = useRef(onClose);
+  useEffect(() => {
+    onCloseRef.current = onClose;
+  }, [onClose]);
+
+  useEffect(() => {
+    const handleKeyDown = (e) => {
+      if (e.key === 'Escape') onCloseRef.current?.();
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    const releaseScrollLock = lockBodyScroll();
+    return () => {
+      window.removeEventListener('keydown', handleKeyDown);
+      releaseScrollLock();
+    };
+  }, []);
 
   // 初始化本地編輯狀態
   const [formData, setFormData] = useState(() => {
@@ -268,8 +289,12 @@ export default function WayfarerCompanionModal({
     onClose();
   };
 
-  return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/70 backdrop-blur-sm duration-200 animate-fade-in">
+  const modalContent = (
+    <div
+      data-testid="wayfarer-companion-modal"
+      onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}
+      className="fixed inset-0 z-[9999] flex items-center justify-center p-3 sm:p-4 bg-black/70 backdrop-blur-sm duration-200 animate-fade-in"
+    >
       <div className="relative w-full max-w-3xl max-h-[92vh] flex flex-col rounded bg-white border border-[#d6c7ab] shadow-e3 overflow-hidden text-[#3c2415] text-xs">
         
         {/* 頂部 Header */}
@@ -844,4 +869,8 @@ export default function WayfarerCompanionModal({
       </div>
     </div>
   );
+
+  // Portal 到 document.body，逃離祖先頁面的動畫層與滾動容器，確保永遠置中於目前視窗
+  if (typeof document === 'undefined') return modalContent;
+  return ReactDOM.createPortal(modalContent, document.body);
 }

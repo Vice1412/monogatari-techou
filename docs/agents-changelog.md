@@ -9,6 +9,10 @@
 
 ---
 
+*2026-11-24（全站九相屬性色票提亮去濁＋地鐵進度條層級與捲軸修復）：依使用者回饋完成兩項精修：① 步驟 3 地鐵進度條提高層級至 `z-40` 實底、移除誤生垂直捲軸的 `overflow-x-auto`，並將步驟 3 各 `SectionAccordion` 改為 `stickyTop="top-14"` 避免覆蓋進度條；② 移除 NPC 相性磚滿額時的 `opacity-40 saturate-50` 洗灰，並將全站共用的九相屬性色票（`src/components/ui/FUIcon.jsx`、`src/features/npc-workshop/data/constants.js`、`tests/uiSystem.test.mjs`）同步提亮為清透寶石色調（物理 `#475569`、風 `#057a55`、電 `#8f6000`、暗 `#6c2bd9`、土 `#854d1e`、火 `#c92127`、冰 `#026aa2`、光 `#b83c0a`、毒 `#a21caf`，全數於三面通過 WCAG AA ≥ 4.52:1）。`test:emoji`、`test:affinity`（176/176）、`test:uisystem`（294/294）、`test:npcworkshopui`（77/77）與 `npm run build`（8.52s）全數通過。*
+
+*2026-11-24（NPC 助手步驟 3 單頁長卷＋頂部吸頂「地鐵站點進度條」）：依使用者設計回饋重構步驟 3（`NPCWorkshop.jsx`、`npcEngine.js`、`tests/npcWorkshopUI.test.mjs`）：① 廢除原本左右「基礎數值與相性 / 技能・咒語・能力」雙子分頁，並於嚴謹模式移除多餘的唯讀「目前基礎數值」盒，整併為單一由上往下連續長卷（自由模式才顯示最前端「自由數值」站）；② 新增純函式 `buildStep3Stations` 與 `resolveActiveStep3Station`，於步驟 3 頂部加入吸頂橫向「地鐵站點進度條」（動態顯示 5～7 站：`[自由數值]` → `反派` → `相性` → `基礎攻擊` → `定位技能` → `[咒語書]` → `自訂能力`），以圓點／軌道與是否反灰區分已滑過、目前所在與尚未經過站點（零冗字），下滑自動亮燈且點擊任意站點平滑直達；③ 左側身分小卡預算徽章與右側預覽卡反向定位同步接入 `scrollToStep3Section`。`test:emoji`、`test:npcworkshopui`（77/77）、`test:npccustom`（37/37）、`test:uisystem`（294/294）與 `npm run build`（10.33s）全數通過。*
+
 *2026-11-22（全站四維色票去彩虹化）：依使用者裁定，四維（`DEX / INS / MIG / WLP`）本身無官方色相語意，不做無意義的綠／青／紫／藍區分；已於單一來源 `src/features/character-sheet/data/sourcebookConfig.js` 將 `ATTRIBUTE_COLORS` 四項統一收斂為書頁深墨 `text-[#2c221e]`（全站 NPC 工坊、角色卡、即時預覽與夥伴卡同步生效），並更新 `tests/uiSystem.test.mjs` H15 護欄。`test:emoji`、`test:uisystem`、`test:npcworkshopui`、`test:ui`（664/664）與 `npm run build`（16.46s）全數通過。*
 
 *2026-11-22（NPC 助手版面細修：側欄防壓縮、步驟 1 橫式寬卡與官方雙列體質表）：依使用者截圖回饋完成三項視覺精修（`NPCWorkshop.jsx`、`CharacterClassicPreviewCard.jsx`、`tests/npcWorkshopUI.test.mjs`、`tests/uiSystem.test.mjs`）：① 左側浮動 4 卡全數補上 `shrink-0` 防止固定視窗高度壓扁身分小卡並補上回歸護欄；② 步驟 1 將 6 個定位快選格移至上排滿寬對齊，中央改為「左標誌＋右大字敘述與 Lv.5 起始體質條」的橫式寬卡、箭頭移出卡外並清除該檔最後 2 處舊漸層；③ NPC 預覽卡、步驟 3 嚴謹模式唯讀數值條與玩家古典雙線預覽卡全面對齊《Fabula Ultima》官方雙列體質模板（第一列四維＋實心紅底 HP／危機＋實心墨底 MP＋先攻，第二列 DEF／M.DEF＋官方九相屬性一字條）。`test:emoji`、`test:npcworkshopui`（73/73）、`test:uisystem`（295/295）、`test:ui`（664/664）與 `npm run build`（18.60s）全數通過。*
@@ -3875,4 +3879,35 @@ R39／R40／R41 三輪都在動死 class，三輪都沒關掉——每次只處�
 - `npm run test:emoji`：0 命中通過。
 - `npm run build`：Vite 6 編譯 exit 0（5.71s）。
 - `npm test`：全套 62 道關卡全數通過。
+
+---
+
+## [2026-11-24 23:03] 修復忠實夥伴彈窗跑位（Portal 置中）＋ 選擇職業手冊篩選改單選直覺切換
+
+### 背景與使用者回報
+
+1. 配置忠實夥伴的界面會跑到畫面上方，要特地滑動頁面才看得到。
+2. 選擇職業時上排的手冊篩選標籤，點「全部」完全沒反應；想要單看其中一本書時，被迫把另外四本一個一個按掉。
+
+### 根因與修改內容
+
+1. **彈窗跑位根治（Portal ＋ 捲動鎖 ＋ 解除動畫殘留層）**
+   - `src/components/ui/JRPGModal.jsx`：匯出既有的計數型 `lockBodyScroll`，供非 `JRPGModal` 彈窗共用，不另造第二份捲動鎖。
+   - `src/features/character-sheet/components/companions/WayfarerCompanionModal.jsx`（以及同在 `ClassSkillCard` 的 `PilotVehicleModal.jsx`、`TinkererGadgetsModal.jsx`）：
+     - 改由 `ReactDOM.createPortal(modalContent, document.body)` 掛載（SSR 回傳 inline），徹底逃離 `App.jsx` 頁面動畫層與 `CharacterPlayHUD` 右翼滾動容器的 containing block；
+     - 提升至 `z-[9999]`、加入 `lockBodyScroll()` 鎖定背景頁面捲動、支援 `Escape` 與點擊背景遮罩關閉；
+     - 拆成外殼與內層元件，修復原先在 hooks 前提早 `return null` 的隱患。
+   - `src/index.css`：將 `.animate-page-dissolve-in` 的 `animation-fill-mode` 由 `both` 改為 `backwards`，進場 0.4s 結束後立即釋放 transform 動畫層，避免 Chromium 劫持頁面內 `position: fixed` 子元素。
+
+2. **職業選擇器手冊篩選標籤重構**
+   - `src/features/character-sheet/utils/classBookFilter.js`（新增純函式模組）：抽離 `ALL_BOOK_FILTER`、`matchesBookFilter`、`resolveBookFilterDisplay`、`decideBookFilterClick`。
+   - `src/features/character-sheet/components/ClassPickerModal.jsx`：
+     - 預設全開狀態下只亮起「全部」鈕，五本手冊保持未選中態（與「經典職業搭配」同語彙，消除六顆全亮的誤導）；
+     - 點任一本允許的手冊 → 一次點擊直接單獨篩選該手冊；點另一本 → 一次點擊切換至另一本；再點同本或點「全部」→ 立即回到全部（外層僅啟用部分手冊時點「全部」亦一鍵全開）；
+     - 篩選僅套用於清單過濾（`filteredClasses`），不更動既有跨手冊配點草稿（`assignedEntries`），避免切換手冊把先前已配點的職業吃掉。
+
+3. **護欄與驗證**
+   - `tests/characterSheetUi.test.mjs` 新增 §DC 區段（DC-1～DC-14，共 16 條斷言），涵蓋三彈窗 Portal／捲動鎖／SSR、CSS `backwards`、純函式全情境與 `ClassPickerModal` SSR 跨書草稿保留。
+   - 刻意破壞驗證 4 / 4 攔截（移除 Portal、還原 `both`、`matchesBookFilter` 恆真、`decideBookFilterClick` 不切篩選），還原後全綠。
+   - `npm run test:emoji`：0 命中；`npm run test:ui`（含 §DC 16 條）、`test:creation`、`test:uisystem`（294/294）、`test:variants`、`test:technospheres`、`test:tinkerer`、`test:aliases`、`test:presets`、`test:playhudempty`、`test:reachability` 全數 PASS；`npm run build`：7.51s exit 0。（註：`npm test` 跑至 `test:log` 時命中既有未關聯之命刻寫入端測試失敗，本次未觸及 `CharacterPlayHUD.jsx`。）
 

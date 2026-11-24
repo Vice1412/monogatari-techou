@@ -15,6 +15,12 @@ import SkillDescription from '../utils/skillFormulaEvaluator';
 import CoreBookVariantCard from './CoreBookVariantCard';
 import { getVariantsForClass, getVariantById, buildSkillEntry } from '../data/coreBookVariants';
 import { SOURCEBOOKS, getClassInfo } from '../data/sourcebookConfig';
+import {
+  ALL_BOOK_FILTER,
+  matchesBookFilter,
+  resolveBookFilterDisplay,
+  decideBookFilterClick
+} from '../utils/classBookFilter';
 import { matchesClassQuery, formatClassAliases, classAliasSource } from '../data/classAliases';
 import { DEFAULT_CREATION_RULES, resolveCreationRules, PLAYTEST_SOURCEBOOK_KEY, classCountPhrase, classCountRange } from '../data/creationRules';
 import { isSkillSuppressedByTechnospheres, suppressedSkillsNote } from '../data/technospheres';
@@ -104,7 +110,13 @@ export default function ClassPickerModal({
    * （`AGENTS.md` §AW9 同型）。
    * **不傳時行為逐字不變**（維持 `{}`）。
    */
-  initialDraft = null
+  initialDraft = null,
+  /**
+   * **測試注入點**（生產端永不傳入）：預設手冊篩選值（'all' 或單一手冊 key），
+   * 讓 SSR 護欄能直接驗證單本手冊篩選只渲染該手冊的職業。
+   * **不傳時行為逐字不變**（維持 ALL_BOOK_FILTER）。
+   */
+  initialBookFilter = ALL_BOOK_FILTER
 }) {
   const rules = resolveCreationRules(creationRules);
   // 核心書技能變體是**選用**的：只有【開放公測修訂內容】勾起來才顯示。
@@ -113,6 +125,7 @@ export default function ClassPickerModal({
   //   公測是規則開關，不是一本手冊，所以不再看 `enabledBooks`。
   const showVariants = rules.allowPlaytest === true;
   const [search, setSearch] = useState('');
+  const [bookFilter, setBookFilter] = useState(initialBookFilter);
   const [activeClassName, setActiveClassName] = useState(initialClassName || null);
   /**
    * 這一次挑選的草稿：`{ 職業名: { 技能名: 級數 } }`。
@@ -165,8 +178,10 @@ export default function ClassPickerModal({
   // 那些別稱同樣要能被搜到，見 `data/classAliases.js`。
   // ※ 抽成純函式放資料層的理由：`filter()` 回呼裡的邏輯 SSR 測不到（`AGENTS.md` §AW9）。
   const filteredClasses = useMemo(
-    () => availableClasses.filter((c) => matchesClassQuery(c, search)),
-    [availableClasses, search]
+    () => availableClasses.filter(
+      (c) => matchesBookFilter(c.bookKey, bookFilter) && matchesClassQuery(c, search)
+    ),
+    [availableClasses, bookFilter, search]
   );
 
   /** 某個職業在草稿裡的技能表（沒有就補一份全 0 的） */
@@ -199,6 +214,7 @@ export default function ClassPickerModal({
       setDraft({});
       setDraftVariants({});
       setSearch('');
+      setBookFilter(ALL_BOOK_FILTER);
       setMobileStep('list');
     }
   }, [isOpen]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -310,7 +326,41 @@ export default function ClassPickerModal({
     onClose();
   };
 
-  const allBooksOn = BOOK_KEYS.every(k => enabledBooks.includes(k));
+  const bookFilterDisplay = resolveBookFilterDisplay({
+    enabledBooks,
+    allowedBooks: rules.allowedSourcebooks,
+    bookFilter,
+    bookKeys: BOOK_KEYS
+  });
+
+  const handleBookFilterClick = (clickedKey) => {
+    const decision = decideBookFilterClick({
+      currentFilter: bookFilter,
+      clickedKey,
+      enabledBooks,
+      allowedBooks: rules.allowedSourcebooks,
+      bookKeys: BOOK_KEYS
+    });
+    if (decision.blockedBookKey) {
+      if (onToggleSourcebook) onToggleSourcebook(decision.blockedBookKey);
+      return;
+    }
+    if (decision.nextEnabledBooks && onSetSourcebooks) {
+      onSetSourcebooks(decision.nextEnabledBooks);
+    }
+    setBookFilter(decision.nextFilter);
+
+    // 切換至單一手冊篩選時，若右側焦點職業不在新篩選結果內，自動切到該手冊第一個未選職業
+    if (decision.nextFilter !== ALL_BOOK_FILTER) {
+      const nextMatches = availableClasses.filter(
+        (c) => matchesBookFilter(c.bookKey, decision.nextFilter) && matchesClassQuery(c, search)
+      );
+      if (nextMatches.length > 0 && !nextMatches.some((c) => c.className === activeClassName)) {
+        const firstNew = nextMatches.find((c) => !existingClassNames.includes(c.className)) || nextMatches[0];
+        if (firstNew) focusClass(firstNew.className);
+      }
+    }
+  };
 
   /**
    * **測試注入點**（生產端永不傳入）：`panelOnly` 為 true 時跳過彈窗外框。
@@ -343,39 +393,53 @@ export default function ClassPickerModal({
               官方拓展職業:
             </span>
             <div className="flex items-center gap-1.5 flex-wrap">
-              {/* 使用者要求：開一個「全部」，而且預設就是全部，免得切來切去 */}
+              {/* 使用者要求：預設顯示全部，點任一本書一次單獨篩選該手冊，點「全部」或再點同書切回全部 */}
               <button
                 type="button"
-                onClick={() => onSetSourcebooks && onSetSourcebooks([...BOOK_KEYS])}
+                data-testid="class-book-filter-all"
+                aria-pressed={bookFilterDisplay.isAllActive}
+                onClick={() => handleBookFilterClick(ALL_BOOK_FILTER)}
                 className="text-xs px-2.5 py-1 rounded border font-bold transition-all flex items-center gap-1.5 shadow-e1 cursor-pointer"
                 style={
-                  allBooksOn
+                  bookFilterDisplay.isAllActive
                     ? { backgroundColor: theme.accent, borderColor: theme.accentDark, color: '#fffdf9' }
                     : { backgroundColor: theme.cardBg, borderColor: theme.border, color: theme.textDark }
                 }
-                title="一次開啟全部手冊（預設）"
+                title="顯示全部已開放手冊的職業（預設）"
               >
-                {allBooksOn ? <GiCheckMark className="w-3 h-3" /> : null}
+                {bookFilterDisplay.isAllActive ? <GiCheckMark className="w-3 h-3" /> : null}
                 <span>全部</span>
               </button>
 
               {BOOK_KEYS.map(sbKey => {
                 const sb = SOURCEBOOKS[sbKey];
-                const isEnabled = enabledBooks.includes(sbKey);
+                const isActive = bookFilterDisplay.activeBookKeys.includes(sbKey);
+                const isAllowed = rules.allowedSourcebooks.includes(sbKey);
 
                 return (
                   <button
                     key={sbKey}
                     type="button"
-                    onClick={() => onToggleSourcebook && onToggleSourcebook(sbKey)}
-                    className="text-xs px-2.5 py-1 rounded border font-bold transition-all flex items-center gap-1.5 shadow-e1 cursor-pointer"
+                    data-testid={`class-book-filter-${sbKey}`}
+                    aria-pressed={isActive}
+                    onClick={() => handleBookFilterClick(sbKey)}
+                    className={`text-xs px-2.5 py-1 rounded border font-bold transition-all flex items-center gap-1.5 shadow-e1 cursor-pointer ${
+                      isAllowed ? '' : 'opacity-45'
+                    }`}
                     style={
-                      isEnabled
+                      isActive
                         ? { backgroundColor: theme.accent, borderColor: theme.accentDark, color: '#fffdf9' }
                         : { backgroundColor: theme.cardBg, borderColor: theme.border, color: theme.textDark }
                     }
+                    title={
+                      !isAllowed
+                        ? `此團未開放《${sb.name}》`
+                        : bookFilter === sbKey
+                          ? `目前僅顯示《${sb.name}》（再點一次回到全部）`
+                          : `只顯示《${sb.name}》的職業`
+                    }
                   >
-                    {isEnabled ? <GiCheckMark className="w-3 h-3" /> : null}
+                    {isActive ? <GiCheckMark className="w-3 h-3" /> : null}
                     <span>{sb.shortName}</span>
                   </button>
                 );

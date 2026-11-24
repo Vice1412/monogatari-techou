@@ -33,43 +33,43 @@ export const FU_ICON_MAP = {
    * 攻擊性咒語與危機共用同一個紅，因為它們講的是同一件事（有害）。
    * 護欄見 `tests/uiSystem.test.mjs` 的 H14 系列。
    */
-  '物理': { char: 'p', color: 'text-[#404a58] font-bold', label: '物理' },
-  physical: { char: 'p', color: 'text-[#404a58] font-bold', label: '物理' },
-  p: { char: 'p', color: 'text-[#404a58] font-bold', label: '物理' },
+  '物理': { char: 'p', color: 'text-[#475569] font-bold', label: '物理' },
+  physical: { char: 'p', color: 'text-[#475569] font-bold', label: '物理' },
+  p: { char: 'p', color: 'text-[#475569] font-bold', label: '物理' },
 
-  '風': { char: 'a', color: 'text-[#245c45] font-bold', label: '風' },
-  air: { char: 'a', color: 'text-[#245c45] font-bold', label: '風' },
-  wind: { char: 'a', color: 'text-[#245c45] font-bold', label: '風' },
-  a: { char: 'a', color: 'text-[#245c45] font-bold', label: '風' },
+  '風': { char: 'a', color: 'text-[#057a55] font-bold', label: '風' },
+  air: { char: 'a', color: 'text-[#057a55] font-bold', label: '風' },
+  wind: { char: 'a', color: 'text-[#057a55] font-bold', label: '風' },
+  a: { char: 'a', color: 'text-[#057a55] font-bold', label: '風' },
 
-  '電': { char: 'b', color: 'text-[#5a6b00] font-bold', label: '電' },
-  bolt: { char: 'b', color: 'text-[#5a6b00] font-bold', label: '電' },
-  lightning: { char: 'b', color: 'text-[#5a6b00] font-bold', label: '電' },
-  b: { char: 'b', color: 'text-[#5a6b00] font-bold', label: '電' },
+  '電': { char: 'b', color: 'text-[#8f6000] font-bold', label: '電' },
+  bolt: { char: 'b', color: 'text-[#8f6000] font-bold', label: '電' },
+  lightning: { char: 'b', color: 'text-[#8f6000] font-bold', label: '電' },
+  b: { char: 'b', color: 'text-[#8f6000] font-bold', label: '電' },
 
-  '暗': { char: 'd', color: 'text-[#5e387c] font-bold', label: '暗' },
-  dark: { char: 'd', color: 'text-[#5e387c] font-bold', label: '暗' },
-  d: { char: 'd', color: 'text-[#5e387c] font-bold', label: '暗' },
+  '暗': { char: 'd', color: 'text-[#6c2bd9] font-bold', label: '暗' },
+  dark: { char: 'd', color: 'text-[#6c2bd9] font-bold', label: '暗' },
+  d: { char: 'd', color: 'text-[#6c2bd9] font-bold', label: '暗' },
 
-  '土': { char: 'e', color: 'text-[#5c4a26] font-bold', label: '土' },
-  earth: { char: 'e', color: 'text-[#5c4a26] font-bold', label: '土' },
-  e: { char: 'e', color: 'text-[#5c4a26] font-bold', label: '土' },
+  '土': { char: 'e', color: 'text-[#854d1e] font-bold', label: '土' },
+  earth: { char: 'e', color: 'text-[#854d1e] font-bold', label: '土' },
+  e: { char: 'e', color: 'text-[#854d1e] font-bold', label: '土' },
 
-  '火': { char: 'f', color: 'text-[#a63d40] font-bold', label: '火' },
-  fire: { char: 'f', color: 'text-[#a63d40] font-bold', label: '火' },
-  f: { char: 'f', color: 'text-[#a63d40] font-bold', label: '火' },
+  '火': { char: 'f', color: 'text-[#c92127] font-bold', label: '火' },
+  fire: { char: 'f', color: 'text-[#c92127] font-bold', label: '火' },
+  f: { char: 'f', color: 'text-[#c92127] font-bold', label: '火' },
 
-  '冰': { char: 'i', color: 'text-[#27527a] font-bold', label: '冰' },
-  ice: { char: 'i', color: 'text-[#27527a] font-bold', label: '冰' },
-  i: { char: 'i', color: 'text-[#27527a] font-bold', label: '冰' },
+  '冰': { char: 'i', color: 'text-[#026aa2] font-bold', label: '冰' },
+  ice: { char: 'i', color: 'text-[#026aa2] font-bold', label: '冰' },
+  i: { char: 'i', color: 'text-[#026aa2] font-bold', label: '冰' },
 
-  '光': { char: 'l', color: 'text-[#9c4d16] font-bold', label: '光' },
-  light: { char: 'l', color: 'text-[#9c4d16] font-bold', label: '光' },
-  l: { char: 'l', color: 'text-[#9c4d16] font-bold', label: '光' },
+  '光': { char: 'l', color: 'text-[#b83c0a] font-bold', label: '光' },
+  light: { char: 'l', color: 'text-[#b83c0a] font-bold', label: '光' },
+  l: { char: 'l', color: 'text-[#b83c0a] font-bold', label: '光' },
 
-  '毒': { char: 't', color: 'text-[#8c2d6a] font-bold', label: '毒' },
-  poison: { char: 't', color: 'text-[#8c2d6a] font-bold', label: '毒' },
-  t: { char: 't', color: 'text-[#8c2d6a] font-bold', label: '毒' },
+  '毒': { char: 't', color: 'text-[#a21caf] font-bold', label: '毒' },
+  poison: { char: 't', color: 'text-[#a21caf] font-bold', label: '毒' },
+  t: { char: 't', color: 'text-[#a21caf] font-bold', label: '毒' },
 
   // 攻擊射程 (Attack Range)
   '近戰': { char: 'm', color: 'text-[#3c2415]', label: '近戰' },

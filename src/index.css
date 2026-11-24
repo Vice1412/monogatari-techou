@@ -367,7 +367,8 @@ body {
 }
 
 .animate-page-dissolve-in {
-  animation: pageDissolveIn 0.4s cubic-bezier(0.16, 1, 0.3, 1) both;
+  /* 用 backwards 而非 both：結束後立即釋放動畫層，避免 Chromium 保留 transform containing block 而劫持頁面內 fixed 彈窗 */
+  animation: pageDissolveIn 0.4s cubic-bezier(0.16, 1, 0.3, 1) backwards;
 }
 /* Dynamic Shadow Sweep across the turning page */
 @keyframes shadowSweepOpen {

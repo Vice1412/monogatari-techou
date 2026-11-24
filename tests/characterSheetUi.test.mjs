@@ -62,6 +62,14 @@ import { STORAGE_KEYS } from '../src/data/keys.js';
 import { writeJSON } from '../src/data/store.js';
 import AttributeMatrixPicker from '../src/features/character-sheet/components/AttributeMatrixPicker.jsx';
 import ClassPickerModal from '../src/features/character-sheet/components/ClassPickerModal.jsx';
+import WayfarerCompanionModal from '../src/features/character-sheet/components/companions/WayfarerCompanionModal.jsx';
+import PilotVehicleModal from '../src/features/character-sheet/components/companions/PilotVehicleModal.jsx';
+import {
+  ALL_BOOK_FILTER,
+  matchesBookFilter,
+  resolveBookFilterDisplay,
+  decideBookFilterClick
+} from '../src/features/character-sheet/utils/classBookFilter.js';
 import MnemosphereSection from '../src/features/character-sheet/components/MnemosphereSection.jsx';
 import CreationRulesPanel, { describeRulesDiff } from '../src/features/character-sheet/components/CreationRulesPanel.jsx';
 import {
@@ -3615,6 +3623,180 @@ check('（DB-8）DiceRollerModal 習得【幸運七】且有結果時渲染骰�
   wiredRollHtml.includes('data-testid="dice-lucky-swap-2"') &&
   wiredRollHtml.includes('替換首顆 (8 ➔ 7)'),
   true);
+
+// ─────────────────────────────────────────────────────────── DC
+section('DC. 忠實夥伴等彈窗 Portal 置中防漂移 ＋ 職業選擇器手冊單選篩選（2026-11-24）');
+
+{
+  // (1) 三個附屬配置彈窗一律走 createPortal(..., document.body) + lockBodyScroll + z-[9999]
+  const companionModalFiles = [
+    ['WayfarerCompanionModal', '../src/features/character-sheet/components/companions/WayfarerCompanionModal.jsx'],
+    ['PilotVehicleModal', '../src/features/character-sheet/components/companions/PilotVehicleModal.jsx'],
+    ['TinkererGadgetsModal', '../src/features/character-sheet/components/companions/TinkererGadgetsModal.jsx']
+  ];
+  for (const [name, rel] of companionModalFiles) {
+    const raw = read(rel);
+    check(`（DC-1）${name} 使用 ReactDOM.createPortal 掛載至 document.body 且鎖定 body 捲動`,
+      [
+        raw.includes('ReactDOM.createPortal(modalContent, document.body)'),
+        raw.includes('lockBodyScroll()'),
+        raw.includes('z-[9999]')
+      ],
+      [true, true, true]);
+  }
+
+  // (2) SSR 驗證：WayfarerCompanionModal 與 PilotVehicleModal 開啟時照常輸出內容、關閉時回傳空字串
+  const compOpenHtml = renderToStaticMarkup(React.createElement(WayfarerCompanionModal, {
+    isOpen: true, onClose: () => {}, wayfarerSl: 2, characterLevel: 5, onSave: () => {}
+  }));
+  const compClosedHtml = renderToStaticMarkup(React.createElement(WayfarerCompanionModal, {
+    isOpen: false, onClose: () => {}, wayfarerSl: 2, characterLevel: 5, onSave: () => {}
+  }));
+  check('（DC-2）WayfarerCompanionModal SSR 開啟有內容、關閉為空',
+    [compOpenHtml.includes('data-testid="wayfarer-companion-modal"'),
+      compOpenHtml.includes('忠實夥伴隨從檔案'),
+      compClosedHtml === ''],
+    [true, true, true]);
+
+  const vehicleOpenHtml = renderToStaticMarkup(React.createElement(PilotVehicleModal, {
+    isOpen: true, onClose: () => {}, pilotSl: 2, onSave: () => {}
+  }));
+  check('（DC-3）PilotVehicleModal SSR 開啟有內容',
+    vehicleOpenHtml.includes('data-testid="pilot-vehicle-modal"') &&
+    vehicleOpenHtml.includes('個人載具工程機庫'),
+    true);
+
+  // (3) index.css 的 .animate-page-dissolve-in 不可保留 forwards/both，以免劫持頁面內 fixed 定位
+  const cssRaw = read('../src/index.css');
+  check('（DC-4）.animate-page-dissolve-in 使用 backwards 而非 both（播完釋放動畫層）',
+    /\.animate-page-dissolve-in\s*\{[\s\S]*?animation:[^;]*backwards;/.test(cssRaw) &&
+    !/\.animate-page-dissolve-in\s*\{[\s\S]*?animation:[^;]*both;/.test(cssRaw),
+    true);
+
+  // (4) classBookFilter 純函式契約：一次點擊切單書、點全部有反應、再點同書回全部
+  const FIVE_BOOKS = ['core', 'highFantasy', 'technoFantasy', 'naturalFantasy', 'bonus'];
+  const dDefault = resolveBookFilterDisplay({
+    enabledBooks: FIVE_BOOKS,
+    allowedBooks: FIVE_BOOKS,
+    bookFilter: ALL_BOOK_FILTER,
+    bookKeys: FIVE_BOOKS
+  });
+  check('（DC-5）預設全開時只亮「全部」，五本書保持未選中（不六顆全亮）',
+    [dDefault.isAllActive, dDefault.activeBookKeys],
+    [true, []]);
+
+  const cSingle = decideBookFilterClick({
+    currentFilter: ALL_BOOK_FILTER,
+    clickedKey: 'highFantasy',
+    enabledBooks: FIVE_BOOKS,
+    allowedBooks: FIVE_BOOKS,
+    bookKeys: FIVE_BOOKS
+  });
+  check('（DC-6）預設全開下點「高度奇幻」→ 一次點擊直接單獨篩選高度奇幻',
+    [cSingle.nextFilter, cSingle.blockedBookKey],
+    ['highFantasy', null]);
+
+  const cSwitch = decideBookFilterClick({
+    currentFilter: 'highFantasy',
+    clickedKey: 'technoFantasy',
+    enabledBooks: FIVE_BOOKS,
+    allowedBooks: FIVE_BOOKS,
+    bookKeys: FIVE_BOOKS
+  });
+  check('（DC-7）從高度奇幻點「科技奇幻」→ 一次點擊直接切換至科技奇幻（不用先關前一本）',
+    [cSwitch.nextFilter, cSwitch.blockedBookKey],
+    ['technoFantasy', null]);
+
+  const cToggleOff = decideBookFilterClick({
+    currentFilter: 'technoFantasy',
+    clickedKey: 'technoFantasy',
+    enabledBooks: FIVE_BOOKS,
+    allowedBooks: FIVE_BOOKS,
+    bookKeys: FIVE_BOOKS
+  });
+  check('（DC-8）再點一次已選中的「科技奇幻」→ 回到全部',
+    cToggleOff.nextFilter, ALL_BOOK_FILTER);
+
+  const cClickAllFromSingle = decideBookFilterClick({
+    currentFilter: 'highFantasy',
+    clickedKey: ALL_BOOK_FILTER,
+    enabledBooks: FIVE_BOOKS,
+    allowedBooks: FIVE_BOOKS,
+    bookKeys: FIVE_BOOKS
+  });
+  check('（DC-9）單書篩選態點「全部」→ 立即回到全部',
+    cClickAllFromSingle.nextFilter, ALL_BOOK_FILTER);
+
+  const cClickAllFromPartial = decideBookFilterClick({
+    currentFilter: ALL_BOOK_FILTER,
+    clickedKey: ALL_BOOK_FILTER,
+    enabledBooks: ['core'],
+    allowedBooks: FIVE_BOOKS,
+    bookKeys: FIVE_BOOKS
+  });
+  check('（DC-10）外層僅啟用部分手冊時點「全部」→ 一鍵開啟全部允許手冊',
+    [cClickAllFromPartial.nextFilter, cClickAllFromPartial.nextEnabledBooks],
+    [ALL_BOOK_FILTER, FIVE_BOOKS]);
+
+  const cBlocked = decideBookFilterClick({
+    currentFilter: ALL_BOOK_FILTER,
+    clickedKey: 'technoFantasy',
+    enabledBooks: ['core'],
+    allowedBooks: ['core', 'highFantasy'],
+    bookKeys: FIVE_BOOKS
+  });
+  check('（DC-11）點擊本團未開放手冊 → 擋下並回傳 blockedBookKey',
+    [cBlocked.nextFilter, cBlocked.blockedBookKey],
+    [ALL_BOOK_FILTER, 'technoFantasy']);
+
+  check('（DC-12）matchesBookFilter 精準過濾單書與全部',
+    [matchesBookFilter('core', 'all'), matchesBookFilter('core', 'highFantasy'), matchesBookFilter('highFantasy', 'highFantasy')],
+    [true, false, true]);
+
+  // (5) ClassPickerModal SSR：預設「全部」亮起；切到高度奇幻時只渲染高度奇幻職業，且跨書草稿不遺失
+  const allFilterHtml = renderToStaticMarkup(React.createElement(ClassPickerModal, {
+    isOpen: true,
+    onClose: () => {},
+    theme: getCharacterTheme('emerald'),
+    enabledBooks: FIVE_BOOKS,
+    onToggleSourcebook: () => {},
+    onSetSourcebooks: () => {},
+    existingClassNames: [],
+    onSelectClasses: () => {},
+    panelOnly: true
+  }));
+  check('（DC-13）ClassPickerModal 預設狀態：「全部」aria-pressed=true、單書 aria-pressed=false，同時列出核心與高度奇幻職業',
+    [
+      /data-testid="class-book-filter-all"[^>]*aria-pressed="true"/.test(allFilterHtml),
+      /data-testid="class-book-filter-highFantasy"[^>]*aria-pressed="false"/.test(allFilterHtml),
+      allFilterHtml.includes('data-testid="class-tagline-守護者"'),
+      allFilterHtml.includes('data-testid="class-tagline-舞者"')
+    ],
+    [true, true, true, true]);
+
+  const hfOnlyHtml = renderToStaticMarkup(React.createElement(ClassPickerModal, {
+    isOpen: true,
+    onClose: () => {},
+    theme: getCharacterTheme('emerald'),
+    enabledBooks: FIVE_BOOKS,
+    onToggleSourcebook: () => {},
+    onSetSourcebooks: () => {},
+    existingClassNames: [],
+    onSelectClasses: () => {},
+    panelOnly: true,
+    initialBookFilter: 'highFantasy',
+    initialDraft: { 守護者: { 保鏢: 2 } }
+  }));
+  check('（DC-14）ClassPickerModal 篩選「高度奇幻」：只列高度奇幻職業（不含守護者）、但跨書草稿守護者仍留在上排已選職業',
+    [
+      /data-testid="class-book-filter-all"[^>]*aria-pressed="false"/.test(hfOnlyHtml),
+      /data-testid="class-book-filter-highFantasy"[^>]*aria-pressed="true"/.test(hfOnlyHtml),
+      hfOnlyHtml.includes('data-testid="class-tagline-舞者"'),
+      hfOnlyHtml.includes('data-testid="class-tagline-守護者"'),
+      hfOnlyHtml.includes('守護者：投入 2 級')
+    ],
+    [true, true, true, false, true]);
+}
 
 // ─────────────────────────────────────────────────────────── 結果
 console.log(lines.join('\n'));

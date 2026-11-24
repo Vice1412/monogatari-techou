@@ -1,4 +1,6 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect, useRef } from 'react';
+import ReactDOM from 'react-dom';
+import { lockBodyScroll } from '../../../../components/ui/JRPGModal';
 import {
   GiSteeringWheel,
   GiCrossedSwords,
@@ -24,14 +26,33 @@ import {
 } from '../../data/pilotVehicleData';
 import { renderTextWithAffinities } from '../../../../components/ui/FUIcon';
 
-export default function PilotVehicleModal({
-  isOpen,
+export default function PilotVehicleModal(props) {
+  if (!props.isOpen) return null;
+  return <PilotVehicleModalContent {...props} />;
+}
+
+function PilotVehicleModalContent({
   onClose,
   vehicleData,
   pilotSl = 1,
   onSave
 }) {
-  if (!isOpen) return null;
+  const onCloseRef = useRef(onClose);
+  useEffect(() => {
+    onCloseRef.current = onClose;
+  }, [onClose]);
+
+  useEffect(() => {
+    const handleKeyDown = (e) => {
+      if (e.key === 'Escape') onCloseRef.current?.();
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    const releaseScrollLock = lockBodyScroll();
+    return () => {
+      window.removeEventListener('keydown', handleKeyDown);
+      releaseScrollLock();
+    };
+  }, []);
 
   // 初始化本地編輯狀態
   const [formData, setFormData] = useState(() => {
@@ -237,8 +258,12 @@ export default function PilotVehicleModal({
     setErrorMessage('');
   };
 
-  return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/70 backdrop-blur-sm duration-200 animate-fade-in">
+  const modalContent = (
+    <div
+      data-testid="pilot-vehicle-modal"
+      onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}
+      className="fixed inset-0 z-[9999] flex items-center justify-center p-3 sm:p-4 bg-black/70 backdrop-blur-sm duration-200 animate-fade-in"
+    >
       <div className="relative w-full max-w-4xl max-h-[92vh] flex flex-col rounded bg-white border border-[#d6c7ab] shadow-e3 overflow-hidden text-[#3c2415]">
         
         {/* 頂部 Header */}
@@ -685,4 +710,7 @@ export default function PilotVehicleModal({
       </div>
     </div>
   );
+
+  if (typeof document === 'undefined') return modalContent;
+  return ReactDOM.createPortal(modalContent, document.body);
 }

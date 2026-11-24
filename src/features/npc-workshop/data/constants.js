@@ -52,7 +52,7 @@ export const CATEGORIES = [{ id: 'attack', name: '基本攻擊', fuIcon: 'm' }, 
 // 不是 import 來的——Tailwind 只掃字面量，`text-[${hex}]` 這種模板字串不會生成 class。
 // 兩張表必須逐一相等，護欄見 tests/uiSystem.test.mjs 的 H14-f（值相等）與 H14-g（不得回退成色相令牌）。
 // 撞色的代價不是「不好看」：看到兩個一樣顏色的字，讀者學到「這兩個是同一類」。
-export const TYPE_STYLES = { '物理': { fuIcon: 'p', color: 'text-[#404a58] font-bold' }, '風': { fuIcon: 'a', color: 'text-[#245c45] font-bold' }, '電': { fuIcon: 'b', color: 'text-[#5a6b00] font-bold' }, '暗': { fuIcon: 'd', color: 'text-[#5e387c] font-bold' }, '土': { fuIcon: 'e', color: 'text-[#5c4a26] font-bold' }, '火': { fuIcon: 'f', color: 'text-[#a63d40] font-bold' }, '冰': { fuIcon: 'i', color: 'text-[#27527a] font-bold' }, '光': { fuIcon: 'l', color: 'text-[#9c4d16] font-bold' }, '毒': { fuIcon: 't', color: 'text-[#8c2d6a] font-bold' }, '攻擊性咒語': { fuIcon: 'o', color: 'text-[#8c2d36] font-bold' } };
+export const TYPE_STYLES = { '物理': { fuIcon: 'p', color: 'text-[#475569] font-bold' }, '風': { fuIcon: 'a', color: 'text-[#057a55] font-bold' }, '電': { fuIcon: 'b', color: 'text-[#8f6000] font-bold' }, '暗': { fuIcon: 'd', color: 'text-[#6c2bd9] font-bold' }, '土': { fuIcon: 'e', color: 'text-[#854d1e] font-bold' }, '火': { fuIcon: 'f', color: 'text-[#c92127] font-bold' }, '冰': { fuIcon: 'i', color: 'text-[#026aa2] font-bold' }, '光': { fuIcon: 'l', color: 'text-[#b83c0a] font-bold' }, '毒': { fuIcon: 't', color: 'text-[#a21caf] font-bold' }, '攻擊性咒語': { fuIcon: 'o', color: 'text-[#8c2d36] font-bold' } };
 export const STATUS_OPTIONS = ["眩暈", "動搖", "緩慢", "虛弱"]; export const STATUS_AND_POISON = ["眩暈", "動搖", "緩慢", "虛弱", "中毒", "憤怒"]; export const ACTION_TYPES = ["攻擊", "裝備", "防禦", "阻礙", "使用庫存", "推進目標", "咒語", "研究", "技能"];
 
 export const ROLE_ICONS = {

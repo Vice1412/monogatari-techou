@@ -13,8 +13,8 @@ import { X } from 'lucide-react';
 let bodyLockCount = 0;
 let bodyOverflowBeforeLock = '';
 
-const lockBodyScroll = () => {
-  if (typeof document === 'undefined') return () => {};
+export const lockBodyScroll = () => {
+  if (typeof document === 'undefined') return () => { };
   if (bodyLockCount === 0) {
     bodyOverflowBeforeLock = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
@@ -72,9 +72,9 @@ export default function JRPGModal({
   const modalContent = (
     <div className="fixed inset-0 z-[9999] flex items-center justify-center p-3 sm:p-4 bg-black/60 backdrop-blur-sm animate-fade-in overflow-y-auto min-w-0">
       {/* Clickable Backdrop */}
-      <div 
-        className="fixed inset-0 -z-10" 
-        onClick={onClose} 
+      <div
+        className="fixed inset-0 -z-10"
+        onClick={onClose}
       />
 
       {/* Modal Dialog Card

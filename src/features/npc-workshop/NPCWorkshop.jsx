@@ -92,6 +92,8 @@ import {
   duplicateNpcRecord,
   getNpcCardSummary,
   getNpcCompletenessChecks,
+  buildStep3Stations,
+  resolveActiveStep3Station,
 } from './utils/npcEngine';
 import { resolveDragDirection } from './utils/dragDirection';
 // 顯示用文字工具（2026-10-16 抽出）：純函式，原本埋在下面，抽出去才測得到。
@@ -254,13 +256,69 @@ export default function App({
   const [isBalanceGuideOpen, setIsBalanceGuideOpen] = useState(false);
   const [isPreviewDrawerOpen, setIsPreviewDrawerOpen] = useState(true);
   const [isBottomSheetOpen, setIsBottomSheetOpen] = useState(false);
-  // 2026-10-22：子頁由三頁收斂成兩頁（'stats' | 'skills'），並預設停在「技能」。
-  // 理由見 `docs/decisions.md` §BT——舊版預設停在「基礎數值與相性」，而
-  // 「基礎攻擊與核心能力」還要再點一次子頁＋一次折疊標題才看得到，等於三層。
-  const [step4SubTab, setStep4SubTab] = useState(() => {
-    const saved = draftSnapshot?.subTab;
-    return saved === 'stats' || saved === 'skills' ? saved : 'skills';
-  }); // 'stats' | 'skills'
+  // 2026-11-24：步驟 3 改為單一連續長卷＋頂部「地鐵站點進度條」，不再分左右子頁。
+  // 仍保留 `step4SubTab` 讀寫相容舊草稿格式，但改由 `activeStep3Station` 驅動捲動高亮。
+  const [step4SubTab, setStep4SubTab] = useState('skills');
+  const [activeStep3Station, setActiveStep3Station] = useState('villain');
+  const stepScrollContainerRef = useRef(null);
+  const scrollSpyLockUntilRef = useRef(0);
+
+  const scrollToStep3Section = (stationId) => {
+    setCurrentStep(3);
+    setActiveStep3Station(stationId);
+    scrollSpyLockUntilRef.current = Date.now() + 550;
+    setTimeout(() => {
+      const container = stepScrollContainerRef.current;
+      const target = document.getElementById(`step3-sec-${stationId}`);
+      if (container && target) {
+        const containerRect = container.getBoundingClientRect();
+        const targetRect = target.getBoundingClientRect();
+        const nextTop = Math.max(0, container.scrollTop + (targetRect.top - containerRect.top) - 84);
+        container.scrollTo({ top: nextTop, behavior: 'smooth' });
+      }
+    }, 40);
+  };
+
+  useEffect(() => {
+    if (activeMainTab !== 'build' || currentStep !== 3) return;
+    const container = stepScrollContainerRef.current;
+    if (!container) return;
+
+    const firstId = state?.isFreeModeEnabled ? 'free-stats' : 'villain';
+    setActiveStep3Station(prev => {
+      if (prev === 'free-stats' && !state?.isFreeModeEnabled) return 'villain';
+      return prev || firstId;
+    });
+
+    let rafId = null;
+    const handleScroll = () => {
+      if (Date.now() < scrollSpyLockUntilRef.current) return;
+      if (rafId !== null) return;
+      rafId = window.requestAnimationFrame(() => {
+        rafId = null;
+        const ids = ['free-stats', 'villain', 'affinities', 'attacks', 'skills', 'spells', 'custom'];
+        const containerRect = container.getBoundingClientRect();
+        const offsets = [];
+        for (const id of ids) {
+          const el = document.getElementById(`step3-sec-${id}`);
+          if (el) {
+            offsets.push({
+              id,
+              offsetTop: container.scrollTop + (el.getBoundingClientRect().top - containerRect.top),
+            });
+          }
+        }
+        const nextActive = resolveActiveStep3Station(offsets, container.scrollTop, 120);
+        if (nextActive) setActiveStep3Station(nextActive);
+      });
+    };
+
+    container.addEventListener('scroll', handleScroll, { passive: true });
+    return () => {
+      container.removeEventListener('scroll', handleScroll);
+      if (rafId !== null) window.cancelAnimationFrame(rafId);
+    };
+  }, [activeMainTab, currentStep, state?.isFreeModeEnabled]);
 
   // 草稿自動暫存（2026-10-22，見 `docs/decisions.md` §BS）。
   // debounce 600ms：`state` 可能夾著 base64 頭像或幾千字背景故事，每個按鍵都序列化不划算，
@@ -669,10 +727,7 @@ export default function App({
     } else if (subTabHint === 'species') {
       setCurrentStep(5);
     } else {
-      setCurrentStep(3);
-      // 2026-10-22：子頁只剩「數值」與「技能・咒語・能力」兩頁（§BT）。任何其他提示值
-      // 一律落到技能頁，否則會出現「切到步驟 3、兩頁條件都不符合、整頁空白」。
-      setStep4SubTab(subTabHint === 'stats' ? 'stats' : 'skills');
+      scrollToStep3Section(subTabHint === 'stats' ? 'affinities' : 'skills');
     }
     setHighlightedSkillId(skillId);
     showToast("已反向定位至該技能配置卡片", "info");
@@ -2284,52 +2339,75 @@ export default function App({
                 </div>
               </div>
 
-              {/* 第二列：物防 DEF／魔防 M.DEF（左） ＋ 九相屬性一字條（右） */}
+              {/* 第二列：物防 DEF／魔防 M.DEF（左） ＋ 具名分組相性條（右，圖示＋中文屬性名，免猜符號） */}
               <div className="flex flex-wrap items-stretch gap-1.5">
                 <div
                   className="grid grid-cols-2 border divide-x shrink-0 min-w-[168px]"
                   style={{ borderColor: currentTheme.border, backgroundColor: currentTheme.subpanelBg }}
                 >
-                  <div className="px-2.5 py-1.5 flex items-baseline justify-center gap-1 whitespace-nowrap" style={{ borderColor: currentTheme.border }}>
+                  <div className="px-2.5 py-1.5 flex items-center justify-center gap-1 whitespace-nowrap" style={{ borderColor: currentTheme.border }}>
                     <span className="text-t11 font-black text-[#3c2415]">DEF</span>
                     <span className="text-t14 font-black text-[#2c221e]">{isRevealed('stats') ? finalStats.Def : '??'}</span>
                   </div>
-                  <div className="px-2.5 py-1.5 flex items-baseline justify-center gap-1 whitespace-nowrap" style={{ borderColor: currentTheme.border }}>
+                  <div className="px-2.5 py-1.5 flex items-center justify-center gap-1 whitespace-nowrap" style={{ borderColor: currentTheme.border }}>
                     <span className="text-t11 font-black text-[#3c2415]">M.DEF</span>
                     <span className="text-t14 font-black text-[#2c221e]">{isRevealed('stats') ? finalStats.MDef : '??'}</span>
                   </div>
                 </div>
 
-                {/* 九相官方標準順序（物／風／電／暗／土／火／冰／光／毒） */}
-                <div
-                  className="flex-1 min-w-[260px] grid grid-cols-9 border divide-x"
-                  style={{ borderColor: currentTheme.border, backgroundColor: currentTheme.cardBg }}
-                >
-                  {DAMAGE_TYPES.map(t => {
-                    const styleInfo = TYPE_STYLES[t] || {};
-                    const stateKey = isRevealed('stats') ? (mergedAffinities[t] || 'normal') : 'normal';
-                    const shortLabel = stateKey === 'vul' ? '弱' : stateKey === 'res' ? '抗' : stateKey === 'imm' ? '免' : stateKey === 'abs' ? '吸' : '';
-                    const isSpecial = Boolean(shortLabel);
-                    const labelColor = stateKey === 'vul' ? 'text-[#8c2d36]' : 'text-[#3c2415]';
-                    return (
-                      <div
-                        key={t}
-                        title={`${t}${isSpecial ? `：${AFFINITY_STATES[stateKey]?.label || shortLabel}` : '：一般'}`}
-                        className={`py-1.5 px-0.5 flex items-center justify-center gap-0.5 whitespace-nowrap ${
-                          isSpecial ? 'bg-[#f9f5eb]' : ''
-                        }`}
-                        style={{ borderColor: currentTheme.border }}
-                      >
-                        <span className={`fu-icon text-t14 leading-none ${isSpecial ? (styleInfo.color || 'text-[#3c2415]') : 'text-[#7c6a58]/40'}`}>
-                          {styleInfo.fuIcon}
-                        </span>
-                        {isSpecial && (
-                          <span className={`text-t11 font-black leading-none ${labelColor}`}>{shortLabel}</span>
-                        )}
-                      </div>
-                    );
-                  })}
-                </div>
+                {/* 具名分組相性條：只列有設定的弱點／抗性／免疫／吸收，每項皆附官方圖示＋中文屬性名 */}
+                {(() => {
+                  const affGroups = [
+                    { key: 'vul', label: AFFINITY_STATES.vul.label, color: AFFINITY_STATES.vul.ink },
+                    { key: 'res', label: AFFINITY_STATES.res.label, color: AFFINITY_STATES.res.ink },
+                    { key: 'imm', label: AFFINITY_STATES.imm.label, color: AFFINITY_STATES.imm.ink },
+                    { key: 'abs', label: AFFINITY_STATES.abs.label, color: AFFINITY_STATES.abs.ink },
+                  ].map(g => ({
+                    ...g,
+                    types: DAMAGE_TYPES.filter(t => (mergedAffinities[t] || 'normal') === g.key),
+                  })).filter(g => g.types.length > 0);
+
+                  return (
+                    <div
+                      data-testid="npc-named-affinity-bar"
+                      className="flex-1 min-w-[240px] border px-2.5 py-1.5 flex flex-wrap items-center gap-x-3 gap-y-1.5"
+                      style={{ borderColor: currentTheme.border, backgroundColor: currentTheme.subpanelBg }}
+                    >
+                      {!isRevealed('stats') ? (
+                        <span className="text-t11 font-bold text-[#6b5a4b]">屬性相性：??</span>
+                      ) : affGroups.length === 0 ? (
+                        <span className="text-t11 font-bold text-[#6b5a4b]">無特殊屬性相性</span>
+                      ) : (
+                        affGroups.map((group, gIdx) => (
+                          <div
+                            key={group.key}
+                            className={`flex flex-wrap items-center gap-1.5 ${gIdx > 0 ? 'pl-2.5 border-l border-[#d6c7ab]' : ''}`}
+                          >
+                            <span className={`text-t11 font-black tracking-wide shrink-0 ${group.color}`}>
+                              {group.label}
+                            </span>
+                            <div className="flex flex-wrap items-center gap-1">
+                              {group.types.map(t => {
+                                const styleInfo = TYPE_STYLES[t] || {};
+                                return (
+                                  <span
+                                    key={t}
+                                    className="bg-[#fffdf9] border border-[#d6c7ab] rounded px-1.5 py-0.5 inline-flex items-center gap-1 text-t11 font-bold whitespace-nowrap"
+                                  >
+                                    <span className={`fu-icon text-t12 leading-none ${styleInfo.color || 'text-[#3c2415]'}`}>
+                                      {styleInfo.fuIcon}
+                                    </span>
+                                    <span className={styleInfo.color || 'text-[#3c2415]'}>{t}</span>
+                                  </span>
+                                );
+                              })}
+                            </div>
+                          </div>
+                        ))
+                      )}
+                    </div>
+                  );
+                })()}
               </div>
 
               {/* 異常免疫與狀態束縛提示（若有則以精簡單行呈現） */}
@@ -3291,118 +3369,109 @@ export default function App({
             </div>
           </div>
         );
-      case 3:
+      case 3: {
+        const usedSpellsStep3 = allSpellbooksToRender.reduce((s, b) => s + (b.selectedSpells || []).length, 0);
+        const maxSpellsStep3 = allSpellbooksToRender.reduce((s, b) => s + (b.spellConfig?.capacity || 0), 0);
+        const customCountStep3 = state.skills.filter(s => s.id.startsWith('custom_')).length;
+        const step3Stations = buildStep3Stations({
+          isFreeMode: !!state.isFreeModeEnabled,
+          hasSpellbooks: allSpellbooksToRender.length > 0,
+          usedRoleSkills,
+          maxRoleSkills,
+          usedSpells: usedSpellsStep3,
+          maxSpells: maxSpellsStep3,
+          vulCount: currentAffinities.vul || 0,
+          customCount: customCountStep3,
+        });
+        const activeIdxRaw = step3Stations.findIndex(st => st.id === activeStep3Station);
+        const activeStationIdx = activeIdxRaw >= 0 ? activeIdxRaw : 0;
+        const railProgressPct = step3Stations.length > 1
+          ? (activeStationIdx / (step3Stations.length - 1)) * 100
+          : 100;
+
         return (
-          <div className="space-y-6 duration-300 max-w-4xl pb-10 animate-fade-in">
+          <div className="space-y-6 duration-300 max-w-4xl pb-12 animate-fade-in">
             <div>
               <h3 className="font-bold text-t16 text-[#2c221e]">步驟 3：定位配置與能力</h3>
-              <p className="mt-1 text-t12 text-[#6b5a4b] leading-relaxed">系統會根據你的定位與等級自動計算可用額度。請在下方完成數值、相性、基本攻擊、定位技能與自訂能力。</p>
-            </div>
-            {/* Step 4 Sub-tabs */}
-            <div className="flex bg-[#e8dcc4] rounded p-1 gap-1 border border-[#d6c7ab] shadow-inner">
-              {[
-                { id: 'stats', label: '基礎數值與相性', Icon: GiRollingDices },
-                { id: 'skills', label: '技能・咒語・能力', Icon: GiCrossedSwords },
-              ].map(tab => (
-                <button
-                  key={tab.id}
-                  onClick={() => setStep4SubTab(tab.id)}
-                  className={`flex-1 py-2.5 px-2 rounded text-xs font-black tracking-wide transition-all duration-200 flex items-center justify-center gap-1.5 ${
-                    step4SubTab === tab.id
-                      ? 'bg-[#fbf7ee] text-[#2c221e] shadow-sm'
-                      : 'text-[#6b5a4b] hover:text-[#2c221e] hover:bg-[#e8dcc4]/60'
-                  }`}
-                  style={step4SubTab === tab.id ? { borderBottom: `2px solid ${workshopTheme.accent}` } : {}}
-                >
-                  <tab.Icon className="w-4 h-4" />
-                  <span className="hidden sm:inline">{tab.label}</span>
-                  <span className="sm:hidden">{tab.id === 'stats' ? '數值' : '能力'}</span>
-                </button>
-              ))}
+              <p className="mt-1 text-t12 text-[#6b5a4b] leading-relaxed">依序向下完成各項配置；點擊上方站點可隨時快速跳轉。</p>
             </div>
 
-            {/* Sub-tab: 基礎數值與相性 */}
-            {step4SubTab === 'stats' && (
-              <div className="space-y-6">
+            {/* 頂部吸頂「地鐵站點橫向進度條」：z-40 置於所有區塊標題之上、無任何捲軸、零冗字 */}
+            <nav
+              aria-label="步驟 3 區段導覽"
+              data-testid="step3-metro-rail"
+              className="sticky top-0 z-40 -mx-4 md:-mx-8 xl:-mx-6 px-4 md:px-8 xl:px-6 py-3 bg-[#fbf7ee] border-b border-[#d6c7ab]"
+            >
+              <div className="relative flex items-start justify-between w-full px-2 sm:px-4">
+                {/* 底層未過軌道線 */}
+                <div
+                  className="absolute top-[7px] left-5 right-5 sm:left-8 sm:right-8 h-0.5 bg-[#d6c7ab]"
+                  aria-hidden="true"
+                />
+                {/* 已過進度軌道線 */}
+                <div
+                  className="absolute top-[7px] left-5 sm:left-8 h-0.5 bg-[#a63d40] transition-all duration-300"
+                  style={{ width: `calc((100% - 2.5rem) * ${railProgressPct / 100})` }}
+                  aria-hidden="true"
+                />
 
-            {/* 嚴謹模式下的官方雙列唯讀體質條（與角色卡預覽完全同款） */}
-            {!state.isFreeModeEnabled && (
-              <div className="bg-[#fffdf9] border border-[#d6c7ab] rounded p-4 space-y-2">
-                <div className="text-t12 font-black text-[#3c2415] tracking-wider">目前基礎數值（依原書公式計算）</div>
-                <div className="space-y-1.5">
-                  {/* 第一列：四維 ＋ HP／危機／MP／先攻 */}
-                  <div className="flex flex-wrap items-stretch gap-1.5">
-                    <div className="flex-1 min-w-[230px] grid grid-cols-4 border border-[#3c2415] divide-x divide-[#d6c7ab] bg-[#f4ebd9]">
-                      {[
-                        { label: 'DEX', val: finalStats.DEX, c: ATTRIBUTE_COLORS.dex },
-                        { label: 'INS', val: finalStats.INS, c: ATTRIBUTE_COLORS.ins },
-                        { label: 'MIG', val: finalStats.MIG, c: ATTRIBUTE_COLORS.mig },
-                        { label: 'WLP', val: finalStats.WLP, c: ATTRIBUTE_COLORS.wlp },
-                      ].map(s => (
-                        <div key={s.label} className="px-1.5 py-1.5 flex items-baseline justify-center gap-1 whitespace-nowrap">
-                          <span className="text-t11 font-black text-[#2c221e]">{s.label}</span>
-                          <span className={`text-t14 font-black ${s.c}`}>{s.val}</span>
-                        </div>
-                      ))}
-                    </div>
-                    <div className="flex-1 min-w-[240px] flex items-stretch border border-[#3c2415] overflow-hidden bg-[#fffdf9]">
-                      <div className="px-2 py-1.5 flex items-center justify-center text-t11 font-black text-[#2c221e] whitespace-nowrap">HP</div>
-                      <div
-                        className="px-2.5 py-1.5 bg-[#a63d40] text-[#fffdf9] flex items-center justify-center gap-1 text-t14 font-black whitespace-nowrap"
-                        title={`危機生命值（≤ ${Math.floor(finalStats.HP / 2)}）`}
+                {step3Stations.map((st, idx) => {
+                  const isActive = idx === activeStationIdx;
+                  const isPassed = idx < activeStationIdx;
+                  return (
+                    <button
+                      key={st.id}
+                      type="button"
+                      data-testid={`step3-station-${st.id}`}
+                      aria-current={isActive ? 'step' : undefined}
+                      onClick={() => scrollToStep3Section(st.id)}
+                      className="relative z-10 flex flex-col items-center gap-1.5 px-1 group cursor-pointer focus:outline-none"
+                    >
+                      <span
+                        className={`w-3.5 h-3.5 rounded-full border-2 transition-all duration-200 flex items-center justify-center ${
+                          isActive
+                            ? 'bg-[#a63d40] border-[#a63d40] ring-2 ring-[#a63d40]/30'
+                            : isPassed
+                            ? 'bg-[#3c2415] border-[#3c2415]'
+                            : 'bg-[#fffdf9] border-[#d6c7ab] group-hover:border-[#6b5a4b]'
+                        }`}
+                      />
+                      <span
+                        className={`text-t11 leading-none whitespace-nowrap transition-colors ${
+                          isActive
+                            ? 'font-black text-[#8c2d36]'
+                            : isPassed
+                            ? 'font-bold text-[#3c2415]'
+                            : 'font-medium text-[#7c6a58]/60 group-hover:text-[#3c2415]'
+                        }`}
                       >
-                        <span>{finalStats.HP}</span>
-                        <span className="fu-icon text-t11 leading-none">w</span>
-                        <span>{Math.floor(finalStats.HP / 2)}</span>
-                      </div>
-                      <div className="px-2 py-1.5 flex items-center justify-center text-t11 font-black text-[#2c221e] whitespace-nowrap">MP</div>
-                      <div className="px-2.5 py-1.5 bg-[#3c2415] text-[#fffdf9] flex items-center justify-center text-t14 font-black whitespace-nowrap">{finalStats.MP}</div>
-                      <div className="flex-1 px-2.5 py-1.5 flex items-baseline justify-center gap-1 whitespace-nowrap border-l border-[#d6c7ab] bg-[#f4ebd9]">
-                        <span className="text-t11 font-black text-[#6b5a4b]">先攻</span>
-                        <span className="text-t14 font-black text-[#2c221e]">{finalStats.Init}</span>
-                      </div>
-                    </div>
-                  </div>
-                  {/* 第二列：DEF／M.DEF ＋ 九相屬性一字條 */}
-                  <div className="flex flex-wrap items-stretch gap-1.5">
-                    <div className="grid grid-cols-2 border border-[#d6c7ab] divide-x divide-[#d6c7ab] bg-[#f4ebd9] shrink-0 min-w-[168px]">
-                      <div className="px-2.5 py-1.5 flex items-baseline justify-center gap-1 whitespace-nowrap">
-                        <span className="text-t11 font-black text-[#3c2415]">DEF</span>
-                        <span className="text-t14 font-black text-[#2c221e]">{finalStats.Def}</span>
-                      </div>
-                      <div className="px-2.5 py-1.5 flex items-baseline justify-center gap-1 whitespace-nowrap">
-                        <span className="text-t11 font-black text-[#3c2415]">M.DEF</span>
-                        <span className="text-t14 font-black text-[#2c221e]">{finalStats.MDef}</span>
-                      </div>
-                    </div>
-                    <div className="flex-1 min-w-[260px] grid grid-cols-9 border border-[#d6c7ab] divide-x divide-[#d6c7ab] bg-[#fffdf9]">
-                      {DAMAGE_TYPES.map(t => {
-                        const styleInfo = TYPE_STYLES[t] || {};
-                        const stateKey = mergedAffinities[t] || 'normal';
-                        const shortLabel = stateKey === 'vul' ? '弱' : stateKey === 'res' ? '抗' : stateKey === 'imm' ? '免' : stateKey === 'abs' ? '吸' : '';
-                        const isSpecial = Boolean(shortLabel);
-                        const labelColor = stateKey === 'vul' ? 'text-[#8c2d36]' : 'text-[#3c2415]';
-                        return (
-                          <div
-                            key={t}
-                            title={`${t}${isSpecial ? `：${AFFINITY_STATES[stateKey]?.label || shortLabel}` : '：一般'}`}
-                            className={`py-1.5 px-0.5 flex items-center justify-center gap-0.5 whitespace-nowrap ${isSpecial ? 'bg-[#f9f5eb]' : ''}`}
+                        {st.label}
+                        {st.meta && (
+                          <span
+                            className={`ml-1 text-t10 font-mono ${
+                              isActive
+                                ? 'text-[#8c2d36]'
+                                : isPassed
+                                ? 'text-[#6b5a4b]'
+                                : 'text-[#7c6a58]/50'
+                            }`}
                           >
-                            <span className={`fu-icon text-t14 leading-none ${isSpecial ? (styleInfo.color || 'text-[#3c2415]') : 'text-[#7c6a58]/40'}`}>
-                              {styleInfo.fuIcon}
-                            </span>
-                            {isSpecial && <span className={`text-t11 font-black leading-none ${labelColor}`}>{shortLabel}</span>}
-                          </div>
-                        );
-                      })}
-                    </div>
-                  </div>
-                </div>
+                            {st.meta}
+                          </span>
+                        )}
+                      </span>
+                    </button>
+                  );
+                })}
               </div>
-            )}
+            </nav>
 
-            {/* 自由模式：四維體質骰子 */}
+            {/* 單一連續長卷內容 */}
+            <div className="space-y-6">
+
+            {/* 站點 0（僅自由模式）：四維體質骰子 ＋ 手動覆寫面板數值 */}
             {state.isFreeModeEnabled && (
+              <section id="step3-sec-free-stats" className="scroll-mt-24 space-y-6">
               <div className="p-5 md:p-6 rounded border-2 transition-all duration-300 relative overflow-hidden bg-[#fffdf9] border-[#a63d40] animate-fade-in">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-4 border-b border-[#d6c7ab] pb-4">
                   <div>
@@ -3516,10 +3585,8 @@ export default function App({
                   <p><strong className="text-[#8c2d36]">平衡尺度建議：</strong>建議維持四維骰面總和與原定位接近（例：調高 1 階靈巧時，可調降 1 階意志平衡）。避免讓暴徒擁有高防禦，或讓高傷害的法師／獵人同時擁有暴徒級的 HP 與高魔防。</p>
                 </div>
               </div>
-            )}
 
-            {/* 自由模式：手動覆寫面板數值 */}
-            {state.isFreeModeEnabled && (
+            {/* 自由模式：手動覆寫面板數值（同屬 free-stats 站點） */}
               <div data-testid="free-mode-overrides" className="p-5 md:p-6 rounded border-2 border-[#d6c7ab] bg-[#fffdf9] space-y-4 animate-fade-in">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-[#d6c7ab] pb-3">
                   <div>
@@ -3590,10 +3657,11 @@ export default function App({
                   <p><strong className="text-[#8c2d36]">平衡尺度建議：</strong>HP 建議控制在標準值的 <strong>±20% 以內</strong>（過高易拖長戰鬥，過低易首輪被秒）；物防／魔防單項調整建議不超過 <strong>±2</strong>（每 +2 會顯著降低玩家命中率）；無施法需求可將 MP 設為 0；先攻調整建議不超過 <strong>±2</strong>。</p>
                 </div>
               </div>
+              </section>
             )}
 
-            {/* 反派等級 */}
-            <div className="bg-[#fffdf9] border border-[#d6c7ab] rounded p-6 overflow-hidden relative group">
+            {/* 站點：反派等級 */}
+            <section id="step3-sec-villain" className="scroll-mt-24 bg-[#fffdf9] border border-[#d6c7ab] rounded p-6 overflow-hidden relative group">
               <label className="block text-sm text-[#3c2415] mb-4 font-bold tracking-[0.2em] flex items-center gap-2 uppercase">
                 <GiLaurelCrown size={18} className="text-[#8c2d36]" /> 反派等級
               </label>
@@ -3614,9 +3682,10 @@ export default function App({
                   <AlertCircle size={12} /> 已賦予 {VILLAIN_TIERS[state.villainTier].up} 點終極點數，可用於發動反派能力。
                 </div>
               )}
-            </div>
+            </section>
 
-            {/* 屬性相性配置 */}
+            {/* 站點：屬性相性配置（含魔法檢定公式） */}
+            <section id="step3-sec-affinities" className="scroll-mt-24 space-y-6">
             <div className="bg-[#fffdf9] border border-[#d6c7ab] rounded p-4">
               <div className="flex flex-col md:flex-row justify-between items-start md:items-center mb-4 border-b border-[#d6c7ab] pb-2">
                 <h2 className="text-sm font-bold text-[#3c2415]">屬性相性配置</h2>
@@ -3673,7 +3742,7 @@ export default function App({
                       key={type}
                       onClick={() => !isSpeciesLocked && handleAffinityClick(type)}
                       disabled={isDisabled}
-                      className={`flex flex-col items-center justify-center p-2 sm:p-3 rounded border-2 border-[#d6c7ab] bg-[#fffdf9] transition-all transform relative ${isSpeciesLocked ? 'opacity-100 border-dashed cursor-default saturate-[1.2] ring-1 ring-[#3c2415]' : isDisabled ? 'opacity-40 cursor-not-allowed saturate-50' : 'cursor-pointer hover:border-[#3c2415]'}`}
+                      className={`flex flex-col items-center justify-center p-2 sm:p-3 rounded border-2 border-[#d6c7ab] transition-all transform relative ${isSpeciesLocked ? 'bg-[#fffdf9] opacity-100 border-dashed cursor-default ring-1 ring-[#3c2415]' : isDisabled ? 'bg-[#f9f5eb] opacity-70 cursor-not-allowed' : 'bg-[#fffdf9] cursor-pointer hover:border-[#3c2415]'}`}
                     >
                       {/* 狀態的極性：只有 4px，只在左緣。面全部相同（第十五輪）。 */}
                       <span className={`absolute left-0 top-0 bottom-0 w-1 rounded-l ${style.bar}`} aria-hidden="true" />
@@ -3684,8 +3753,8 @@ export default function App({
                         </div>
                       )}
                       <div className="flex items-center gap-1 sm:gap-2 mb-1.5">
-                        <span className={`text-xl sm:text-2xl drop-shadow-sm ${isDisabled && !isSpeciesLocked && playerState === 'normal' ? 'text-[#7c6a58]' : typeStyle.color}`}><span className="fu-icon">{typeStyle.fuIcon}</span></span>
-                        <span className={`text-lg sm:text-xl font-extrabold tracking-widest ${isDisabled && !isSpeciesLocked && playerState === 'normal' ? 'text-[#7c6a58]' : typeStyle.color}`}>{type}</span>
+                        <span className={`text-xl sm:text-2xl ${typeStyle.color}`}><span className="fu-icon">{typeStyle.fuIcon}</span></span>
+                        <span className={`text-lg sm:text-xl font-extrabold tracking-widest ${typeStyle.color}`}>{type}</span>
                       </div>
                       <span className={`px-2 py-0.5 rounded text-t10 sm:text-xs font-bold tracking-widest border ${style.chip}`}>{style.label}</span>
                     </button>
@@ -3730,18 +3799,13 @@ export default function App({
                 })}
               </div>
             </div>
+            </section>
 
-              </div>
-            )}
-            {/* Sub-tab: 技能・咒語・能力（2026-10-22 由「攻擊與技能庫」＋「咒語與自訂能力」
-                兩頁合併而成，見 `docs/decisions.md` §BT。以下三個區塊共用同一個子頁，
-                因此「基礎攻擊」「咒語書」各留一個小標題當定位錨點。） */}
-            {step4SubTab === 'skills' && (
-              <div className="space-y-6">
-
-            <div className="flex items-center gap-2">
+            {/* 站點：基礎攻擊與客製化 */}
+            <section id="step3-sec-attacks" className="scroll-mt-24 space-y-6">
+            <div className="flex items-center gap-2 pt-2 border-t border-[#d6c7ab]">
               <GiCrossedSwords size={16} className="text-[#3c2415]" />
-              <h3 className="text-sm font-black text-[#3c2415] tracking-wide">攻擊與技能庫</h3>
+              <h3 className="text-sm font-black text-[#3c2415] tracking-wide">基礎攻擊與客製化</h3>
             </div>
 
             {/* 額度為 0 時，「定位技能」面板會整個不渲染（SectionAccordion 的 hideIfZeroMax）。
@@ -3755,7 +3819,7 @@ export default function App({
             {/* 基礎攻擊與核心能力 (Basic Attacks)
                 `defaultExpanded`：這是全卡最常改的一區（距離／屬性／傷害），預設收合等於白做一層。 */}
             {basicAttacksToRender.length > 0 && (
-              <SectionAccordion title="基礎攻擊與核心能力" icon={<GiCrossedSwords size={16} />} current={basicAttacksToRender.length} max={basicAttacksToRender.length} hideIfZeroMax={false} defaultExpanded={true} titleColor="text-[#3c2415]" borderColor="border-[#d6c7ab]" isFreeMode={state.isFreeModeEnabled}>
+              <SectionAccordion title="基礎攻擊與核心能力" icon={<GiCrossedSwords size={16} />} current={basicAttacksToRender.length} max={basicAttacksToRender.length} hideIfZeroMax={false} defaultExpanded={true} stickyTop="top-14" titleColor="text-[#3c2415]" borderColor="border-[#d6c7ab]" isFreeMode={state.isFreeModeEnabled}>
                 <div className="space-y-4">
                   {basicAttacksToRender.map(skill => (
                     <div key={skill.id} id={`skill-card-${skill.id}`} className={`transition-all duration-300 ${highlightedSkillId === skill.id ? 'ring-4 ring-[#3c2415] bg-[#f4ebd9] rounded p-1 shadow-lg' : ''}`}>
@@ -3766,7 +3830,7 @@ export default function App({
               </SectionAccordion>
             )}
 
-            <SectionAccordion title="客製化規則" icon={<Settings size={16} />} current={usedCustomizations} max={maxCustomizations} hideIfZeroMax={!hasChampSupport} titleColor="text-[#3c2415]" borderColor="border-[#d6c7ab]" isFreeMode={state.isFreeModeEnabled}>
+            <SectionAccordion title="客製化規則" icon={<Settings size={16} />} current={usedCustomizations} max={maxCustomizations} hideIfZeroMax={!hasChampSupport} stickyTop="top-14" titleColor="text-[#3c2415]" borderColor="border-[#d6c7ab]" isFreeMode={state.isFreeModeEnabled}>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 {(ROLES_DATA[state.role]?.availableSkills || []).filter(s => s.source === 'customization').map(skill => {
                   const activeSkillData = processedSkills.find(s => s.libId === skill.id);
@@ -3808,8 +3872,11 @@ export default function App({
                 })}
               </div>
             </SectionAccordion>
+            </section>
 
-            <SectionAccordion title="定位技能" icon={<GiCheckedShield size={16} />} current={usedRoleSkills} max={maxRoleSkills} hideIfZeroMax={true} titleColor="text-[#2c221e]" borderColor="border-[#d6c7ab]" isFreeMode={state.isFreeModeEnabled}>
+            {/* 站點：定位技能 */}
+            <section id="step3-sec-skills" className="scroll-mt-24 space-y-4">
+            <SectionAccordion title="定位技能" icon={<GiCheckedShield size={16} />} current={usedRoleSkills} max={maxRoleSkills} hideIfZeroMax={true} stickyTop="top-14" titleColor="text-[#2c221e]" borderColor="border-[#d6c7ab]" isFreeMode={state.isFreeModeEnabled}>
               {(bonusSkillFromNegative > 0 || bonusSkillFromPhysicalVul > 0) && (
                 <div className="mb-3 flex flex-wrap gap-2">
                   {bonusSkillFromPhysicalVul > 0 && (
@@ -3886,19 +3953,12 @@ export default function App({
               </div>
             </SectionAccordion>
 
-              </div>
-            )}
-            {/* 咒語與自訂能力（2026-10-22 起與「攻擊與技能庫」同屬一個子頁，見 §BT） */}
-            {step4SubTab === 'skills' && (
-              <div className="space-y-6">
+            </section>
 
-            <div className="flex items-center gap-2 pt-2 border-t border-[#d6c7ab]">
-              <GiSpellBook size={16} className="text-[#3c2415]" />
-              <h3 className="text-sm font-black text-[#3c2415] tracking-wide">咒語與自訂能力</h3>
-            </div>
-
+            {/* 站點：咒語書（僅在擁有咒語書時顯示） */}
             {allSpellbooksToRender.length > 0 && (
-              <SectionAccordion title="咒語書配置" icon={<GiSpellBook size={16} />} current={allSpellbooksToRender.reduce((sum, s) => sum + (s.selectedSpells || []).length, 0)} max={allSpellbooksToRender.reduce((sum, s) => sum + (s.spellConfig?.capacity || 0), 0)} defaultExpanded={true} titleColor="text-[#3c2415]" borderColor="border-[#d6c7ab]" isFreeMode={state.isFreeModeEnabled}>
+              <section id="step3-sec-spells" className="scroll-mt-24 space-y-4">
+              <SectionAccordion title="咒語書配置" icon={<GiSpellBook size={16} />} current={allSpellbooksToRender.reduce((sum, s) => sum + (s.selectedSpells || []).length, 0)} max={allSpellbooksToRender.reduce((sum, s) => sum + (s.spellConfig?.capacity || 0), 0)} defaultExpanded={true} stickyTop="top-14" titleColor="text-[#3c2415]" borderColor="border-[#d6c7ab]" isFreeMode={state.isFreeModeEnabled}>
                 <div className="space-y-4">
                   {/* Search box for spells */}
                   <div className="relative">
@@ -3952,10 +4012,12 @@ export default function App({
                   ))}
                 </div>
               </SectionAccordion>
+              </section>
             )}
 
-            {/* Custom Abilities Section (Permanent / 常駐) */}
-            <SectionAccordion title="自訂能力" icon={<GiSparkles size={16} />} current={state.skills.filter(s => s.id.startsWith('custom_')).length} max={0} titleColor="text-[#3c2415]" borderColor="border-[#d6c7ab]" alwaysComplete={true} isFreeMode={state.isFreeModeEnabled} defaultExpanded={true}>
+            {/* 站點：自訂能力（常駐） */}
+            <section id="step3-sec-custom" className="scroll-mt-24 space-y-4">
+            <SectionAccordion title="自訂能力" icon={<GiSparkles size={16} />} current={state.skills.filter(s => s.id.startsWith('custom_')).length} max={0} stickyTop="top-14" titleColor="text-[#3c2415]" borderColor="border-[#d6c7ab]" alwaysComplete={true} isFreeMode={state.isFreeModeEnabled} defaultExpanded={true}>
               <div className="bg-[#f9f5eb] border border-[#d6c7ab] p-4 rounded mb-6">
                 <h4 className="text-[#3c2415] text-xs font-bold mb-3 flex items-center gap-2"><PlusCircle size={14} /> 快速新增自訂能力</h4>
                 <div className="flex flex-col gap-3">
@@ -4177,11 +4239,12 @@ export default function App({
                 )}
               </div>
             </SectionAccordion>
+            </section>
 
-              </div>
-            )}
+            </div>
           </div>
         );
+      }
       case 4:
         return (
           <div className="space-y-8 duration-300 max-w-4xl pb-10 relative animate-fade-in">
@@ -5105,7 +5168,7 @@ export default function App({
                   {maxRoleSkills > 0 && (
                     <button
                       type="button"
-                      onClick={() => { setCurrentStep(3); setStep4SubTab('skills'); }}
+                      onClick={() => scrollToStep3Section('skills')}
                       className={`px-1.5 py-0.5 rounded border font-bold cursor-pointer ${
                         usedRoleSkills > maxRoleSkills
                           ? 'bg-[#f9f5eb] text-[#8c2d36] border-[#8c2d36]'
@@ -5119,7 +5182,7 @@ export default function App({
                   {maxSpells > 0 && (
                     <button
                       type="button"
-                      onClick={() => { setCurrentStep(3); setStep4SubTab('skills'); }}
+                      onClick={() => scrollToStep3Section('spells')}
                       className={`px-1.5 py-0.5 rounded border font-bold cursor-pointer ${
                         usedSpells > maxSpells
                           ? 'bg-[#f9f5eb] text-[#8c2d36] border-[#8c2d36]'
@@ -5132,7 +5195,7 @@ export default function App({
                   )}
                   <button
                     type="button"
-                    onClick={() => { setCurrentStep(3); setStep4SubTab('stats'); }}
+                    onClick={() => scrollToStep3Section('affinities')}
                     className="px-1.5 py-0.5 rounded border border-[#d6c7ab] bg-[#f9f5eb] text-[#3c2415] font-bold cursor-pointer"
                     title="手動相性額度（物種自帶相性另計）。點擊前往第 3 步相性配置"
                   >
@@ -5293,7 +5356,7 @@ export default function App({
               {/* 可滾動的主內容區 (桌面雙欄 xl+，右側預覽抽屜可收合) */}
               <div className="flex-1 overflow-hidden flex">
                 {/* 左半欄：步驟表單 */}
-                <div className="flex-1 overflow-y-auto custom-scrollbar relative">
+                <div ref={stepScrollContainerRef} className="flex-1 overflow-y-auto custom-scrollbar relative">
                   <div className={`mx-auto flex flex-col min-h-full px-4 py-6 md:px-8 md:py-8 relative ${isPreviewDrawerOpen ? 'max-w-4xl xl:max-w-none xl:px-6' : 'max-w-5xl'}`}>
                     {renderStepContent()}
                   </div>

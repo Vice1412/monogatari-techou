@@ -897,3 +897,60 @@ export const getNpcCompletenessChecks = (npc, ctx = {}) => {
 
   return { reminders, stepMeta };
 };
+
+/**
+ * 產生步驟 3 地鐵站點進度條的動態站點清單（純函式）。
+ * 只包含當前 NPC 用得到的站點：嚴謹模式無「自由數值」，無咒語書時無「咒語書」。
+ */
+export const buildStep3Stations = ({
+  isFreeMode = false,
+  hasSpellbooks = false,
+  usedRoleSkills = 0,
+  maxRoleSkills = 0,
+  usedSpells = 0,
+  maxSpells = 0,
+  vulCount = 0,
+  customCount = 0,
+} = {}) => {
+  const list = [];
+  if (isFreeMode) {
+    list.push({ id: 'free-stats', label: '自由數值', meta: '' });
+  }
+  list.push({ id: 'villain', label: '反派', meta: '' });
+  list.push({ id: 'affinities', label: '相性', meta: vulCount > 0 ? `弱${vulCount}` : '' });
+  list.push({ id: 'attacks', label: '基礎攻擊', meta: '' });
+  list.push({
+    id: 'skills',
+    label: '定位技能',
+    meta: maxRoleSkills > 0 ? `${usedRoleSkills}/${maxRoleSkills}` : '',
+  });
+  if (hasSpellbooks) {
+    list.push({
+      id: 'spells',
+      label: '咒語書',
+      meta: maxSpells > 0 ? `${usedSpells}/${maxSpells}` : '',
+    });
+  }
+  list.push({
+    id: 'custom',
+    label: '自訂能力',
+    meta: customCount > 0 ? `${customCount}` : '',
+  });
+  return list;
+};
+
+/**
+ * 依捲動位置決定步驟 3 目前亮起的站點 ID（純函式，供 scroll-spy 使用）。
+ */
+export const resolveActiveStep3Station = (stationOffsets, scrollTop, threshold = 110) => {
+  if (!Array.isArray(stationOffsets) || stationOffsets.length === 0) return '';
+  let activeId = stationOffsets[0].id;
+  for (const st of stationOffsets) {
+    if (st.offsetTop <= scrollTop + threshold) {
+      activeId = st.id;
+    } else {
+      break;
+    }
+  }
+  return activeId;
+};

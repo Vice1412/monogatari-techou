@@ -1,4 +1,6 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect, useRef } from 'react';
+import ReactDOM from 'react-dom';
+import { lockBodyScroll } from '../../../../components/ui/JRPGModal';
 import {
   GiCancel,
   GiCheckMark,
@@ -124,28 +126,36 @@ export function calculateMaxMagitechSpells(characterLevel = 5) {
   return 3;
 }
 
-export default function TinkererGadgetsModal({
-  isOpen,
+export default function TinkererGadgetsModal(props) {
+  if (!props.isOpen) return null;
+  return <TinkererGadgetsModalContent {...props} />;
+}
+
+function TinkererGadgetsModalContent({
   onClose,
   gadgetsData = {},
   tinkererSL = 1,
   characterLevel = 5,
-  /**
-   * 【小工具】選用的變體 id：`magitechArmament`／`magispheres`／null（核心）。
-   * 官方 p.38 把魔導科技拆成兩條互斥分支，**只換第三軌**——
-   * 煉金術與灌注術照舊，所以這裡只替換 `magitech` 那條軌道。
-   */
   variantId = null,
-  /**
-   * 魔晶石是否處於「裝備受限」的模式（`modeRestrictsEquipment`）。
-   * 為 true 時魔導科技**只剩兩個益處**：魔加農整檔刪除，魔法球原型降為高級
-   * （科技奇幻手冊 p.133；規則與理由見 `data/gadgetBranches.js` 的 `resolveMagitechNodes`）。
-   * 不傳＝false＝逐字照核心書三檔，行為與過去完全相同。
-   */
   technoRestrictsEquipment = false,
   onSave
 }) {
-  if (!isOpen) return null;
+  const onCloseRef = useRef(onClose);
+  useEffect(() => {
+    onCloseRef.current = onClose;
+  }, [onClose]);
+
+  useEffect(() => {
+    const handleKeyDown = (e) => {
+      if (e.key === 'Escape') onCloseRef.current?.();
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    const releaseScrollLock = lockBodyScroll();
+    return () => {
+      window.removeEventListener('keydown', handleKeyDown);
+      releaseScrollLock();
+    };
+  }, []);
 
   const branch = getMagitechBranch(variantId);
   const isMagispheres = branch?.id === 'magispheres';
@@ -278,8 +288,12 @@ export default function TinkererGadgetsModal({
     onClose();
   };
 
-  return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/70 backdrop-blur-sm animate-fade-in">
+  const modalContent = (
+    <div
+      data-testid="tinkerer-gadgets-modal"
+      onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}
+      className="fixed inset-0 z-[9999] flex items-center justify-center p-3 sm:p-4 bg-black/70 backdrop-blur-sm animate-fade-in"
+    >
       <div className="relative w-full max-w-4xl max-h-[92vh] flex flex-col bg-white rounded shadow-e3 border border-[#d6c7ab] overflow-hidden font-sans text-[#3c2415]">
         
         {/* 頂部標題列 */}
@@ -594,4 +608,7 @@ export default function TinkererGadgetsModal({
       </div>
     </div>
   );
+
+  if (typeof document === 'undefined') return modalContent;
+  return ReactDOM.createPortal(modalContent, document.body);
 }
