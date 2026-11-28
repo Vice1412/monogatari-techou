@@ -1,110 +1,136 @@
 #!/usr/bin/env node
 /**
- * AGENTS.md 大小守門員 —— 判準、門檻與「為什麼」見 AGENTS.md §7.3。
+ * Antigravity 規則檔預算守門員（原 checkAgentsSize.mjs 升級版）
  *
- * 為什麼需要這支：AGENTS.md 會被 harness 當成 workspace instruction 自動注入，
- * 有 65,536 bytes 的硬上限，超出即**從尾端截斷**——而尾端通常是最新的規則。
- * 這支腳本讓「快爆了」在變成「已經爆了」之前就看得見，而不是靠人記得去量。
+ * 為什麼需要這支腳本：
+ *   1. Antigravity 單一規則檔上限為 24,000 bytes（超出即從尾端截斷）。
+ *   2. 根目錄的 GEMINI.md / AGENTS.md 與無 model_decision 的 .agents/rules/*.md
+ *      全部屬於常駐載入（always_on），每次對話一開口就會吃掉記憶容量。
+ *   3. 2026-11-28 已廢止根目錄 AGENTS.md 與 CODEBUDDY.md，收斂為：
+ *      - 常駐層：GEMINI.md + .agents/rules/00-local-paths.md
+ *      - 按需層：.agents/rules/*.md（帶 trigger: model_decision）
  *
  * 用法：npm run check:agents
- * 退出碼：0 = 正常或僅警告；1 = 超過失敗門檻。
+ * 退出碼：0 = 正常或僅警告；1 = 超過失敗門檻或發現已退役之遺留規則檔復活。
  */
 import fs from 'node:fs';
 import path from 'node:path';
 
-const FILE = path.resolve(process.cwd(), 'AGENTS.md');
-const HARD_CAP = 65536; // harness 的注入預算
+const ROOT = process.cwd();
+const PER_FILE_HARD_CAP = 24000; // Antigravity 單一規則檔硬上限
 
-// 門檻可用環境變數覆寫，純粹為了「刻意破壞驗證」時不必改原始碼：
-//   AGENTS_WARN_AT=30000 npm run check:agents   → 走警告分支
-//   AGENTS_FAIL_AT=30000 npm run check:agents   → 走失敗分支（exit 1）
 const envInt = (key, fallback) => {
   const v = Number(process.env[key]);
   return Number.isFinite(v) && v > 0 ? v : fallback;
 };
-const WARN_AT = envInt('AGENTS_WARN_AT', 56000); // 開始警告
-const FAIL_AT = envInt('AGENTS_FAIL_AT', 62000); // 直接失敗
 
-if (!fs.existsSync(FILE)) {
-  console.error(`找不到 ${FILE}`);
+// 單檔門檻與常駐總和門檻（支援環境變數覆寫供刻意破壞驗證）
+const FILE_WARN_AT = envInt('RULE_FILE_WARN_AT', 16000);
+const FILE_FAIL_AT = envInt('RULE_FILE_FAIL_AT', 21000);
+const ALWAYS_WARN_AT = envInt('RULE_ALWAYS_WARN_AT', 12000);
+const ALWAYS_FAIL_AT = envInt('RULE_ALWAYS_FAIL_AT', 16000);
+
+const RETIRED_FILES = ['AGENTS.md', 'CODEBUDDY.md', '.agents/rules/00-start-here.md', '.agents/rules/10-code-rules.md'];
+
+const num = (n) => n.toLocaleString('en-US');
+const pct = (n, cap) => `${((n / cap) * 100).toFixed(1)}%`;
+
+const retiredFound = RETIRED_FILES.filter((rel) => fs.existsSync(path.resolve(ROOT, rel)));
+if (retiredFound.length > 0) {
+  console.error('');
+  console.error('發現已退役的舊版規則檔復活（會造成重複載入與記憶膨脹）：');
+  for (const f of retiredFound) console.error(`  - ${f}`);
+  console.error('請將常駐核心寫入 GEMINI.md，特定領域細則放入 .agents/rules/（設 trigger: model_decision）。');
+  console.error('');
   process.exit(1);
 }
 
-const raw = fs.readFileSync(FILE); // Buffer
-const total = raw.byteLength; // ← 正確的位元組數
-const text = raw.toString('utf8');
+const geminiPath = path.resolve(ROOT, 'GEMINI.md');
+if (!fs.existsSync(geminiPath)) {
+  console.error('找不到根目錄核心規範 GEMINI.md');
+  process.exit(1);
+}
 
-// ⚠️ 陷阱：text.length 是 **UTF-16 字元數**。本檔幾乎全是中文（UTF-8 下 3 bytes/字），
-// 用 text.length 量會少算約 2/3，於是「還有空間」其實早就爆了。
-// 這支腳本從頭到尾只用 Buffer.byteLength。
-const eol = text.includes('\r\n') ? 2 : 1;
-const lines = text.split(/\r?\n/);
-const lineBytes = lines.map((l) => Buffer.byteLength(l, 'utf8') + eol);
+const entries = [];
+const inspectFile = (relPath, forceAlwaysOn = false) => {
+  const full = path.resolve(ROOT, relPath);
+  if (!fs.existsSync(full)) return;
+  const raw = fs.readFileSync(full);
+  const bytes = raw.byteLength; // 嚴禁用 string.length（UTF-16 字元數會低估中文約 2/3）
+  const text = raw.toString('utf8');
+  const isOnDemand = !forceAlwaysOn && /^---\r?\n[\s\S]*?trigger:\s*model_decision[\s\S]*?\r?\n---/.test(text);
+  entries.push({
+    relPath,
+    bytes,
+    mode: isOnDemand ? 'on_demand' : 'always_on',
+  });
+};
 
-// 以 `## ` 切節（`###` 不算，否則會切太碎）
-const sections = [];
-let current = { title: '（檔頭：標題與前言）', start: 0 };
-lines.forEach((ln, i) => {
-  if (/^## /.test(ln)) {
-    sections.push(current);
-    current = { title: ln.replace(/^## /, '').trim(), start: i };
+inspectFile('GEMINI.md', true);
+
+const rulesDir = path.resolve(ROOT, '.agents', 'rules');
+if (fs.existsSync(rulesDir)) {
+  const files = fs
+    .readdirSync(rulesDir)
+    .filter((f) => f.endsWith('.md'))
+    .sort();
+  for (const f of files) {
+    inspectFile(`.agents/rules/${f}`, false);
   }
-});
-sections.push(current);
+}
 
-const rows = sections.map((s, k) => {
-  const end = k + 1 < sections.length ? sections[k + 1].start : lines.length;
-  let size = 0;
-  for (let i = s.start; i < end; i += 1) size += lineBytes[i];
-  return { title: s.title, from: s.start + 1, count: end - s.start, size };
-});
-
-const num = (n) => n.toLocaleString('en-US');
-const pct = (n) => `${((n / total) * 100).toFixed(1)}%`; // 佔本檔的比例
-const pctCap = (n) => `${((n / HARD_CAP) * 100).toFixed(1)}%`; // 佔上限的比例
+const alwaysBytes = entries.filter((e) => e.mode === 'always_on').reduce((s, e) => s + e.bytes, 0);
+const onDemandBytes = entries.filter((e) => e.mode === 'on_demand').reduce((s, e) => s + e.bytes, 0);
 
 console.log('');
-console.log(`AGENTS.md 大小稽核 —— 上限 ${num(HARD_CAP)} bytes（超出即截斷尾端）`);
+console.log(`Antigravity 規則預算稽核 —— 單檔上限 ${num(PER_FILE_HARD_CAP)} bytes ｜ 常駐失敗門檻 ${num(ALWAYS_FAIL_AT)} bytes`);
 console.log('');
-console.log(
-  `目前 ${num(total)} bytes ＝ 上限的 ${pctCap(total)}，剩餘 ${num(HARD_CAP - total)} bytes`
-);
+console.log(`  常駐自動載入（always_on）合計：${num(alwaysBytes).padStart(7)} bytes（門檻的 ${pct(alwaysBytes, ALWAYS_FAIL_AT)}）`);
+console.log(`  按需條件載入（on_demand）合計：${num(onDemandBytes).padStart(7)} bytes（平時不佔全文預算）`);
 console.log('');
 
-for (const r of [...rows].sort((a, b) => b.size - a.size)) {
-  const bar = '#'.repeat(Math.max(1, Math.round((r.size / total) * 40)));
+for (const e of entries) {
+  const tag = e.mode === 'always_on' ? '[常駐]' : '[按需]';
+  const bar = '#'.repeat(Math.max(1, Math.round((e.bytes / PER_FILE_HARD_CAP) * 30)));
   console.log(
-    `  ${num(r.size).padStart(7)} bytes  ${pct(r.size).padStart(6)}  ${bar.padEnd(40)} ${r.title}`
+    `  ${tag} ${num(e.bytes).padStart(7)} bytes  (${pct(e.bytes, PER_FILE_HARD_CAP).padStart(5)})  ${bar.padEnd(30)} ${e.relPath}`
   );
 }
 console.log('');
 
-const fattest = [...rows].sort((a, b) => b.size - a.size).slice(0, 3);
+const overFailFiles = entries.filter((e) => e.bytes > FILE_FAIL_AT);
+const overWarnFiles = entries.filter((e) => e.bytes > FILE_WARN_AT && e.bytes <= FILE_FAIL_AT);
 
-if (total > FAIL_AT) {
-  console.error(`超出失敗門檻 ${num(FAIL_AT)} bytes。最肥的三節：`);
-  for (const r of fattest) {
-    console.error(`  - §${r.title}：${num(r.size)} bytes（${pct(r.size)}，第 ${r.from} 行起）`);
-  }
-  console.error('');
-  console.error('依 AGENTS.md §7.1 的三條准入測試逐條檢查這三節：');
-  console.error('  1. 違反它 = 做錯事嗎？（純背景／純歷史 → docs/decisions.md）');
-  console.error('  2. 它適用於每一次任務嗎？（只在某類任務 → docs/*.md 操作手冊）');
-  console.error('  3. 它含會變的數字或狀態嗎？（→ docs/state.md）');
+let failed = false;
+if (overFailFiles.length > 0) {
+  console.error(`單檔超出失敗門檻 ${num(FILE_FAIL_AT)} bytes（逼近 24 KB 截斷線）：`);
+  for (const e of overFailFiles) console.error(`  - ${e.relPath}: ${num(e.bytes)} bytes`);
+  failed = true;
+}
+
+if (alwaysBytes > ALWAYS_FAIL_AT) {
+  console.error(
+    `常駐規則總和 ${num(alwaysBytes)} bytes 超出失敗門檻 ${num(ALWAYS_FAIL_AT)} bytes！請將非每次必用的細則移入 .agents/rules/ 並設 trigger: model_decision。`
+  );
+  failed = true;
+}
+
+if (failed) {
   console.error('');
   process.exit(1);
 }
 
-if (total > WARN_AT) {
-  console.warn(`已超過警告門檻 ${num(WARN_AT)} bytes（上限的 ${pctCap(total)}）。最肥的三節：`);
-  for (const r of fattest) {
-    console.warn(`  - §${r.title}：${num(r.size)} bytes（${pct(r.size)}，第 ${r.from} 行起）`);
+if (overWarnFiles.length > 0 || alwaysBytes > ALWAYS_WARN_AT) {
+  if (overWarnFiles.length > 0) {
+    console.warn(`單檔超過警告門檻 ${num(FILE_WARN_AT)} bytes：`);
+    for (const e of overWarnFiles) console.warn(`  - ${e.relPath}: ${num(e.bytes)} bytes`);
   }
-  console.warn('');
-  console.warn('先套 §7.1 的三條准入測試，再決定要不要動手——不要直接開始「壓縮」。');
+  if (alwaysBytes > ALWAYS_WARN_AT) {
+    console.warn(`常駐規則總和 ${num(alwaysBytes)} bytes 已超過警告門檻 ${num(ALWAYS_WARN_AT)} bytes。`);
+  }
   console.warn('');
   process.exit(0);
 }
 
-console.log(`在警告門檻 ${num(WARN_AT)} bytes 之下，還有 ${num(WARN_AT - total)} bytes 的餘裕。`);
+console.log(`全數健康：常駐規則還有 ${num(ALWAYS_WARN_AT - alwaysBytes)} bytes 才達警告線。`);
 console.log('');

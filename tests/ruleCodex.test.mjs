@@ -12,6 +12,7 @@
  * 再逐頁翻開確認。詳見 `docs/agents-changelog.md`。
  */
 import { RULE_CODEX, findCodexRule } from '../src/features/character-sheet/data/ruleCodexData.js';
+import { groupCodexTableRows } from '../src/features/character-sheet/utils/codexTableLayout.js';
 import rulesData from '../src/features/character-sheet/data/rulesData.json';
 import {
   DANCER_DANCES, CHANTER_DATA, ESPER_GIFTS,
@@ -508,6 +509,68 @@ checkTrue('early return 只出現一次（錨點唯一，否則下面那條問�
 const AFTER_EARLY_RETURN = DRAWER_CODE.slice(EARLY_RETURN_AT);
 check('early return 之後不得再出現任何 hook',
   /\buse(State|Effect|Ref|Memo|Callback|Reducer)\(/.test(AFTER_EARLY_RETURN), false);
+
+// ─────────────────────────────────────────────── I. 排版與人類閱讀習慣護欄（2026-11-26）
+section('I. 排版與人類閱讀習慣護欄');
+check('條列清單一律走 list-outside 懸掛縮排（零 list-inside 折行貼圓點）',
+  DRAWER_CODE.includes('list-inside') === false && DRAWER_CODE.includes('list-outside'), true);
+check('煉金術效果表不再使用 max-h-60 窗中窗雙重捲軸',
+  DRAWER_CODE.includes('max-h-60'), false);
+check('造物專案不再把三張乘數表硬塞成 lg:grid-cols-3（避免 124px 細長麵條欄）',
+  DRAWER_CODE.includes('lg:grid-cols-3'), false);
+check('底部「關閉並返回」按鈕具備 shrink-0 與 whitespace-nowrap（窄螢幕不斷成「關閉並返／回」）',
+  /shrink-0\s+whitespace-nowrap[^>]*>\s*<span>關閉並返回<\/span>/.test(DRAWER_CODE), true);
+check('目錄搜尋結果標題獨立成行 block（不被右側計數擠成 75px 單字孤兒換行）',
+  /block[^"]*"[^>]*>\s*\{hit\.title\}/.test(DRAWER_CODE), true);
+check('通用表格具備欄數最小寬度保護與欄位智慧斷行（不把公式拆成三行、窄螢幕不壓成 25px 竹竿）',
+  DRAWER_CODE.includes('codexTableMinWidth(sec.columns.length)') &&
+  DRAWER_CODE.includes('codexTableCellClass(sec.columns, ci, cell)'), true);
+DRAWER_CODE.includes('codexTableCellClass(sec.columns, ci, cell'), true);
+check('頂層 currentRule.rules 也走 renderTextWithAffinities 內聯屬性渲染',
+  /currentRule\.rules\.map[\s\S]{0,160}renderTextWithAffinities\(r\)/.test(DRAWER_CODE), true);
+
+// ─────────────────────────────────────────────── J. 多階段同名條目合併分組（魔法種子／元素源泉）
+section('J. 多階段同名條目合併分組（消除首欄重複與同線混淆）');
+const floralistSeedSec = findSection('floralist', '魔法種子一覽', 'table');
+const floralistGrouped = groupCodexTableRows(floralistSeedSec.columns, floralistSeedSec.rows);
+check('魔法種子一覽啟用多階段合併（hasMultiRowGroups === true）',
+  floralistGrouped.hasMultiRowGroups, true);
+check('魔法種子 43 列精準收攏為 20 個獨立種子組（每顆種子只印一次名稱）',
+  floralistGrouped.groups.length, 20);
+check('魔法種子各組總列數仍完整等於 43 列（不漏任何生長命刻階段）',
+  floralistGrouped.groups.reduce((sum, g) => sum + g.rows.length, 0), 43);
+check('墓地阿福花收攏為 1 組 3 階段（1 / 2 / 3）',
+  floralistGrouped.groups.find((g) => g.head === '墓地阿福花')?.rows.map((r) => r[1]),
+  ['1', '2', '3']);
+check('熾焰菊為單階段種子（1 組 1 列）',
+  floralistGrouped.groups.find((g) => g.head === '熾焰菊')?.rows.length, 1);
+
+const invokerSec = findSection('invoker', '元素源泉與祈喚', 'table');
+const invokerGrouped = groupCodexTableRows(invokerSec.columns, invokerSec.rows);
+check('元素源泉與祈喚 20 列精準收攏為 5 種源泉組（每種源泉 × 4 個祈喚）',
+  invokerGrouped.hasMultiRowGroups && invokerGrouped.groups.length === 5
+  && invokerGrouped.groups.every((g) => g.rows.length === 4),
+  true);
+
+const dancerSec = findSection('dancer', '舞步', 'table');
+const dancerGrouped = groupCodexTableRows(dancerSec.columns, dancerSec.rows);
+check('單列型表格（舞步 17 個）不觸發多列合併（維持一般單純列）',
+  dancerGrouped.hasMultiRowGroups, false);
+check('雙欄表格即使首欄同名也不誤合併（保護 2 欄簡單對照表）',
+  groupCodexTableRows(['名稱', '效果'], [['甲', '一'], ['甲', '二']]).hasMultiRowGroups, false);
+check('空陣列或異常輸入安全回傳空分組',
+  groupCodexTableRows(['甲', '乙', '丙'], []), { hasMultiRowGroups: false, groups: [] });
+
+check('RuleCodexDrawer 實際接入 groupCodexTableRows 並以 rowSpan 合併同名首欄',
+  DRAWER_CODE.includes('groupCodexTableRows(sec.columns, sec.rows)')
+  && DRAWER_CODE.includes('rowSpan={ci === 0 && group.rows.length > 1 ? group.rows.length : undefined}')
+  && DRAWER_CODE.includes('ci === 0 && subIdx > 0'),
+  true);
+check('RuleCodexDrawer 區分「跨組實線 border-t-2 border-[#d6c7ab]」與「組內細虛線 border-dashed border-[#e8dcc4]」',
+  DRAWER_CODE.includes('border-t-2 border-[#d6c7ab]')
+  && DRAWER_CODE.includes('border-t border-dashed border-[#e8dcc4]')
+  && DRAWER_CODE.includes('data-testid="codex-row-group"'),
+  true);
 
 // ─────────────────────────────────────────────────────────── 結果
 console.log(lines.join('\n'));

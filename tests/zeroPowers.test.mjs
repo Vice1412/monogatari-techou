@@ -1243,6 +1243,105 @@ check(
 );
 check('合體之力的卡片也帶觸發全文', combinedCard.includes('當你在一個場景中第一次進入危機狀態時發動'), true);
 
+// ─────────────────────────────────────────────────────────── V
+section('V. 跑團模式必須顯示名稱、觸發條件（含一次填幾格）與效果全文（2026-11-24）');
+
+const renderPlayRaw = (character, roster = []) => renderToStaticMarkup(React.createElement(ZeroPowerBlock, {
+  character, theme, mode: 'play', roster
+}));
+
+const playNamedScourgeChar = {
+  ...fresh,
+  level: 10,
+  zeroPower: {
+    ...createZeroPowerState(),
+    name: '破滅之雷',
+    triggerId: 'revenge',
+    effectId: 'scourge',
+    choices: { damagePair: [], damageType: '暗', statuses: ['眩暈', '虛弱'] },
+    clock: 1
+  }
+};
+const playNamedRaw = renderPlayRaw(playNamedScourgeChar);
+const playNamedText = plain(playNamedRaw);
+
+check('跑團模式顯示底力技自取名稱',
+  playNamedRaw.includes('data-testid="zero-power-play-name"') && playNamedText.includes('破滅之雷'),
+  true);
+check('跑團模式顯示觸發條件全文與一次填幾格（復仇：每次 3 格）',
+  playNamedRaw.includes('data-testid="zero-power-play-trigger"') &&
+  playNamedText.includes('每次 3 格') &&
+  playNamedText.includes('當你在一個場景中第一次進入危機狀態時發動'),
+  true);
+check('跑團模式針對固定填充 > 1 格的觸發提供快捷填充按鈕（觸發 +3 格）',
+  playNamedRaw.includes('data-testid="zero-power-play-fill-trigger"') &&
+  playNamedText.includes('觸發 +3 格'),
+  true);
+check('跑團模式顯示效果全文（已選完天災寫出承受狀態，且計算等級算式 30 + 10/2 = 35）',
+  playNamedRaw.includes('data-testid="zero-power-play-effect"') &&
+  playNamedText.includes('承受【眩暈】與【虛弱】') &&
+  playNamedText.includes('35'),
+  true);
+
+// 必要選擇尚未完成時，跑團模式仍要顯示觸發與效果原始全文（而不是只留一句「尚未完成」）
+const playIncompleteRaw = renderPlayRaw({
+  ...fresh,
+  zeroPower: {
+    ...createZeroPowerState(),
+    triggerId: 'revenge',
+    effectId: 'scourge',
+    clock: 1
+  }
+});
+const playIncompleteText = plain(playIncompleteRaw);
+check('必要選擇未完成時，跑團模式依然顯示觸發條件與一次幾格',
+  playIncompleteRaw.includes('data-testid="zero-power-play-trigger"') &&
+  playIncompleteText.includes('每次 3 格') &&
+  playIncompleteText.includes('第一次進入危機狀態時發動'),
+  true);
+check('必要選擇未完成時，跑團模式依然顯示效果原文與未完成提示',
+  playIncompleteRaw.includes('data-testid="zero-power-play-effect"') &&
+  playIncompleteText.includes('你對每個目標造成') &&
+  playIncompleteText.includes('效果的必要選擇尚未完成'),
+  true);
+
+// 固定 1 格觸發（憐憫）不重複出現「觸發 +1 格」（已經有「填充 1 格」）
+const playOneFillRaw = renderPlayRaw({
+  ...fresh,
+  zeroPower: { ...createZeroPowerState(), triggerId: 'compassion', effectId: 'shield', clock: 0 }
+});
+check('1 格觸發不重複顯示快捷填充按鈕，但仍標示「每次 1 格」',
+  !playOneFillRaw.includes('data-testid="zero-power-play-fill-trigger"') &&
+  plain(playOneFillRaw).includes('每次 1 格'),
+  true);
+
+// 變動格數觸發（協同）顯示「變動格數」與說明全文
+const playSynergyRaw = renderPlayRaw({
+  ...fresh,
+  zeroPower: { ...createZeroPowerState(), triggerId: 'synergy', effectId: 'blitz', clock: 0 }
+});
+check('協同觸發顯示「變動格數」與每弱點 1 格規則說明',
+  !playSynergyRaw.includes('data-testid="zero-power-play-fill-trigger"') &&
+  plain(playSynergyRaw).includes('變動格數') &&
+  plain(playSynergyRaw).includes('對該次傷害類型處於弱點的生物'),
+  true);
+
+// 【愛】觸發綁定角色後，跑團模式直接印出對象名字
+const playLoveText = plain(renderPlayRaw({
+  ...fresh,
+  zeroPower: { ...createZeroPowerState(), triggerId: 'love', loveTargetId: 'pc2', effectId: 'shield', clock: 0 }
+}, loveRoster));
+check('【愛】觸發在跑團模式寫出綁定角色名字',
+  playLoveText.includes('當【阿爾】失去 HP'),
+  true);
+
+// 空白狀態不畫空觸發／空效果框
+const playBlankRaw = renderPlayRaw(fresh);
+check('未設定底力技時不渲染空的觸發與效果框',
+  !playBlankRaw.includes('data-testid="zero-power-play-trigger"') &&
+  !playBlankRaw.includes('data-testid="zero-power-play-effect"'),
+  true);
+
 // ─────────────────────────────────────────────────────────── 結果
 lines.push(`\n通過 ${pass} / ${pass + fail}${fail === 0 ? '　（全部通過）' : ''}`);
 if (fail > 0) lines.push(`\n失敗 ${fail} 項`);

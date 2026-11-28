@@ -52,7 +52,11 @@ import {
   rollZeroPowerName
 } from '../data/zeroPowers';
 import ZeroPowerNameTablesModal from './ZeroPowerNameTablesModal';
-import ZeroPowerGlossaryModal, { GLOSSARY_TAB_TRIGGER, GLOSSARY_TAB_EFFECT } from './ZeroPowerGlossaryModal';
+import ZeroPowerGlossaryModal, {
+  GLOSSARY_TAB_TRIGGER,
+  GLOSSARY_TAB_EFFECT,
+  zeroTriggerFillLabel
+} from './ZeroPowerGlossaryModal';
 import {
   normalizeZeroPower,
   zeroClockMax,
@@ -405,6 +409,12 @@ export default function ZeroPowerBlock({
   // ───────────────────────────────────────────── 跑團模式
   if (mode === 'play') {
     const gate = canUnleashZeroPower(state, { partnerId, partnerClockFull });
+    const activePair = combined && partnerId ? state.combinedPairs.find((p) => p.partnerId === partnerId) : null;
+    const playDisplayName = (activePair && activePair.nickname) || state.name;
+    const playTriggerText = describeZeroTrigger(state, { roster });
+    const playEffectText = describeZeroEffect(state, activeEffectId);
+    const triggerFillLabel = zeroTriggerFillLabel(trigger);
+    const triggerFixedFill = trigger && typeof trigger.fill === 'number' && trigger.fill > 1 ? trigger.fill : 0;
     const doUnleash = () => {
       const result = unleashZeroPower(state, { partnerId, partnerClockFull });
       if (result.ok) {
@@ -426,26 +436,20 @@ export default function ZeroPowerBlock({
             <span className="text-t10" style={{ color: theme.textMuted }}>{ZERO_POWER_SOURCE}</span>
             {(trigger || effect) ? (
               <CopyTextButton
-                getText={() => {
-                  const playTriggerText = describeZeroTrigger(state, { roster });
-                  const playEffectText = describeZeroEffect(state, activeEffectId);
-                  const activePair = combined && partnerId ? state.combinedPairs.find((p) => p.partnerId === partnerId) : null;
-                  const copyDisplayName = (activePair && activePair.nickname) || state.name;
-                  return formatZeroPowerCopyText({
-                    name: copyDisplayName,
-                    triggerName: trigger ? trigger.name : '',
-                    triggerText: playTriggerText || (trigger ? trigger.desc : ''),
-                    effectName: effect ? effect.name : '',
-                    effectText: playEffectText || (effect ? effect.desc : ''),
-                    clockFilled: state.clock,
-                    clockMax: max,
-                    partnerName: partnerChar ? partnerChar.name || partnerChar.id : '',
-                    characterName: character ? character.name : '',
-                    characterLevel: charLevel,
-                    character
-                  });
-                }}
-                toastLabel={state.name || (effect ? effect.name : '底力技')}
+                getText={() => formatZeroPowerCopyText({
+                  name: playDisplayName,
+                  triggerName: trigger ? trigger.name : '',
+                  triggerText: playTriggerText || (trigger ? trigger.desc : ''),
+                  effectName: effect ? effect.name : '',
+                  effectText: playEffectText || (effect ? effect.desc : ''),
+                  clockFilled: state.clock,
+                  clockMax: max,
+                  partnerName: partnerChar ? partnerChar.name || partnerChar.id : '',
+                  characterName: character ? character.name : '',
+                  characterLevel: charLevel,
+                  character
+                })}
+                toastLabel={playDisplayName || (effect ? effect.name : '底力技')}
                 showToast={showToast}
                 testId="copy-zero-power"
               />
@@ -453,18 +457,39 @@ export default function ZeroPowerBlock({
           </span>
         </div>
 
+        {/* 技能名稱與組合摘要 */}
+        {state.triggerId || activeEffectId || combined || playDisplayName ? (
+          <div className="space-y-0.5">
+            {playDisplayName ? (
+              <div
+                data-testid="zero-power-play-name"
+                className="font-serif font-black text-t16 leading-snug"
+                style={{ color: theme.accentDark || theme.textDark }}
+              >
+                {playDisplayName}
+              </div>
+            ) : null}
+            <p className="text-t14 font-bold leading-relaxed" style={{ color: theme.textDark }}>
+              {`${trigger ? trigger.name : '未選觸發'}・${effect ? effect.name : combined ? '未選配對效果' : '未選效果'}`}
+              {triggerFillLabel ? (
+                <span className="ml-1.5 text-t12 font-normal" style={{ color: theme.textMuted }}>
+                  （{triggerFillLabel}）
+                </span>
+              ) : null}
+            </p>
+          </div>
+        ) : (
+          <p className="text-t14 leading-relaxed" style={{ color: theme.textMuted }}>
+            尚未設定底力技——請在角色編輯第 5 步設定
+          </p>
+        )}
+
         <ClockStrip
           filled={state.clock}
           max={max}
           theme={theme}
           onSet={(n) => patch({ clock: n })}
         />
-
-        <p className="text-t14 leading-relaxed" style={{ color: theme.textDark }}>
-          {state.triggerId || activeEffectId || combined
-            ? `${trigger ? trigger.name : '未選觸發'}・${effect ? effect.name : combined ? '未選配對效果' : '未選效果'}`
-            : '尚未設定底力技——請在角色編輯第 5 步設定'}
-        </p>
 
         {awakenArea()}
 
@@ -506,6 +531,19 @@ export default function ZeroPowerBlock({
           >
             填充 1 格
           </JRPGButton>
+          {triggerFixedFill > 0 ? (
+            <JRPGButton
+              variant="outline"
+              size="xs"
+              icon={GiSparkles}
+              data-testid="zero-power-play-fill-trigger"
+              onClick={() => patch(fillZeroClock(state, triggerFixedFill))}
+              disabled={full}
+              title={`依【${trigger.name}】觸發一次填充 ${triggerFixedFill} 格`}
+            >
+              {`觸發 +${triggerFixedFill} 格`}
+            </JRPGButton>
+          ) : null}
           <JRPGButton
             variant="outline"
             size="xs"
@@ -529,6 +567,70 @@ export default function ZeroPowerBlock({
         <p className="text-t14 leading-relaxed" style={{ color: gate.ok ? theme.accent : theme.textMuted }}>
           {gate.ok ? '命刻全滿，可執行技能動作施展底力效果（每回合一次）。' : gate.reason}
         </p>
+
+        {/* 跑團速查：觸發條件（怎麼填、一次幾格）＋ 效果全文（怎麼用、即時代入等級） */}
+        {(trigger || effect) ? (
+          <div className="space-y-2 pt-1 border-t" style={{ borderColor: theme.border }}>
+            {trigger ? (
+              <div
+                data-testid="zero-power-play-trigger"
+                className="rounded border px-3 py-2 space-y-1"
+                style={{ backgroundColor: theme.cardBg, borderColor: theme.border }}
+              >
+                <div className="flex items-center justify-between gap-2 flex-wrap">
+                  <span className="text-t12 font-bold" style={{ color: theme.accent }}>
+                    {`觸發 · 【${trigger.name}】`}
+                  </span>
+                  <span
+                    className="text-t11 font-mono font-bold px-1.5 py-0.5 rounded border"
+                    style={{
+                      backgroundColor: theme.subpanelBg,
+                      borderColor: theme.border,
+                      color: theme.textDark
+                    }}
+                  >
+                    {triggerFillLabel}
+                  </span>
+                </div>
+                <p className="text-t14 leading-relaxed" style={{ color: theme.textDark }}>
+                  <SkillDescription
+                    desc={playTriggerText || trigger.desc}
+                    characterLevel={charLevel}
+                    character={character}
+                    linkCodex={false}
+                  />
+                </p>
+              </div>
+            ) : null}
+
+            {effect ? (
+              <div
+                data-testid="zero-power-play-effect"
+                className="rounded border px-3 py-2 space-y-1"
+                style={{ backgroundColor: theme.cardBg, borderColor: theme.border }}
+              >
+                <div className="flex items-center justify-between gap-2 flex-wrap">
+                  <span className="text-t12 font-bold" style={{ color: theme.accent }}>
+                    {`效果 · 【${effect.name}】`}
+                  </span>
+                  {combined && partnerChar ? (
+                    <span className="text-t11" style={{ color: theme.textMuted }}>
+                      {`與 ${partnerChar.name || partnerChar.id} 共用`}
+                    </span>
+                  ) : null}
+                </div>
+                <p className="text-t14 leading-relaxed" style={{ color: theme.textDark }}>
+                  <SkillDescription
+                    desc={playEffectText || effect.desc}
+                    characterLevel={charLevel}
+                    character={character}
+                    linkCodex={false}
+                  />
+                </p>
+              </div>
+            ) : null}
+          </div>
+        ) : null}
       </div>
     );
   }

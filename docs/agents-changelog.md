@@ -9,6 +9,18 @@
 
 ---
 
+*2026-11-28（專案規則體系大瘦身：退役舊版 Harness 規則檔、合併常駐核心 `GEMINI.md` 與三份按需載入細則，常駐記憶降幅 84%）：依使用者三項裁定（純使用 Antigravity 環境、解除 `GEMINI.md` 原文禁改令、文案預審改為「只審表面顯示文字、不列程式碼與技術計畫」），全面根治三代規則檔重複載入近 58 KB 及 `AGENTS.md` 超出 Antigravity 單檔 24 KB 上限遭截斷的問題：
+① 舊工具規則退役與歷史歸檔：將原 `AGENTS.md` 內具查考價值的已結案紀錄（Emoji 正則檢出率實測、`U+26A1` 語意哨兵遷移始末、`PROJECT_SPEC.md`／`PROJECT_CHANGELOG.md` 過時考據、歷次搬遷史）歸檔至 `docs/archive-legacy-harness-rules.md`，並自根目錄與 `.agents/rules/` 移除已退役的 `AGENTS.md`（31.1 KB）、`CODEBUDDY.md`（9.3 KB）、`00-start-here.md`（4.3 KB）與舊 `10-code-rules.md`（7.9 KB）。
+② 雙層規則體系重構（零資訊遺失、零重複載入）：重寫 `GEMINI.md`（7,564 bytes，含 GM 溝通慣例、「只看表面不看程式碼」用字預審原則、五條絕對紅線、單一入口速查、收場義務與待裁定事項）搭配 `.agents/rules/00-local-paths.md`（1,419 bytes），使每次對話常駐載入（`always_on`）由 **57,054 bytes 降至 8,983 bytes（減少 84.3%，單檔僅佔 24 KB 上限之 31.5%，徹底消除截斷）**；特定領域細則拆為三份 `trigger: model_decision` 按需載入規則：`.agents/rules/10-ui-and-copy.md`（6,712 bytes，圖示三軌、排版符號表、純中文與 NPC 工坊物種例外、九相屬性內聯、UI v5 紅線）、`.agents/rules/20-code-and-tests.md`（7,066 bytes，資料層契約、防垃圾碼、護欄 10 鐵律、八大程式陷阱、實機驗證）、`.agents/rules/30-rulebooks.md`（4,072 bytes，官方原書與漢化權威分工、頁碼偏移、創角與「職業」定譯鐵律）。
+③ 守門腳本與交接文件同步：升級 `scripts/checkAgentsSize.mjs`（`npm run check:agents`）改對齊 Antigravity 24 KB 單檔上限與 16 KB 常駐總和門檻，並新增退役檔復活攔截（2 組刻意破壞驗證均精準觸發 `exit 1`）；同步更新 `scripts/handoff-state.mjs`、`docs/handoff.md` 與 `docs/antigravity-brief.md` 導覽指標。`check:agents`、公開規則檔零私密路徑／零 Emoji 掃描、`test:emoji`、`test:planworklist`（34/34）、`test:uisystem`（294/294）與 `npm run build`（19.37s）全數通過。*
+
+*2026-11-26（規則索引「魔法種子一覽」與「元素源泉」同名條目合併分組＋跨組實線／組內虛線視覺層次）：依使用者截圖回饋根治魔法種子表格「同名不斷重複、分隔線全一樣誤以為有 40 多顆」的問題：① 新增純函式 `src/features/character-sheet/utils/codexTableLayout.js`（`groupCodexTableRows`），自動將 3 欄以上表格的連續同名首欄收攏為同一組（植物學家 43 列收攏為 20 顆種子組、祈喚者 20 列收攏為 5 種元素源泉組，單列型與雙欄表格維持原結構不誤併）；② 更新 `RuleCodexDrawer.jsx` 通用表格渲染：首欄以 `rowSpan` 每顆種子只印一次名稱並附右側分隔線，不同種子之間以 `border-t-2 border-[#d6c7ab]` 重實線＋整顆交錯底色（`bg-white` / `bg-[#fbf7ee]`，滑鼠移過時整顆 `<tbody>` 同步高亮）切開，同一顆種子的多個生長命刻階段改以 `border-dashed border-[#e8dcc4]` 細虛線與緊湊數字徽章呈現，並微調 `390px` 手機三欄寬度免橫捲完整顯示；③ 於 `tests/ruleCodex.test.mjs` 新增 §J（11 條斷言，全套 392/392 通過），3 組刻意破壞全數攔截，無頭 Chrome 桌面與手機截圖複核、`test:emoji`（0 命中）、`test:codexsearch`（39/39）、`test:uisystem`（294/294）與 `npm run build` 全數通過。*
+
+*2026-11-26（規則索引 `RuleCodexDrawer` 全 18 章節實機排版巡檢與 7 項人類閱讀習慣修復＋跑團面板左側指令欄精簡）：
+① 規則索引全視窗實機巡檢與修復（`src/features/character-sheet/components/RuleCodexDrawer.jsx`、`tests/ruleCodex.test.mjs`）：以無頭 Chrome 走查全 18 個規則章節與搜尋結果於桌面（1280px）、平板（800px）、手機（390px）三種視窗，定位並修復 7 處違反閱讀直覺的排版問題：(a) 新增 `codexTableMinWidth`、`codexTableCellClass`、`renderCodexCellContent`——保護 `<= 16` 字元的短公式／時長／等級欄（如 `(DEX + INS) +1`、`直到你下個回合開始`、`SL 1`）不折行且統一深墨字重，將首欄 `>= 5` 字元的長括號附註（如 `（僅限外骨骼與機甲框架）`）拆為獨立次行 `block text-t11` 避免括號半途斷行，並替 3／4／5+ 欄表格補上 `min-w-[440px]`／`min-w-[540px]`／`min-w-[680px]` 搭配橫向捲動避免窄螢幕擠成單字直條；(b) 全檔 8 處 `list-inside` 統一改為 `list-outside pl-5` 懸掛縮排，並替頂層 `currentRule.rules` 補齊 `renderTextWithAffinities`；(c) 左側導覽欄拓寬至 `sm:w-52`，搜尋命中改為標題與「位置 · 共 N 處」上下分行，消除 75px 單字孤行；(d) 【造物專案】廢除擠出 124px 窄欄的 `lg:grid-cols-3`，改為「1. 效力表」滿寬置頂＋下排雙欄；(e) 【小工具】移除鍊金術效果表 `max-h-60 overflow-y-auto` 窗中窗捲軸並改滿寬堆疊、魔導砲數值改 `grid-cols-2 sm:grid-cols-3 lg:grid-cols-6`、高階注魔改雙欄；(f) 【儀式】數值欄防折行並將「衝突期間的儀式」25 字引言移至標題下方獨立段落；(g) 底部「關閉並返回」補上 `shrink-0 whitespace-nowrap` 防止手機斷成「關閉並返／回」，卡片標題補齊 `flex-wrap`。同步於 `tests/ruleCodex.test.mjs` 新增 §I（7 條護欄，全套 381/381 通過），4 組刻意破壞全數攔截，複測三種視窗異常數歸零。
+② 跑團面板左側指令欄精簡與正名（`HudWindow.jsx`、`CharacterPlayHUD.jsx`、`classPanels.js`）：移除左側指令按鈕多餘小字副標，並將「咒語與魔法」統一正名為「咒語與儀式」。
+③ 驗證：`test:emoji`（0 命中）、`test:codex`（381/381）、`test:codexsearch`（39/39）、`test:uisystem`（294/294）、`test:ui`（680/680）與 `npm run build`（8.74s）全數通過。*
+
 *2026-11-24（全站九相屬性色票提亮去濁＋地鐵進度條層級與捲軸修復）：依使用者回饋完成兩項精修：① 步驟 3 地鐵進度條提高層級至 `z-40` 實底、移除誤生垂直捲軸的 `overflow-x-auto`，並將步驟 3 各 `SectionAccordion` 改為 `stickyTop="top-14"` 避免覆蓋進度條；② 移除 NPC 相性磚滿額時的 `opacity-40 saturate-50` 洗灰，並將全站共用的九相屬性色票（`src/components/ui/FUIcon.jsx`、`src/features/npc-workshop/data/constants.js`、`tests/uiSystem.test.mjs`）同步提亮為清透寶石色調（物理 `#475569`、風 `#057a55`、電 `#8f6000`、暗 `#6c2bd9`、土 `#854d1e`、火 `#c92127`、冰 `#026aa2`、光 `#b83c0a`、毒 `#a21caf`，全數於三面通過 WCAG AA ≥ 4.52:1）。`test:emoji`、`test:affinity`（176/176）、`test:uisystem`（294/294）、`test:npcworkshopui`（77/77）與 `npm run build`（8.52s）全數通過。*
 
 *2026-11-24（NPC 助手步驟 3 單頁長卷＋頂部吸頂「地鐵站點進度條」）：依使用者設計回饋重構步驟 3（`NPCWorkshop.jsx`、`npcEngine.js`、`tests/npcWorkshopUI.test.mjs`）：① 廢除原本左右「基礎數值與相性 / 技能・咒語・能力」雙子分頁，並於嚴謹模式移除多餘的唯讀「目前基礎數值」盒，整併為單一由上往下連續長卷（自由模式才顯示最前端「自由數值」站）；② 新增純函式 `buildStep3Stations` 與 `resolveActiveStep3Station`，於步驟 3 頂部加入吸頂橫向「地鐵站點進度條」（動態顯示 5～7 站：`[自由數值]` → `反派` → `相性` → `基礎攻擊` → `定位技能` → `[咒語書]` → `自訂能力`），以圓點／軌道與是否反灰區分已滑過、目前所在與尚未經過站點（零冗字），下滑自動亮燈且點擊任意站點平滑直達；③ 左側身分小卡預算徽章與右側預覽卡反向定位同步接入 `scrollToStep3Section`。`test:emoji`、`test:npcworkshopui`（77/77）、`test:npccustom`（37/37）、`test:uisystem`（294/294）與 `npm run build`（10.33s）全數通過。*
@@ -3910,4 +3922,29 @@ R39／R40／R41 三輪都在動死 class，三輪都沒關掉——每次只處�
    - `tests/characterSheetUi.test.mjs` 新增 §DC 區段（DC-1～DC-14，共 16 條斷言），涵蓋三彈窗 Portal／捲動鎖／SSR、CSS `backwards`、純函式全情境與 `ClassPickerModal` SSR 跨書草稿保留。
    - 刻意破壞驗證 4 / 4 攔截（移除 Portal、還原 `both`、`matchesBookFilter` 恆真、`decideBookFilterClick` 不切篩選），還原後全綠。
    - `npm run test:emoji`：0 命中；`npm run test:ui`（含 §DC 16 條）、`test:creation`、`test:uisystem`（294/294）、`test:variants`、`test:technospheres`、`test:tinkerer`、`test:aliases`、`test:presets`、`test:playhudempty`、`test:reachability` 全數 PASS；`npm run build`：7.51s exit 0。（註：`npm test` 跑至 `test:log` 時命中既有未關聯之命刻寫入端測試失敗，本次未觸及 `CharacterPlayHUD.jsx`。）
+
+---
+
+## [2026-11-24 23:12] 跑團面板「底力命刻」補齊技能名稱、觸發填充說明與效果全文
+
+### 背景與使用者回報
+
+跑團面板「個人命刻」分頁中的底力命刻區塊原本只印一行「復仇・零之天災」，沒有顯示底力技名稱、觸發條件（怎麼填、一次填幾格）與效果全文（怎麼用），跑團當下無法查閱。
+
+### 修改內容
+
+1. `src/features/character-sheet/components/ZeroPowerBlock.jsx`（`mode === 'play'`）
+   - 顯示底力技自取名稱（合體之力優先顯示配對別稱），並於組合副標旁以 `zeroTriggerFillLabel` 標註填充格數（如「每次 3 格」、「變動格數」）。
+   - 當觸發屬固定多格填充（如【復仇】3 格、【連續】2 格）時，在操作列新增「觸發 +N 格」快捷按鈕（`data-testid="zero-power-play-fill-trigger"`），保留「填充 1 格」。
+   - 新增「觸發」與「效果」兩張跑團速查卡（`data-testid="zero-power-play-trigger"`／`zero-power-play-effect"`）：
+     - 觸發卡顯示填充格數徽章與完整觸發條件（【愛】自動代入綁定對象姓名）；
+     - 效果卡走 `<SkillDescription>` 即時代入角色等級精算數值（如 5 級零之天災算出 32）與九相屬性內聯圖示；即使必要選擇尚未填完，依然印出效果原文供查閱。
+2. `tests/zeroPowers.test.mjs`
+   - 新增 §V 區段（10 條斷言），覆蓋自取名稱、觸發與填充格數、多格快捷鈕、等級算式精算、未完成必要選擇時照常顯示原文、1 格／協同／【愛】／空白邊界。
+
+### 驗證
+
+- `npm run test:zeropower`：388 / 388 PASS；刻意破壞驗證 4 / 4 攔截。
+- `npm run test:emoji`：0 命中；`test:levelformula`：34 / 34 PASS；`test:playcopy`：52 / 52 PASS；`test:uisystem`：294 / 294 PASS。
+- `npm run build`：7.76s exit 0。
 

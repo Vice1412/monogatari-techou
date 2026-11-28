@@ -90,14 +90,14 @@ const remote = sh('git ls-remote --heads origin 2>/dev/null | head -3');
 // 2. 規範檔大小（Antigravity 單檔上限 24,000 bytes）
 const RULE_LIMIT = 24000;
 const ruleFiles = [
-  ['AGENTS.md', 'DeepSeek Harness 執行細則'],
-  ['GEMINI.md', '最高持久規範'],
-  ['CODEBUDDY.md', 'WorkBuddy 入口 bootstrap'],
-  ['.agents/rules/00-start-here.md', 'Antigravity 開場規則（always_on）'],
-  ['.agents/rules/00-local-paths.md', '本機絕對路徑（不進版控）'],
-  ['.agents/rules/10-code-rules.md', 'Antigravity 寫程式細則（model_decision）'],
+  ['GEMINI.md', '專案唯一常駐核心規範（always_on）'],
+  ['.agents/rules/00-local-paths.md', '本機私密絕對路徑（always_on，不進版控）'],
+  ['.agents/rules/10-ui-and-copy.md', '介面、圖示三軌與文案渲染細則（model_decision）'],
+  ['.agents/rules/20-code-and-tests.md', '程式碼、資料層與測試護欄細則（model_decision）'],
+  ['.agents/rules/30-rulebooks.md', '官方原書核對與譯名基準細則（model_decision）'],
   ['docs/handoff.md', '交接簡報（坑與教訓）'],
   ['docs/antigravity-brief.md', 'Antigravity 完整交接'],
+  ['docs/archive-legacy-harness-rules.md', '舊版 Harness 規則退役歸檔（歷史備查）'],
   ['docs/decisions.md', '決策紀錄（紀錄，不是規範）'],
   ['docs/state.md', '人工狀態快照（可能過時）'],
 ];
@@ -180,7 +180,7 @@ add('## 2. 規範檔大小 vs Antigravity 上限');
 add();
 add('Antigravity 的規則檔**單檔上限 24,000 bytes**，`always_on` 規則**總預算 20,000 tokens**，');
 add('超過時最大的檔案會被自動降級成「只給路徑與描述」的指標。');
-add('`AGENTS.md` 與 `GEMINI.md` 會被自動注入，所以它們的大小直接影響你能看到多少。');
+add('`GEMINI.md` 為唯一常駐核心規範，特定領域細則放 `.agents/rules/`（`model_decision` 按需載入）。');
 add();
 add('| 檔案 | bytes | 24 KB 上限 | 說明 |');
 add('|---|---:|---|---|');
@@ -265,7 +265,7 @@ add('本檔**不判斷**下一步該做什麼（那是人的決定）。請讀�
 add();
 add('- `docs/playtest/resume.md` —— 續傳卡，「如果你要接著做」那一節');
 add('- `docs/playtest/99-summary.md` §六 —— 裁定清單與優先序判準');
-add('- `AGENTS.md` §6.1 —— 尚未裁定的事項（**未裁定前不要自行開修**）');
+add('- `GEMINI.md` §5 —— 尚未裁定的事項（**未裁定前不要自行開修**）');
 add();
 add('---');
 add();

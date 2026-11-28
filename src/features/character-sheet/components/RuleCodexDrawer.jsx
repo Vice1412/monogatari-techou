@@ -27,6 +27,7 @@ import {
 } from 'react-icons/gi';
 import { RULE_CODEX, findCodexRule } from '../data/ruleCodexData';
 import { buildCodexIndex, searchCodex } from '../utils/codexSearch';
+import { groupCodexTableRows } from '../utils/codexTableLayout';
 import { renderTextWithAffinities } from '../../../components/ui/FUIcon';
 
 /**
@@ -34,6 +35,87 @@ import { renderTextWithAffinities } from '../../../components/ui/FUIcon';
  * （例：「高度奇幻手冊 138~139 頁」→「高度奇幻手冊」），不另外維護對照表，免得新增條目時漏改。
  */
 const bookOfCodex = (id) => String(RULE_CODEX[id]?.page || '').split(/\s+/)[0];
+
+/**
+ * 依表格欄數決定最小寬度：桌面自然撐滿不捲動，窄視窗啟用外層橫向滑動，避免把多欄壓成 30px 豆芽菜。
+ */
+const codexTableMinWidth = (colCount) => {
+  if (colCount >= 5) return 'min-w-[680px]';
+  if (colCount === 4) return 'min-w-[480px]';
+  return '';
+};
+
+const STAGE_BADGE_HEADERS = new Set(['生長命刻', '解鎖']);
+
+/**
+ * 依欄位角色決定通用表格儲存格樣式：
+ * - 長說明欄（最後一欄，或 6 欄附魔魔石表的第 3~5 欄）保持舒適行高自然換行，並吃下剩餘寬度；
+ * - 短公式／數值／專有名詞欄（如 `(DEX + INS) +1`、`直到你下個回合開始`、`SL 1`）不拆行；
+ * - 分組合併的首欄（如魔法種子、元素源泉）右側加上細分隔線，明確標出「左名右效」的從屬結構。
+ */
+const codexTableCellClass = (columns, ci, cellText, { isGroupedHead = false } = {}) => {
+  const colCount = columns.length;
+  const text = String(cellText ?? '').trim();
+  const isSixColProse = colCount >= 6 && ci >= 3;
+  const isLastCol = ci === colCount - 1;
+
+  if (isLastCol || isSixColProse) {
+    if (isSixColProse && text === '無') {
+      return 'p-2 sm:p-2.5 text-[#7c6a58] align-top whitespace-nowrap w-[14%]';
+    }
+    const widthHint = isSixColProse ? 'w-[26%] min-w-[11rem]' : 'w-full min-w-[9rem] sm:min-w-[13rem]';
+    return `p-2 sm:p-2.5 text-[#6b5a4b] leading-relaxed align-top ${widthHint}`;
+  }
+
+  if (ci === 0) {
+    const groupDivider = isGroupedHead ? ' border-r border-[#e8dcc4]' : '';
+    // 首欄若帶長括號附註（> 9 字，如「盾牌模組（僅限外骨骼與機甲框架）」），限制最大寬度讓括號自然換行，不吞掉整張表
+    if (text.length > 9) {
+      return `p-2 sm:p-2.5 font-bold text-[#2c221e] align-top min-w-[7rem] sm:min-w-[7.5rem] max-w-[11rem] leading-snug${groupDivider}`;
+    }
+    return `p-2 sm:p-2.5 font-bold text-[#2c221e] whitespace-nowrap align-top${groupDivider}`;
+  }
+
+  if (STAGE_BADGE_HEADERS.has(columns[ci])) {
+    return 'p-2 sm:p-2.5 align-top whitespace-nowrap text-center w-16 sm:w-24';
+  }
+
+  // 中間欄：短屬性／公式／倍率／持續時間（≤ 16 字，涵蓋 `(DEX + INS) +1` 等完整公式）一律同色單行呈現
+  if (text.length <= 16) {
+    return 'p-2 sm:p-2.5 text-[#3c2415] font-medium whitespace-nowrap align-top';
+  }
+  return 'p-2 sm:p-2.5 text-[#6b5a4b] leading-snug align-top min-w-[8rem] sm:min-w-[9rem] max-w-[14rem]';
+};
+
+/**
+ * 表格標籤儲存格渲染：
+ * - 「生長命刻／解鎖」階段欄位以緊湊數字徽章呈現，方便一眼對照 0–1 / 2–3 或 SL 階段；
+ * - 若字串尾端帶全形括號附註（如「秘法（僅武器）」「禁忌帝王（需英雄技能）」
+ *   「盾牌模組（僅限外骨骼與機甲框架）」），將括號附註獨立為次行小字，避免斷成「（僅武／器）」。
+ */
+const renderCodexCellContent = (columns, ci, cell) => {
+  if (STAGE_BADGE_HEADERS.has(columns[ci]) && typeof cell === 'string') {
+    return (
+      <span className="inline-block min-w-[2.5rem] text-center px-1.5 py-0.5 rounded bg-[#fffdf9] border border-[#d6c7ab] text-t12 font-bold text-[#3c2415] tabular-nums">
+        {cell}
+      </span>
+    );
+  }
+  const isProseCol = ci === columns.length - 1 || (columns.length >= 6 && ci >= 3);
+  if (!isProseCol && typeof cell === 'string') {
+    const m = cell.match(/^([^（]+)(（[^）]+）)$/);
+    // 排除祈喚表的「風之源泉（風）」這類單字屬性標註（那裡需要走 renderTextWithAffinities 畫屬性圖示）
+    if (m && m[2].length >= 5) {
+      return (
+        <>
+          <span className="block whitespace-nowrap">{renderTextWithAffinities(m[1])}</span>
+          <span className="block text-t11 font-normal text-[#6b5a4b] leading-snug">{renderTextWithAffinities(m[2])}</span>
+        </>
+      );
+    }
+  }
+  return renderTextWithAffinities(cell);
+};
 
 export default function RuleCodexDrawer({
   isOpen: propIsOpen,
@@ -209,13 +291,13 @@ export default function RuleCodexDrawer({
         <div className="h-1.5 w-full bg-[#a63d40] shrink-0" />
 
         {/* 典籍標題 Header */}
-        <div className="px-5 py-3.5 bg-[#3c2415] text-[#f7f3e8] flex items-center justify-between shrink-0">
-          <div className="flex items-center space-x-2.5">
-            <GiSpellBook className="text-2xl text-[#f7f3e8]" />
-            <div>
-              <h2 className="text-base font-black tracking-wide flex items-center gap-2">
-                <span>規則索引</span>
-                <span className="text-t12 font-normal text-[#e8dcc4] font-mono bg-[#2c221e]/60 px-2 py-0.5 rounded border border-[#7c6a58]/40">
+        <div className="px-4 sm:px-5 py-3.5 bg-[#3c2415] text-[#f7f3e8] flex items-center justify-between gap-2 shrink-0">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <GiSpellBook className="text-2xl text-[#f7f3e8] shrink-0" />
+            <div className="min-w-0">
+              <h2 className="text-base font-black tracking-wide flex items-center flex-wrap gap-x-2 gap-y-1">
+                <span className="whitespace-nowrap">規則索引</span>
+                <span className="text-t12 font-normal text-[#e8dcc4] font-mono bg-[#2c221e]/60 px-2 py-0.5 rounded border border-[#7c6a58]/40 whitespace-nowrap">
                   {currentRule.page}
                 </span>
               </h2>
@@ -225,7 +307,7 @@ export default function RuleCodexDrawer({
             type="button"
             onClick={handleClose}
             data-testid="codex-close"
-            className="p-1.5 rounded text-[#e8dcc4] hover:text-[#f7f3e8] hover:bg-[#f7f3e8]/10 transition-colors"
+            className="p-1.5 rounded text-[#e8dcc4] hover:text-[#f7f3e8] hover:bg-[#f7f3e8]/10 transition-colors shrink-0"
             title="關閉索引 (ESC)"
           >
             <X className="w-5 h-5" />
@@ -262,7 +344,7 @@ export default function RuleCodexDrawer({
             手機：目錄退回單列橫向滑動（組頭隱藏），維持原本的操作。 */}
         <div className="flex-1 flex min-h-0 flex-col sm:flex-row">
           <nav
-            className="shrink-0 flex flex-row sm:flex-col overflow-x-auto sm:overflow-y-auto sm:w-48 bg-[#f7f3e8] border-b sm:border-b-0 sm:border-r border-[#e8dcc4]"
+            className="shrink-0 flex flex-row sm:flex-col overflow-x-auto sm:overflow-y-auto sm:w-52 bg-[#f7f3e8] border-b sm:border-b-0 sm:border-r border-[#e8dcc4]"
             onWheel={handleTabStripWheel}
             data-testid="codex-nav"
           >
@@ -274,18 +356,18 @@ export default function RuleCodexDrawer({
                     type="button"
                     onClick={() => openSearchHit(hit)}
                     data-testid={`codex-hit-${hit.id}`}
-                    className="shrink-0 sm:w-full min-w-[220px] sm:min-w-0 text-left px-3 py-2 border-b border-[#e8dcc4] last:border-b-0 hover:bg-[#f4ebd9] transition-colors"
+                    className="shrink-0 sm:w-full min-w-[220px] sm:min-w-0 text-left px-3 py-2 border-b border-[#e8dcc4] last:border-b-0 hover:bg-[#f4ebd9] transition-colors space-y-0.5"
                   >
-                    <span className="flex items-center justify-between gap-2">
-                      <span className="text-t12 font-bold text-[#2c221e]">{hit.title}</span>
-                      <span className="text-t12 text-[#6b5a4b] whitespace-nowrap">
-                        {/* 「共 N 處」的「共」是必要的：只寫「標題 · 34 處」會被讀成
-                            「標題裡有 34 個」，而 34 是**整節**命中的欄位數。 */}
-                        {hit.label}{hit.count > 1 ? ` · 共 ${hit.count} 處` : ''}
-                      </span>
+                    <span className="block text-t12 font-bold text-[#2c221e] leading-snug">
+                      {hit.title}
+                    </span>
+                    <span className="block text-t11 text-[#6b5a4b]">
+                      {/* 「共 N 處」的「共」是必要的：只寫「標題 · 34 處」會被讀成
+                          「標題裡有 34 個」，而 34 是**整節**命中的欄位數。 */}
+                      {hit.label}{hit.count > 1 ? ` · 共 ${hit.count} 處` : ''}
                     </span>
                     {hit.snippet ? (
-                      <span className="block text-t12 text-[#6b5a4b] truncate mt-0.5">
+                      <span className="block text-t12 text-[#6b5a4b] truncate">
                         {hit.snippet}
                       </span>
                     ) : null}
@@ -354,10 +436,10 @@ export default function RuleCodexDrawer({
           {currentRule.rules && currentRule.rules.length > 0 && (
             <div className="space-y-2">
               <h3 className="font-bold text-[#3c2415] text-t16 sm:text-t20">核心運作規則：</h3>
-              <ul className="list-disc list-inside space-y-1.5 text-t14 text-[#3c2415] pl-1">
+              <ul className="list-disc list-outside space-y-1.5 text-t14 text-[#3c2415] pl-5">
                 {currentRule.rules.map((r, rIdx) => (
                   <li key={rIdx} className="leading-relaxed">
-                    <span>{r}</span>
+                    <span>{renderTextWithAffinities(r)}</span>
                   </li>
                 ))}
               </ul>
@@ -374,44 +456,82 @@ export default function RuleCodexDrawer({
                   </h3>
 
                   {sec.kind === 'rules' && (
-                    <ul className="list-disc list-inside space-y-1.5 text-t14 text-[#3c2415] pl-1 leading-relaxed">
+                    <ul className="list-disc list-outside space-y-1.5 text-t14 text-[#3c2415] pl-5 leading-relaxed">
                       {sec.items.map((r, ri) => (
                         <li key={ri}>{renderTextWithAffinities(r)}</li>
                       ))}
                     </ul>
                   )}
 
-                  {sec.kind === 'table' && (
-                    <div className="overflow-x-auto rounded border border-[#e8dcc4] shadow-e1">
-                      <table className="w-full text-left text-t12 sm:text-t14 bg-white">
-                        <thead className="bg-[#f4ebd9] text-[#3c2415] font-bold border-b border-[#e8dcc4]">
-                          <tr>
-                            {sec.columns.map((c, ci) => (
-                              <th key={ci} className="p-2.5 whitespace-nowrap">{c}</th>
-                            ))}
-                          </tr>
-                        </thead>
-                        <tbody className="divide-y divide-[#e8dcc4]">
-                          {sec.rows.map((row, ri) => (
-                            <tr key={ri} className="hover:bg-[#f9f5eb] align-top">
-                              {row.map((cell, ci) => (
-                                <td
+                  {sec.kind === 'table' && (() => {
+                    const { hasMultiRowGroups, groups } = groupCodexTableRows(sec.columns, sec.rows);
+                    return (
+                      <div className="overflow-x-auto rounded border border-[#d6c7ab] shadow-e1">
+                        <table className={`w-full ${codexTableMinWidth(sec.columns.length)} text-left text-t12 sm:text-t14 bg-white`}>
+                          <thead className={`bg-[#f4ebd9] text-[#3c2415] font-bold ${hasMultiRowGroups ? 'border-b-2 border-[#d6c7ab]' : 'border-b border-[#e8dcc4]'}`}>
+                            <tr>
+                              {sec.columns.map((c, ci) => (
+                                <th
                                   key={ci}
-                                  className={
-                                    ci === 0
-                                      ? 'p-2.5 font-bold text-[#2c221e] whitespace-nowrap align-top'
-                                      : 'p-2.5 text-[#6b5a4b] leading-relaxed align-top'
-                                  }
+                                  className={`p-2 sm:p-2.5 whitespace-nowrap ${STAGE_BADGE_HEADERS.has(c) ? 'text-center' : ''}`}
                                 >
-                                  {renderTextWithAffinities(cell)}
-                                </td>
+                                  {c}
+                                </th>
                               ))}
                             </tr>
-                          ))}
-                        </tbody>
-                      </table>
-                    </div>
-                  )}
+                          </thead>
+                          {hasMultiRowGroups ? (
+                            groups.map((group, gi) => (
+                              <tbody
+                                key={gi}
+                                data-testid="codex-row-group"
+                                className={`${gi % 2 === 0 ? 'bg-white' : 'bg-[#fbf7ee]'} hover:bg-[#f4ebd9] transition-colors`}
+                              >
+                                {group.rows.map((row, subIdx) => {
+                                  const rowBorder = gi > 0 && subIdx === 0
+                                    ? 'border-t-2 border-[#d6c7ab]'
+                                    : subIdx > 0
+                                      ? 'border-t border-dashed border-[#e8dcc4]'
+                                      : '';
+                                  return (
+                                    <tr key={subIdx} className={`align-top ${rowBorder}`}>
+                                      {row.map((cell, ci) => {
+                                        if (ci === 0 && subIdx > 0) return null;
+                                        return (
+                                          <td
+                                            key={ci}
+                                            rowSpan={ci === 0 && group.rows.length > 1 ? group.rows.length : undefined}
+                                            className={codexTableCellClass(sec.columns, ci, cell, { isGroupedHead: true })}
+                                          >
+                                            {renderCodexCellContent(sec.columns, ci, cell)}
+                                          </td>
+                                        );
+                                      })}
+                                    </tr>
+                                  );
+                                })}
+                              </tbody>
+                            ))
+                          ) : (
+                            <tbody className="divide-y divide-[#e8dcc4]">
+                              {sec.rows.map((row, ri) => (
+                                <tr key={ri} className="hover:bg-[#f9f5eb] align-top">
+                                  {row.map((cell, ci) => (
+                                    <td
+                                      key={ci}
+                                      className={codexTableCellClass(sec.columns, ci, cell)}
+                                    >
+                                      {renderCodexCellContent(sec.columns, ci, cell)}
+                                    </td>
+                                  ))}
+                                </tr>
+                              ))}
+                            </tbody>
+                          )}
+                        </table>
+                      </div>
+                    );
+                  })()}
 
                   {sec.kind === 'cards' && (
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-t14">
@@ -420,7 +540,7 @@ export default function RuleCodexDrawer({
                           key={ii}
                           className="p-3 rounded bg-white border border-[#e8dcc4] space-y-1"
                         >
-                          <div className="flex items-center justify-between gap-2 border-b border-[#e8dcc4] pb-1">
+                          <div className="flex items-center justify-between flex-wrap gap-x-2 gap-y-0.5 border-b border-[#e8dcc4] pb-1">
                             <strong className="text-[#2c221e]">{it.name}</strong>
                             {it.meta && (
                               <span className="text-t12 font-mono text-[#3c2415] font-bold whitespace-nowrap">
@@ -470,7 +590,7 @@ export default function RuleCodexDrawer({
                       key={arcana.id}
                       className="p-3 rounded bg-white border border-[#e8dcc4] space-y-2"
                     >
-                      <div className="flex items-center justify-between border-b border-[#e8dcc4] pb-1.5">
+                      <div className="flex items-center justify-between flex-wrap gap-x-2 gap-y-0.5 border-b border-[#e8dcc4] pb-1.5">
                         <span className="font-bold text-t16 text-[#2c221e]">
                           {arcana.name}
                         </span>
@@ -531,7 +651,7 @@ export default function RuleCodexDrawer({
                 <h3 className="font-bold text-[#3c2415] text-t16 sm:text-t20">
                   記住，儀式魔法永遠不能完成以下任何一項：
                 </h3>
-                <ul className="list-disc list-inside space-y-1.5 text-t14 text-[#3c2415] pl-1 leading-relaxed">
+                <ul className="list-disc list-outside space-y-1.5 text-t14 text-[#3c2415] pl-5 leading-relaxed">
                   {currentRule.restrictions.map((r, rIdx) => (
                     <li key={rIdx}>{r}</li>
                   ))}
@@ -543,7 +663,7 @@ export default function RuleCodexDrawer({
                 <h3 className="font-bold text-[#3c2415] text-t16 sm:text-t20">
                   施法流程與費用計算
                 </h3>
-                <ol className="list-decimal list-inside space-y-1.5 text-t14 text-[#3c2415] pl-1 leading-relaxed">
+                <ol className="list-decimal list-outside space-y-1.5 text-t14 text-[#3c2415] pl-5 leading-relaxed">
                   {currentRule.steps.map((s, sIdx) => (
                     <li key={sIdx}>{s}</li>
                   ))}
@@ -555,19 +675,19 @@ export default function RuleCodexDrawer({
                     <table className="w-full text-left text-t12 sm:text-t14 bg-white">
                       <thead className="bg-[#f4ebd9] text-[#3c2415] font-bold border-b border-[#e8dcc4]">
                         <tr>
-                          <th className="p-2 w-12 text-center">效力</th>
-                          <th className="p-2 w-12 text-center">MP</th>
-                          <th className="p-2 w-12 text-center">DL</th>
-                          <th className="p-2">例子</th>
+                          <th className="p-2.5 whitespace-nowrap text-center">效力</th>
+                          <th className="p-2.5 whitespace-nowrap text-center">MP</th>
+                          <th className="p-2.5 whitespace-nowrap text-center">DL</th>
+                          <th className="p-2.5">例子</th>
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-[#e8dcc4]">
                         {currentRule.potencyTable.map((p, pIdx) => (
-                          <tr key={pIdx} className="hover:bg-[#f9f5eb]">
-                            <td className="p-2 font-bold text-[#2c221e] text-center">{p.tier}</td>
-                            <td className="p-2 font-mono text-[#3c2415] font-bold text-center">{p.mp}</td>
-                            <td className="p-2 font-mono font-bold text-center">{p.dl}</td>
-                            <td className="p-2 text-[#6b5a4b]">{p.example}</td>
+                          <tr key={pIdx} className="hover:bg-[#f9f5eb] align-top">
+                            <td className="p-2.5 font-bold text-[#2c221e] text-center whitespace-nowrap">{p.tier}</td>
+                            <td className="p-2.5 font-mono text-[#3c2415] font-bold text-center whitespace-nowrap">{p.mp}</td>
+                            <td className="p-2.5 font-mono font-bold text-center whitespace-nowrap">{p.dl}</td>
+                            <td className="p-2.5 text-[#6b5a4b] leading-relaxed">{p.example}</td>
                           </tr>
                         ))}
                       </tbody>
@@ -579,17 +699,17 @@ export default function RuleCodexDrawer({
                     <table className="w-full text-left text-t12 sm:text-t14 bg-white">
                       <thead className="bg-[#f4ebd9] text-[#3c2415] font-bold border-b border-[#e8dcc4]">
                         <tr>
-                          <th className="p-2 w-14 text-center">範圍</th>
-                          <th className="p-2 w-16 text-center">MP 倍率</th>
-                          <th className="p-2">例子</th>
+                          <th className="p-2.5 whitespace-nowrap text-center">範圍</th>
+                          <th className="p-2.5 whitespace-nowrap text-center">MP 倍率</th>
+                          <th className="p-2.5">例子</th>
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-[#e8dcc4]">
                         {currentRule.areaTable.map((a, aIdx) => (
-                          <tr key={aIdx} className="hover:bg-[#f9f5eb]">
-                            <td className="p-2 font-bold text-[#2c221e] text-center">{a.area}</td>
-                            <td className="p-2 font-mono text-[#3c2415] font-bold text-center">{a.multiplier}</td>
-                            <td className="p-2 text-[#6b5a4b]">{a.example}</td>
+                          <tr key={aIdx} className="hover:bg-[#f9f5eb] align-top">
+                            <td className="p-2.5 font-bold text-[#2c221e] text-center whitespace-nowrap">{a.area}</td>
+                            <td className="p-2.5 font-mono text-[#3c2415] font-bold text-center whitespace-nowrap">{a.multiplier}</td>
+                            <td className="p-2.5 text-[#6b5a4b] leading-relaxed">{a.example}</td>
                           </tr>
                         ))}
                       </tbody>
@@ -612,7 +732,7 @@ export default function RuleCodexDrawer({
                   <h4 className="font-bold text-[#3c2415] border-b border-[#e8dcc4] pb-1">
                     減少儀式的成本
                   </h4>
-                  <ul className="list-disc list-inside space-y-1 text-[#6b5a4b] leading-relaxed pl-1">
+                  <ul className="list-disc list-outside space-y-1 text-[#6b5a4b] leading-relaxed pl-5">
                     {currentRule.costReduction.map((c, cIdx) => (
                       <li key={cIdx}>{c}</li>
                     ))}
@@ -622,11 +742,11 @@ export default function RuleCodexDrawer({
 
               {/* 衝突期間的儀式 */}
               <div className="p-4 rounded bg-white border border-[#e8dcc4] space-y-3">
-                <div className="flex items-center justify-between border-b border-[#e8dcc4] pb-1.5">
+                <div className="border-b border-[#e8dcc4] pb-2 space-y-1">
                   <h3 className="font-bold text-[#3c2415] text-t16 sm:text-t20">
                     衝突期間的儀式
                   </h3>
-                  <span className="text-t14 text-[#6b5a4b] font-normal">{currentRule.conflict.intro}</span>
+                  <p className="text-t14 text-[#6b5a4b] leading-relaxed">{currentRule.conflict.intro}</p>
                 </div>
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-t14">
                   {currentRule.conflict.clocks.map((c, cIdx) => (
@@ -636,7 +756,7 @@ export default function RuleCodexDrawer({
                     </div>
                   ))}
                 </div>
-                <ol className="list-decimal list-inside space-y-1.5 text-t14 text-[#6b5a4b] leading-relaxed pl-1">
+                <ol className="list-decimal list-outside space-y-1.5 text-t14 text-[#6b5a4b] leading-relaxed pl-5">
                   {currentRule.conflict.steps.map((s, sIdx) => (
                     <li key={sIdx}>{s}</li>
                   ))}
@@ -676,24 +796,24 @@ export default function RuleCodexDrawer({
                     </div>
                   </div>
 
-                  {/* 目標表與效果表 */}
-                  <div className="grid grid-cols-1 lg:grid-cols-3 gap-3 text-t14 pt-1">
+                  {/* 目標表與效果表（上下滿寬展開：消除窗中窗雙重捲軸，避免目標表窄欄單字斷行） */}
+                  <div className="space-y-3 text-t14 pt-1">
                     {/* 目標表 */}
                     <div className="space-y-1.5">
                       <span className="font-bold text-t12 text-[#3c2415] block">目標表（分配 1 個 d20）：</span>
-                      <div className="rounded border border-[#e8dcc4] overflow-hidden">
+                      <div className="rounded border border-[#e8dcc4] overflow-x-auto">
                         <table className="w-full text-left">
                           <thead className="bg-[#f4ebd9] font-bold border-b border-[#e8dcc4]">
                             <tr>
-                              <th className="p-2 w-16 text-center">骰值</th>
+                              <th className="p-2 w-24 text-center whitespace-nowrap">骰值</th>
                               <th className="p-2">影響目標</th>
                             </tr>
                           </thead>
                           <tbody className="divide-y divide-[#e8dcc4] bg-white text-t12 sm:text-t14">
                             {currentRule.alchemy.targets.map((t, tIdx) => (
                               <tr key={tIdx}>
-                                <td className="p-1.5 text-center font-mono font-bold text-[#3c2415]">{t.roll}</td>
-                                <td className="p-1.5 text-[#3c2415]">{t.target}</td>
+                                <td className="p-2 text-center font-mono font-bold text-[#3c2415] whitespace-nowrap">{t.roll}</td>
+                                <td className="p-2 text-[#3c2415] leading-relaxed">{t.target}</td>
                               </tr>
                             ))}
                           </tbody>
@@ -702,21 +822,21 @@ export default function RuleCodexDrawer({
                     </div>
 
                     {/* 效果表 */}
-                    <div className="lg:col-span-2 space-y-1.5">
+                    <div className="space-y-1.5">
                       <span className="font-bold text-t12 text-[#3c2415] block">效果表（分配 1 個 d20）：</span>
-                      <div className="rounded border border-[#e8dcc4] overflow-hidden max-h-60 overflow-y-auto">
+                      <div className="rounded border border-[#e8dcc4] overflow-x-auto">
                         <table className="w-full text-left">
-                          <thead className="bg-[#f4ebd9] font-bold border-b border-[#e8dcc4] sticky top-0">
+                          <thead className="bg-[#f4ebd9] font-bold border-b border-[#e8dcc4]">
                             <tr>
-                              <th className="p-2 w-24 text-center">骰值</th>
+                              <th className="p-2 w-28 text-center whitespace-nowrap">骰值</th>
                               <th className="p-2">藥劑效果</th>
                             </tr>
                           </thead>
                           <tbody className="divide-y divide-[#e8dcc4] bg-white text-t12 sm:text-t14">
                             {currentRule.alchemy.effects.map((e, eIdx) => (
-                              <tr key={eIdx}>
-                                <td className="p-1.5 text-center font-mono font-bold text-[#3c2415]">{e.roll}</td>
-                                <td className="p-1.5 text-[#3c2415]">{renderTextWithAffinities(e.effect)}</td>
+                              <tr key={eIdx} className="align-top">
+                                <td className="p-2 text-center font-mono font-bold text-[#3c2415] whitespace-nowrap">{e.roll}</td>
+                                <td className="p-2 text-[#3c2415] leading-relaxed">{renderTextWithAffinities(e.effect)}</td>
                               </tr>
                             ))}
                           </tbody>
@@ -731,15 +851,15 @@ export default function RuleCodexDrawer({
               {currentRule.infusions && (
                 <div className="p-4 rounded bg-white border border-[#e8dcc4] space-y-3.5">
                   <div className="border-b border-[#e8dcc4] pb-2">
-                    <div className="flex items-center justify-between">
+                    <div className="flex items-center justify-between flex-wrap gap-2">
                       <h4 className="font-bold text-[#3c2415] text-t16">
                         {currentRule.infusions.title}
                       </h4>
-                      <span className="text-t14 font-bold text-[#3c2415] bg-[#f9f5eb] px-2 py-0.5 rounded border border-[#d6c7ab]">
+                      <span className="text-t14 font-bold text-[#3c2415] bg-[#f9f5eb] px-2 py-0.5 rounded border border-[#d6c7ab] whitespace-nowrap">
                         技能對象：{currentRule.infusions.target}
                       </span>
                     </div>
-                    <ul className="list-disc list-inside space-y-1 text-t14 text-[#6b5a4b] mt-2 pl-1">
+                    <ul className="list-disc list-outside space-y-1 text-t14 text-[#6b5a4b] mt-2 pl-5 leading-relaxed">
                       {currentRule.infusions.rules.map((ir, irIdx) => (
                         <li key={irIdx}>{ir}</li>
                       ))}
@@ -751,9 +871,9 @@ export default function RuleCodexDrawer({
                       <span className="font-bold text-[#3c2415] block mb-1">基礎灌注 (2 IP)：</span>
                       <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
                         {currentRule.infusions.basic.map((item, idx) => (
-                          <div key={idx} className="p-2 rounded bg-[#fbf7ee] border border-[#d6c7ab]">
+                          <div key={idx} className="p-2.5 rounded bg-[#fbf7ee] border border-[#d6c7ab]">
                             <span className="font-bold text-[#3c2415] block mb-0.5">{item.name} ({item.cost})</span>
-                            <span className="text-t14 text-[#6b5a4b]">{renderTextWithAffinities(item.desc)}</span>
+                            <span className="text-t14 text-[#6b5a4b] leading-relaxed">{renderTextWithAffinities(item.desc)}</span>
                           </div>
                         ))}
                       </div>
@@ -761,11 +881,11 @@ export default function RuleCodexDrawer({
 
                     <div>
                       <span className="font-bold text-[#3c2415] block mb-1">高級灌注 (2 IP)：</span>
-                      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2">
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                         {currentRule.infusions.advanced.map((item, idx) => (
-                          <div key={idx} className="p-2 rounded bg-[#fbf7ee] border border-[#d6c7ab]">
+                          <div key={idx} className="p-2.5 rounded bg-[#fbf7ee] border border-[#d6c7ab]">
                             <span className="font-bold text-[#3c2415] block mb-0.5">{item.name} ({item.cost})</span>
-                            <span className="text-t14 text-[#6b5a4b]">{renderTextWithAffinities(item.desc)}</span>
+                            <span className="text-t14 text-[#6b5a4b] leading-relaxed">{renderTextWithAffinities(item.desc)}</span>
                           </div>
                         ))}
                       </div>
@@ -775,7 +895,7 @@ export default function RuleCodexDrawer({
                       <span className="font-bold text-[#3c2415] block mb-1">最高灌注 (2 IP)：</span>
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                         {currentRule.infusions.superior.map((item, idx) => (
-                          <div key={idx} className="p-2 rounded bg-[#fbf7ee] border border-[#d6c7ab]">
+                          <div key={idx} className="p-2.5 rounded bg-[#fbf7ee] border border-[#d6c7ab]">
                             <span className="font-bold text-[#3c2415] block mb-0.5">{item.name} ({item.cost})</span>
                             <span className="text-t14 text-[#6b5a4b] leading-relaxed">{renderTextWithAffinities(item.desc)}</span>
                           </div>
@@ -790,7 +910,7 @@ export default function RuleCodexDrawer({
               {currentRule.magitech && (
                 <div className="p-4 rounded bg-white border border-[#e8dcc4] space-y-3.5">
                   <div className="border-b border-[#e8dcc4] pb-2">
-                    <h4 className="font-bold text-[#3c2415] text-t16 flex items-center justify-between">
+                    <h4 className="font-bold text-[#3c2415] text-t16 flex items-center justify-between flex-wrap gap-1">
                       <span>{currentRule.magitech.title}</span>
                       <span className="text-t12 font-normal text-[#6b5a4b]">官方最新勘誤版機制</span>
                     </h4>
@@ -800,9 +920,9 @@ export default function RuleCodexDrawer({
                   <div className="space-y-3 text-t14">
                     {/* 基礎：魔科技篡奪 */}
                     <div className="p-3 rounded bg-[#f9f5eb] border border-[#e8dcc4] space-y-1">
-                      <div className="flex justify-between items-center font-bold">
+                      <div className="flex justify-between items-center font-bold gap-2">
                         <span className="text-[#2c221e]">{currentRule.magitech.basic.name}</span>
-                        <span className="font-mono text-[#3c2415]">{currentRule.magitech.basic.cost}</span>
+                        <span className="font-mono text-[#3c2415] whitespace-nowrap">{currentRule.magitech.basic.cost}</span>
                       </div>
                       <p className="text-[#3c2415] leading-relaxed text-t14">
                         {currentRule.magitech.basic.desc}
@@ -811,21 +931,21 @@ export default function RuleCodexDrawer({
 
                     {/* 高級：魔加農 */}
                     <div className="p-3 rounded bg-[#f9f5eb]/70 border border-[#e8dcc4] space-y-2">
-                      <div className="flex justify-between items-center font-bold">
+                      <div className="flex justify-between items-center font-bold gap-2">
                         <span className="text-[#2c221e]">{currentRule.magitech.advanced.name}</span>
-                        <span className="font-mono text-[#3c2415]">{currentRule.magitech.advanced.cost}</span>
+                        <span className="font-mono text-[#3c2415] whitespace-nowrap">{currentRule.magitech.advanced.cost}</span>
                       </div>
                       <p className="text-[#3c2415] leading-relaxed text-t14">
                         {renderTextWithAffinities(currentRule.magitech.advanced.desc)}
                       </p>
                       {/* 武器數據表 */}
-                      <div className="grid grid-cols-2 sm:grid-cols-6 gap-1.5 p-2 bg-white/80 rounded border border-[#e8dcc4]/60 text-t14">
-                        <div><span className="text-[#6b5a4b] block">類別</span><span className="font-bold text-[#3c2415]">{currentRule.magitech.advanced.weaponStats.category}</span></div>
-                        <div><span className="text-[#6b5a4b] block">持握</span><span className="font-bold text-[#3c2415]">{currentRule.magitech.advanced.weaponStats.hands}</span></div>
-                        <div><span className="text-[#6b5a4b] block">射程</span><span className="font-bold text-[#3c2415]">{currentRule.magitech.advanced.weaponStats.range}</span></div>
-                        <div><span className="text-[#6b5a4b] block">命中檢定</span><span className="font-bold text-[#3c2415] font-mono">{currentRule.magitech.advanced.weaponStats.accuracy}</span></div>
-                        <div><span className="text-[#6b5a4b] block">傷害</span><span className="font-bold text-[#3c2415] font-mono">{currentRule.magitech.advanced.weaponStats.damage}</span></div>
-                        <div><span className="text-[#6b5a4b] block">特性</span><span className="font-bold text-[#3c2415]">{currentRule.magitech.advanced.weaponStats.quality}</span></div>
+                      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2 p-2.5 bg-white/80 rounded border border-[#e8dcc4]/60 text-t12 sm:text-t14">
+                        <div><span className="text-[#6b5a4b] block text-t11">類別</span><span className="font-bold text-[#3c2415]">{currentRule.magitech.advanced.weaponStats.category}</span></div>
+                        <div><span className="text-[#6b5a4b] block text-t11">持握</span><span className="font-bold text-[#3c2415]">{currentRule.magitech.advanced.weaponStats.hands}</span></div>
+                        <div><span className="text-[#6b5a4b] block text-t11">射程</span><span className="font-bold text-[#3c2415]">{currentRule.magitech.advanced.weaponStats.range}</span></div>
+                        <div><span className="text-[#6b5a4b] block text-t11">命中檢定</span><span className="font-bold text-[#3c2415] font-mono whitespace-nowrap">{currentRule.magitech.advanced.weaponStats.accuracy}</span></div>
+                        <div><span className="text-[#6b5a4b] block text-t11">傷害</span><span className="font-bold text-[#3c2415] font-mono">{currentRule.magitech.advanced.weaponStats.damage}</span></div>
+                        <div><span className="text-[#6b5a4b] block text-t11">特性</span><span className="font-bold text-[#3c2415]">{currentRule.magitech.advanced.weaponStats.quality}</span></div>
                       </div>
                     </div>
 
@@ -880,25 +1000,25 @@ export default function RuleCodexDrawer({
                   </p>
                 </div>
 
-                <div className="grid grid-cols-1 lg:grid-cols-3 gap-3 text-t14">
-                  {/* 效力表 */}
+                <div className="space-y-3 text-t14">
+                  {/* 效力表（說明較長，獨立滿寬展示避免擠成 8 行細柱） */}
                   <div className="space-y-1.5">
                     <span className="font-bold text-t12 text-[#3c2415] block">1. 效力表（基礎成本）：</span>
-                    <div className="rounded border border-[#e8dcc4] overflow-hidden">
+                    <div className="rounded border border-[#e8dcc4] overflow-x-auto">
                       <table className="w-full text-left">
                         <thead className="bg-[#f4ebd9] font-bold border-b border-[#e8dcc4]">
                           <tr>
-                            <th className="p-2 w-12 text-center">效力</th>
-                            <th className="p-2 w-16 text-center">基礎</th>
-                            <th className="p-2">效果範例</th>
+                            <th className="p-2.5 w-16 text-center whitespace-nowrap">效力</th>
+                            <th className="p-2.5 w-20 text-center whitespace-nowrap">基礎</th>
+                            <th className="p-2.5">效果範例</th>
                           </tr>
                         </thead>
                         <tbody className="divide-y divide-[#e8dcc4] bg-white text-t12 sm:text-t14">
                           {currentRule.potencyTable.map((p, pIdx) => (
-                            <tr key={pIdx}>
-                              <td className="p-1.5 text-center font-bold text-[#2c221e]">{p.tier}</td>
-                              <td className="p-1.5 text-center font-mono font-bold text-[#3c2415]">{p.cost}</td>
-                              <td className="p-1.5 text-[#6b5a4b] leading-relaxed">{p.desc}</td>
+                            <tr key={pIdx} className="align-top">
+                              <td className="p-2 text-center font-bold text-[#2c221e] whitespace-nowrap">{p.tier}</td>
+                              <td className="p-2 text-center font-mono font-bold text-[#3c2415] whitespace-nowrap">{p.cost}</td>
+                              <td className="p-2 text-[#6b5a4b] leading-relaxed">{p.desc}</td>
                             </tr>
                           ))}
                         </tbody>
@@ -906,53 +1026,56 @@ export default function RuleCodexDrawer({
                     </div>
                   </div>
 
-                  {/* 範圍表 */}
-                  <div className="space-y-1.5">
-                    <span className="font-bold text-t12 text-[#3c2415] block">2. 範圍表（成本倍率）：</span>
-                    <div className="rounded border border-[#e8dcc4] overflow-hidden">
-                      <table className="w-full text-left">
-                        <thead className="bg-[#f4ebd9] font-bold border-b border-[#e8dcc4]">
-                          <tr>
-                            <th className="p-2 w-12 text-center">範圍</th>
-                            <th className="p-2 w-14 text-center">倍率</th>
-                            <th className="p-2">影響範例</th>
-                          </tr>
-                        </thead>
-                        <tbody className="divide-y divide-[#e8dcc4] bg-white text-t12 sm:text-t14">
-                          {currentRule.areaTable.map((a, aIdx) => (
-                            <tr key={aIdx}>
-                              <td className="p-1.5 text-center font-bold text-[#2c221e]">{a.area}</td>
-                              <td className="p-1.5 text-center font-mono font-bold text-[#3c2415]">{a.multiplier}</td>
-                              <td className="p-1.5 text-[#6b5a4b] leading-relaxed">{a.desc}</td>
+                  {/* 範圍表與使用次數表於寬螢幕雙欄並排 */}
+                  <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
+                    {/* 範圍表 */}
+                    <div className="space-y-1.5">
+                      <span className="font-bold text-t12 text-[#3c2415] block">2. 範圍表（成本倍率）：</span>
+                      <div className="rounded border border-[#e8dcc4] overflow-x-auto">
+                        <table className="w-full text-left">
+                          <thead className="bg-[#f4ebd9] font-bold border-b border-[#e8dcc4]">
+                            <tr>
+                              <th className="p-2.5 w-16 text-center whitespace-nowrap">範圍</th>
+                              <th className="p-2.5 w-16 text-center whitespace-nowrap">倍率</th>
+                              <th className="p-2.5">影響範例</th>
                             </tr>
-                          ))}
-                        </tbody>
-                      </table>
+                          </thead>
+                          <tbody className="divide-y divide-[#e8dcc4] bg-white text-t12 sm:text-t14">
+                            {currentRule.areaTable.map((a, aIdx) => (
+                              <tr key={aIdx} className="align-top">
+                                <td className="p-2 text-center font-bold text-[#2c221e] whitespace-nowrap">{a.area}</td>
+                                <td className="p-2 text-center font-mono font-bold text-[#3c2415] whitespace-nowrap">{a.multiplier}</td>
+                                <td className="p-2 text-[#6b5a4b] leading-relaxed">{a.desc}</td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
                     </div>
-                  </div>
 
-                  {/* 使用次數表 */}
-                  <div className="space-y-1.5">
-                    <span className="font-bold text-t12 text-[#3c2415] block">3. 使用次數表（成本倍率）：</span>
-                    <div className="rounded border border-[#e8dcc4] overflow-hidden">
-                      <table className="w-full text-left">
-                        <thead className="bg-[#f4ebd9] font-bold border-b border-[#e8dcc4]">
-                          <tr>
-                            <th className="p-2 w-16 text-center">類型</th>
-                            <th className="p-2 w-14 text-center">倍率</th>
-                            <th className="p-2">持續性說明</th>
-                          </tr>
-                        </thead>
-                        <tbody className="divide-y divide-[#e8dcc4] bg-white text-t12 sm:text-t14">
-                          {currentRule.usesTable.map((u, uIdx) => (
-                            <tr key={uIdx}>
-                              <td className="p-1.5 text-center font-bold text-[#2c221e]">{u.use}</td>
-                              <td className="p-1.5 text-center font-mono font-bold text-[#3c2415]">{u.multiplier}</td>
-                              <td className="p-1.5 text-[#6b5a4b] leading-relaxed">{u.desc}</td>
+                    {/* 使用次數表 */}
+                    <div className="space-y-1.5">
+                      <span className="font-bold text-t12 text-[#3c2415] block">3. 使用次數表（成本倍率）：</span>
+                      <div className="rounded border border-[#e8dcc4] overflow-x-auto">
+                        <table className="w-full text-left">
+                          <thead className="bg-[#f4ebd9] font-bold border-b border-[#e8dcc4]">
+                            <tr>
+                              <th className="p-2.5 w-20 text-center whitespace-nowrap">類型</th>
+                              <th className="p-2.5 w-16 text-center whitespace-nowrap">倍率</th>
+                              <th className="p-2.5">持續性說明</th>
                             </tr>
-                          ))}
-                        </tbody>
-                      </table>
+                          </thead>
+                          <tbody className="divide-y divide-[#e8dcc4] bg-white text-t12 sm:text-t14">
+                            {currentRule.usesTable.map((u, uIdx) => (
+                              <tr key={uIdx} className="align-top">
+                                <td className="p-2 text-center font-bold text-[#2c221e] whitespace-nowrap">{u.use}</td>
+                                <td className="p-2 text-center font-mono font-bold text-[#3c2415] whitespace-nowrap">{u.multiplier}</td>
+                                <td className="p-2 text-[#6b5a4b] leading-relaxed">{u.desc}</td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
                     </div>
                   </div>
                 </div>
@@ -1016,7 +1139,7 @@ export default function RuleCodexDrawer({
                 <span className="font-bold text-[#3c2415] block border-b border-[#e8dcc4] pb-1">
                   行動指揮與基礎攻擊
                 </span>
-                <ul className="list-disc list-inside space-y-1.5 text-[#3c2415] text-t14 leading-relaxed pl-1">
+                <ul className="list-disc list-outside space-y-1.5 text-[#3c2415] text-t14 leading-relaxed pl-5">
                   <li>夥伴最多擁有 2 種基礎攻擊（傷害為【HR + 5】），其命中檢定與魔法檢定獲得等於【SL】的加值。</li>
                   <li>夥伴在衝突中沒有獨立回合；在旅人回合中，旅人可花費一個動作讓夥伴執行動作（每回合限一次）。</li>
                   <li>當 HP 降至 0 時夥伴逃離戰場；在旅人登場的下一場景以危機 HP 重新歸隊。</li>
@@ -1090,14 +1213,14 @@ export default function RuleCodexDrawer({
         </div>
 
         {/* 底部 Footer */}
-        <div className="p-3 bg-[#f4ebd9] border-t border-[#e8dcc4] flex justify-between items-center text-t12 text-[#6b5a4b] shrink-0">
-          <span className="text-t14 text-[#6b5a4b]">
+        <div className="p-3 bg-[#f4ebd9] border-t border-[#e8dcc4] flex justify-between items-center gap-3 text-t12 text-[#6b5a4b] shrink-0">
+          <span className="text-t12 sm:text-t14 text-[#6b5a4b] leading-snug">
             提示：按 ESC 或點擊視窗外空白處即可關閉並返回
           </span>
           <button
             type="button"
             onClick={handleClose}
-            className="px-4 py-1.5 bg-[#a63d40] hover:bg-[#76252d] text-[#fffdf9] rounded font-bold transition-colors shadow-e1 flex items-center gap-1"
+            className="px-4 py-1.5 bg-[#a63d40] hover:bg-[#76252d] text-[#fffdf9] rounded font-bold transition-colors shadow-e1 flex items-center gap-1 shrink-0 whitespace-nowrap"
           >
             <span>關閉並返回</span>
           </button>
