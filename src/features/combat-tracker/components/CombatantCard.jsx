@@ -1,190 +1,161 @@
 import React from 'react';
 import {
-  Shield,
-  Zap,
-  Swords,
   Trash2,
-  Eye,
-  EyeOff,
-  CheckCircle,
-  FileText,
-  AlertTriangle,
+  SlidersHorizontal,
 } from 'lucide-react';
 import {
+  GiCheckedShield,
+  GiAngelWings,
+  GiCrown,
   GiHealthNormal,
   GiLightningTear,
+  GiKnapsack,
+  GiSparkles,
+  GiBrokenShield,
 } from 'react-icons/gi';
 import JRPGBadge from '../../../components/ui/JRPGBadge';
 import GameIcon from '../../../components/ui/GameIcon';
+import FUIcon from '../../../components/ui/FUIcon';
+import { DAMAGE_TYPES, TYPE_STYLES, VILLAIN_TIERS, AFFINITY_STATES } from '../../npc-workshop/data/constants';
+import { STATUS_AFFLICTIONS, STATUS_AFFLICTION_ORDER } from '../../character-sheet/data/sourcebookConfig';
+import { withEn } from '../../../utils/properNouns';
+import {
+  REVEAL_TIER_LABELS,
+  getPressureClockMax,
+  projectCombatantForViewer,
+} from '../utils/combatEngine';
 
-/**
- * 狀態異常定義。
- *
- * ## 顏色（第三十八輪 §CI46 逐項裁決）
- *
- * 六個狀態是**標記**，不是身份——它們跟九相、四屬性那種「封閉的、玩家要一眼
- * 認出是哪一個」的東西不同：狀態是暫時的、可疊加的、同一時間可能掛三個。
- * 所以它們**不該長出自己的色相家族**。
- *
- * 這一條原本沒有寫下來，於是表裡混了三種寫法：
- *
- * | 寫法 | 狀態 | 問題 |
- * |---|---|---|
- * | `border-signal-*` ＋ 登記墨色 | 遲緩・眩暈・虛弱・中毒 | ✓ 正確 |
- * | 手寫兩個 hex（邊界＋文字） | 動搖・憤怒 | 四個從未量測過的顏色 |
- *
- * 動搖與憤怒之所以手寫，不是設計裁決，是 **signal 只有四個令牌、狀態有六個**。
- * 於是作者各挑了一對顏色填補——而那兩對（`#7a6a9c`/`#4a4068`、`#c0603f`/`#8a3f26`）
- * 在檔案裡沒有任何一句「為什麼是這個值」，也沒有量過對比。
- * 依本輪的判準，**沒有裁決記錄的顏色就是漂移**，不是身份。
- *
- * 收斂後：邊界六色兩兩相異（ip 金／mp 藍／hp 紅／紫／硃砂／ok 綠），
- * 文字六色全部是登記色，最低對比 5.59:1（遲緩在紙上）。
- * 動搖借身份紫、憤怒借硃砂紅——這是刻意的：狀態與身份**在同一個畫面不會同時
- * 承擔「這是哪一個」的責任**（狀態是徽章，身份是頭像環與頁籤）。
- */
-const STATUS_EFFECTS = [
-  { key: 'slow', name: '遲緩', en: 'Slow', desc: '靈巧降階', color: 'border-signal-ip text-[#833f12] bg-signal-ip/10' },
-  { key: 'dazed', name: '眩暈', en: 'Dazed', desc: '洞察降階', color: 'border-signal-mp text-[#27527a] bg-signal-mp/10' },
-  { key: 'weak', name: '虛弱', en: 'Weak', desc: '力量降階', color: 'border-signal-hp text-[#8c3235] bg-signal-hp/10' },
-  { key: 'shaken', name: '動搖', en: 'Shaken', desc: '意志降階', color: 'border-[#5e387c] text-[#4f2e67] bg-[#5e387c]/10' },
-  { key: 'enraged', name: '憤怒', en: 'Enraged', desc: '靈巧·洞察降階·限普攻', color: 'border-[#8c2d36] text-[#76252d] bg-[#8c2d36]/10' },
-  { key: 'poisoned', name: '中毒', en: 'Poison', desc: '回合結束受到5毒傷', color: 'border-signal-ok text-[#1e4b39] bg-signal-ok/10' }
-];
+const AFFLICTION_TONES = {
+  slow: 'border-signal-ip text-[#833f12] bg-signal-ip/10',
+  dazed: 'border-signal-mp text-[#27527a] bg-signal-mp/10',
+  weak: 'border-signal-hp text-[#8c3235] bg-signal-hp/10',
+  shaken: 'border-[#5e387c] text-[#4f2e67] bg-[#5e387c]/10',
+  enraged: 'border-[#8c2d36] text-[#76252d] bg-[#8c2d36]/10',
+  poisoned: 'border-signal-ok text-[#1e4b39] bg-signal-ok/10',
+};
+
+const DEFEATED_LABELS = {
+  surrendered: '投降退場',
+  sacrificed: '英雄犧牲',
+  escaped: '已撤離戰場',
+  slain: '擊倒退場',
+};
 
 export default function CombatantCard({
   combatant,
-  onUpdate,
+  allCombatants = [],
+  battleRules = {},
+  activeSide = 'players',
+  isGmView = true,
+  onCompleteTurn,
+  onRestoreTurn,
+  onQuickHpDelta,
+  onSetRow,
+  onClearGuard,
+  onStepPressure,
+  onSetDefeated,
+  onEscalation,
+  onSpendUltima,
+  onOpenDrawer,
   onRemove,
-  onOpenDrawer
 }) {
   if (!combatant) return null;
 
-  const isPlayer = combatant.sourceType === 'character' || combatant.faction === '玩家隊伍';
+  const view = projectCombatantForViewer(combatant, { isGmView, battleRules });
+  const isPlayer = view.isPlayer;
+  const mySide = isPlayer ? 'players' : 'enemies';
+  const isMySideActive = activeSide === mySide;
+
   const curHp = combatant.hp?.current ?? 50;
   const maxHp = combatant.hp?.max ?? 50;
   const crisisThreshold = combatant.hp?.crisisThreshold ?? Math.floor(maxHp / 2);
-  const isCrisis = curHp <= crisisThreshold;
-  const hpPercent = Math.max(0, Math.min(100, Math.round((curHp / maxHp) * 100)));
+  const isZeroHp = curHp <= 0;
+  const isCrisis = !isZeroHp && curHp <= crisisThreshold;
+  const hpPercent = Math.max(0, Math.min(100, Math.round((curHp / Math.max(1, maxHp)) * 100)));
 
   const curMp = combatant.mp?.current ?? 30;
   const maxMp = combatant.mp?.max ?? 30;
-  const mpPercent = Math.max(0, Math.min(100, Math.round((curMp / maxMp) * 100)));
+  const mpPercent = maxMp > 0 ? Math.max(0, Math.min(100, Math.round((curMp / maxMp) * 100))) : 0;
 
-  const handleAdjustHp = (delta) => {
-    const next = Math.max(0, Math.min(maxHp, curHp + delta));
-    onUpdate({
-      ...combatant,
-      hp: { ...combatant.hp, current: next }
-    });
-  };
+  const turnsMax = Math.max(0, combatant.turnsMax ?? 1);
+  const turnsRem = Math.max(0, combatant.turnsRemaining ?? 0);
+  const isExhausted = Boolean(combatant.defeatedState) || combatant.isStaggered || turnsRem <= 0;
 
-  const handleAdjustMp = (delta) => {
-    const next = Math.max(0, Math.min(maxMp, curMp + delta));
-    onUpdate({
-      ...combatant,
-      mp: { ...combatant.mp, current: next }
-    });
-  };
+  const pressureMax = battleRules.pressureAndStagger ? getPressureClockMax(combatant) : 0;
+  const pressureFilled = Math.min(pressureMax, combatant.pressureClock?.filled ?? 0);
 
-  const handleToggleActed = () => {
-    onUpdate({
-      ...combatant,
-      hasActed: !combatant.hasActed
-    });
-  };
+  const coveringTarget = combatant.coveringId
+    ? allCombatants.find((x) => x.instanceId === combatant.coveringId)
+    : null;
+  const coveredByActors = allCombatants.filter((x) => x.coveringId === combatant.instanceId && !x.defeatedState);
 
-  const handleToggleStatus = (statusKey) => {
-    const currentStatuses = combatant.statusEffects || {};
-    onUpdate({
-      ...combatant,
-      statusEffects: {
-        ...currentStatuses,
-        [statusKey]: !currentStatuses[statusKey]
-      }
-    });
-  };
+  const activeAfflictionKeys = STATUS_AFFLICTION_ORDER.filter((k) => Boolean(combatant.statusEffects?.[k]));
 
-  const handleToggleRevealSkill = (skillId) => {
-    const updatedSkills = (combatant.skills || []).map(sk =>
-      sk.id === skillId ? { ...sk, isRevealed: !sk.isRevealed } : sk
-    );
-    onUpdate({
-      ...combatant,
-      skills: updatedSkills
-    });
-  };
+  const notableAffinities = DAMAGE_TYPES
+    .map((type) => ({ type, state: view.visibleAffinities[type] }))
+    .filter((item) => item.state && item.state !== 'normal' && item.state !== 'unknown');
+  const hasUnknownAffinities = DAMAGE_TYPES.some((type) => view.visibleAffinities[type] === 'unknown');
 
-  /**
-   * v5 卡片外框狀態。
-   *
-   * ## 這一塊原本是壞的，而且是「看起來對」的壞（第四十一輪 §CI49）
-   *
-   * 舊版在 `hasActed` 時給一個 class 叫 `sat-hiber`，註解寫著「v5 改為**去飽和**
-   * ——卡片『褪色』但文字仍清晰可讀，這是 v5 最重要的狀態語言之一」。
-   * 而全站沒有任何一條 CSS 定義 `sat-hiber`。Tailwind 也不會生它，因為它不是
-   * Tailwind 的 class。
-   *
-   * 它不只「沒有效果」，它比沒有效果更糟。`cardState` 是**唯一**提供邊框色的
-   * 地方，而它是一個三元式——一次只中一個分支。實測（`scratch/ui-audit/r41_states.mjs`）：
-   *
-   * | 狀態 | 邊框色 | 對卡片底對比 |
-   * |---|---|---|
-   * | 敵方·待行動 | `#c4c9ce` | 1.64 |
-   * | 敵方·已行動 | **`#e5e7eb`** | **1.22** |
-   * | 敵方·危機且已行動 | **`#e5e7eb`** | **1.22** |
-   *
-   * ① 已行動 → 沒有任何邊框色 → 掉回 Tailwind 的預設框色 `#e5e7eb`。
-   *    那是一個**不屬於冷暖兩條階梯**的第三種面。
-   * ② 危機 ＋ 已行動 → 紅框與脈動**整個消失**，因為「已行動」把它取代掉了。
-   *    血量見底的敵人只要動過一次，就不再警示。
-   *
-   * ## 修法：不發明那個名字，把狀態放回有顏色的地方
-   *
-   * ① **疊，不取代**：危機 > 已行動 > 陣營。危機永遠贏，因為它是唯一的即時警示；
-   *    「已行動」只表示這一輪結束了，不代表血回來了。
-   * ② **已行動＝降一階，不是換色相**：玩家 `signal-mp/45` → `signal-mp/20`，
-   *    敵方 `cool-line` → `cool-shade`。同一個色相往後退一步。
-   * ③ **識別條去色**：`bg-signal-mp`／`bg-signal-accent` → `bg-cool-line`。
-   *    識別條是全卡唯一「純身份」的面，回合結束就不需要再被辨認。
-   * ④ **資源條不動**：HP／MP 是**量**，GM 還要讀它。把量也去色，
-   *    一隻快死的敵人會看起來很平靜。
-   *
-   * 危機狀態刻意保留一個低強度脈動：它是**警示**，需要抓注意力，
-   * 與「裝飾性光暈」不同。振幅已從 20px blur 降到 10px。
-   */
-  const cardTone = isCrisis
-    ? 'crisis-pulse-active border-signal-hp bg-signal-hp/5'
-    : combatant.hasActed
-      ? isPlayer
-        ? 'border-signal-mp/20 hover:border-signal-mp/45'
-        : 'border-cool-shade hover:border-cool-line'
-      : isPlayer
-        ? 'border-signal-mp/45 hover:border-signal-mp'
-        : 'border-cool-line hover:border-ink-3';
+  const cardTone = combatant.defeatedState
+    ? 'border-cool-shade bg-cool-panel-2/70 opacity-75'
+    : combatant.isStaggered
+      ? 'border-signal-accent bg-signal-accent/5'
+      : isCrisis
+        ? 'crisis-pulse-active border-signal-hp bg-signal-hp/5'
+        : isExhausted
+          ? isPlayer
+            ? 'border-signal-mp/20 hover:border-signal-mp/45 bg-cool-card'
+            : 'border-cool-shade hover:border-cool-line bg-cool-card'
+          : isPlayer
+            ? 'border-signal-mp/55 hover:border-signal-mp bg-cool-card'
+            : 'border-cool-line hover:border-ink-3 bg-cool-card';
 
-  /* 識別條：玩家＝藍、敵方＝暖紅。已行動時去色（保留明度，去掉色相）。 */
-  const identityTone = combatant.hasActed
+  const identityTone = combatant.defeatedState || isExhausted
     ? 'bg-cool-line'
     : isPlayer
       ? 'bg-signal-mp'
       : 'bg-signal-accent';
 
+  const isBackRow = Boolean(isPlayer && battleRules.combatRows && combatant.row === 'back');
+  const rankDisplay = combatant.rank === '冠位' && (combatant.championMultiplier || 1) > 1
+    ? `冠位 ${combatant.championMultiplier}`
+    : combatant.rank;
+
   return (
     <div
-      className={`bg-cool-card rounded border transition-all duration-160 overflow-hidden flex flex-col relative ${cardTone}`}
+      data-testid={`combatant-card-${combatant.instanceId}`}
+      className={`rounded border transition-all duration-160 overflow-hidden flex flex-col relative ${cardTone} ${isBackRow ? 'sm:ml-5' : ''}`}
     >
-      {/* 頂部識別條：玩家隊＝藍、敵方＝暖紅。v5 改為實色，不用漸層。 */}
       <div className={`h-1 w-full transition-colors duration-160 ${identityTone}`} />
 
-      {/* 頭像與身分 */}
-      <div className="p-3.5 border-b border-cool-line/70 bg-cool-panel-2/60 flex items-start gap-3">
-        <div className="w-11 h-11 rounded bg-cool-panel-2 border border-cool-line overflow-hidden shrink-0 flex items-center justify-center font-serif text-base text-ink font-bold">
+      {/* 輪到該陣營且掛著上輪防禦時：頂端一鍵解除提醒 */}
+      {isMySideActive && !isExhausted && (combatant.isGuarding || combatant.coveringId) && (
+        <div
+          data-testid={`guard-reminder-${combatant.instanceId}`}
+          className="px-3 py-1.5 bg-signal-ip/15 border-b border-signal-ip/40 flex items-center justify-between gap-2 text-t12"
+        >
+          <span className="text-[#833f12] font-bold flex items-center gap-1.5">
+            <GiCheckedShield className="w-3.5 h-3.5 shrink-0" />
+            <span>上輪防禦維持中（新回合開始時結束）</span>
+          </span>
+          <button
+            type="button"
+            onClick={() => onClearGuard?.(combatant.instanceId)}
+            className="px-2 py-0.5 rounded bg-cool-card border border-signal-ip text-[#833f12] font-bold hover:bg-cool-panel transition-colors duration-120 shrink-0"
+          >
+            解除上輪防禦
+          </button>
+        </div>
+      )}
+
+      {/* 卡片頭部：頭像、名稱、階級／反派、行動燈號 */}
+      <div className="p-3 border-b border-cool-line/70 bg-cool-panel-2/60 flex items-start gap-2.5">
+        <div className="w-10 h-10 rounded bg-cool-panel border border-cool-line overflow-hidden shrink-0 flex items-center justify-center font-serif text-sm text-ink font-bold">
           {combatant.avatar ? (
             combatant.avatar.startsWith('http') || combatant.avatar.startsWith('data:') ? (
               <img src={combatant.avatar} alt={combatant.name} className="w-full h-full object-cover" />
             ) : (
-              <GameIcon name={combatant.avatar} size={24} className="text-ink" />
+              <GameIcon name={combatant.avatar} size={22} className="text-ink" />
             )
           ) : (
             combatant.name?.[0] || '戰'
@@ -193,241 +164,554 @@ export default function CombatantCard({
 
         <div className="flex-1 min-w-0">
           <div className="flex items-center gap-1.5 flex-wrap">
-            <h4 className="font-serif font-bold text-base text-ink truncate">
+            <h4 className="font-serif font-bold text-t16 text-ink truncate">
               {combatant.name}
             </h4>
-            <JRPGBadge variant={isPlayer ? 'zinc' : 'ink'} size="xs">
-              Lv {combatant.level}
-            </JRPGBadge>
-            {combatant.rank && (
-              <JRPGBadge variant={combatant.rank === '冠位' ? 'rank-top' : combatant.rank === '精英' ? 'rank-mid' : 'slate'} size="xs">
-                {combatant.rank}
-              </JRPGBadge>
+            {view.showRankAndSpecies ? (
+              <>
+                <JRPGBadge variant={isPlayer ? 'zinc' : 'ink'} size="xs">
+                  Lv {combatant.level}
+                </JRPGBadge>
+                {!isPlayer && rankDisplay && (
+                  <JRPGBadge
+                    variant={combatant.rank === '冠位' ? 'rank-top' : combatant.rank === '精英' ? 'rank-mid' : 'slate'}
+                    size="xs"
+                  >
+                    {rankDisplay}
+                  </JRPGBadge>
+                )}
+              </>
+            ) : (
+              <span className="text-t11 text-ink-3 font-bold px-1.5 py-0.5 rounded bg-cool-panel border border-cool-line">
+                情報未知
+              </span>
             )}
-          </div>
-
-          <div className="flex items-center gap-2 text-t11 text-ink-2 mt-0.5 font-mono">
-            <span>{combatant.species || combatant.role}</span>
-            <span className="text-ink-3">·</span>
-            <span>物防 {combatant.defense}</span>
-            <span className="text-ink-3">·</span>
-            <span>魔防 {combatant.magicDefense}</span>
-            <span className="text-ink-3">·</span>
-            <span>先攻 +{combatant.initiative}</span>
-          </div>
-        </div>
-
-        {/* 行動狀態切換。
-            待行動時舊版會 `animate-pulse` 無限循環——那是「裝飾性動態」，
-            v5 禁用。改為靜態實色，靠色塊本身抓注意力即可。 */}
-        <button
-          onClick={handleToggleActed}
-          className={`px-2.5 py-1.5 rounded text-xs font-mono font-bold transition-colors duration-160 flex items-center gap-1.5 shrink-0 border ${
-            combatant.hasActed
-              ? 'bg-cool-panel text-ink-2 border-cool-line'
-              : 'bg-signal-hp text-white border-transparent hover:bg-[#8c3235]'
-          }`}
-          title="切換本輪是否已行動"
-        >
-          <CheckCircle className="w-3.5 h-3.5" />
-          {combatant.hasActed ? '已行動' : '待行動'}
-        </button>
-      </div>
-
-      {/* HP */}
-      <div className="px-3.5 py-2.5 border-b border-cool-line/70 bg-cool-card space-y-1.5">
-        <div className="flex items-center justify-between text-xs font-mono">
-          <div className="flex items-center gap-1.5 font-bold text-signal-hp font-sans">
-            <GiHealthNormal className="w-3.5 h-3.5" />
-            <span>HP</span>
-            {isCrisis && (
-              <span className="text-t10 text-signal-hp font-sans font-bold flex items-center gap-0.5">
-                <AlertTriangle className="w-3 h-3" /> 危機
+            {!isPlayer && isGmView && (
+              <span className="text-t10 px-1.5 py-0.5 rounded bg-cool-panel border border-cool-line text-ink-2 font-bold">
+                {REVEAL_TIER_LABELS[combatant.revealTier ?? 0]}
               </span>
             )}
           </div>
-          <div className="text-ink">
-            <strong className="text-sm text-signal-hp font-bold">{curHp}</strong>
-            <span className="text-ink-3"> / {maxHp}</span>
+
+          {/* 副標題列：職業／物種 ＋ 雙防 ＋ 先攻 */}
+          <div className="flex items-center gap-1.5 text-t11 text-ink-2 mt-0.5 flex-wrap tabular-nums">
+            {view.showRankAndSpecies && (
+              <span>
+                {isPlayer
+                  ? (combatant.role || '冒險者')
+                  : withEn(combatant.species && combatant.species !== '無' ? combatant.species : combatant.role)}
+              </span>
+            )}
+            {view.showStatsAndDef ? (
+              <>
+                <span className="text-ink-3">·</span>
+                <span>DEF {view.effectiveStats.defense}</span>
+                <span className="text-ink-3">·</span>
+                <span>M.DEF {view.effectiveStats.magicDefense}</span>
+                {!battleRules.initiativeVariant && !isPlayer && (
+                  <>
+                    <span className="text-ink-3">·</span>
+                    <span>先攻 {combatant.initiative >= 0 ? `+${combatant.initiative}` : combatant.initiative}</span>
+                  </>
+                )}
+              </>
+            ) : (
+              <>
+                <span className="text-ink-3">·</span>
+                <span className="text-ink-3">DEF 未知 · M.DEF 未知</span>
+              </>
+            )}
           </div>
         </div>
 
-        {/* 進度條。v5 移除漸層（漸層是 v2 黑金的病灶之一），改單色實心。 */}
-        <div className="w-full h-2 rounded-full bg-cool-shade overflow-hidden">
+        {/* 右上行動燈號與操作 */}
+        <div className="flex flex-col items-end gap-1.5 shrink-0">
           <div
-            className="h-full bg-signal-hp transition-all duration-200"
-            style={{ width: `${hpPercent}%` }}
-          />
-        </div>
-
-        <div className="flex items-center justify-between gap-1 pt-1">
-          <div className="flex items-center gap-1">
-            {[-5, -1].map(d => (
-              <button
-                key={d}
-                onClick={() => handleAdjustHp(d)}
-                className="px-2 py-0.5 rounded bg-cool-card border border-cool-line hover:border-signal-hp text-t11 font-mono text-ink hover:text-signal-hp transition-colors duration-120"
-              >
-                {d}
-              </button>
-            ))}
-          </div>
-          <div className="flex items-center gap-1">
-            {[1, 5].map(d => (
-              <button
-                key={d}
-                onClick={() => handleAdjustHp(d)}
-                className="px-2 py-0.5 rounded bg-cool-card border border-cool-line hover:border-signal-ok text-t11 font-mono text-ink hover:text-signal-ok transition-colors duration-120"
-              >
-                +{d}
-              </button>
-            ))}
-          </div>
-        </div>
-      </div>
-
-      {/* MP */}
-      <div className="px-3.5 py-2.5 border-b border-cool-line/70 bg-cool-panel-2/40 space-y-1.5">
-        <div className="flex items-center justify-between text-xs font-mono">
-          <div className="flex items-center gap-1.5 font-bold text-signal-mp font-sans">
-            <GiLightningTear className="w-3.5 h-3.5" />
-            <span>MP</span>
-          </div>
-          <div className="text-ink">
-            <strong className="text-sm text-signal-mp font-bold">{curMp}</strong>
-            <span className="text-ink-3"> / {maxMp}</span>
-          </div>
-        </div>
-
-        <div className="w-full h-1.5 rounded-full bg-cool-shade overflow-hidden">
-          <div
-            className="h-full bg-signal-mp transition-all duration-200"
-            style={{ width: `${mpPercent}%` }}
-          />
-        </div>
-
-        <div className="flex items-center justify-between gap-1 pt-0.5">
-          <div className="flex items-center gap-1">
-            {[-5, -1].map(d => (
-              <button
-                key={d}
-                onClick={() => handleAdjustMp(d)}
-                className="px-2 py-0.5 rounded bg-cool-card border border-cool-line hover:border-signal-mp text-t11 font-mono text-ink hover:text-signal-mp transition-colors duration-120"
-              >
-                {d}
-              </button>
-            ))}
-          </div>
-          <div className="flex items-center gap-1">
-            {[1, 5].map(d => (
-              <button
-                key={d}
-                onClick={() => handleAdjustMp(d)}
-                className="px-2 py-0.5 rounded bg-cool-card border border-cool-line hover:border-signal-mp text-t11 font-mono text-ink hover:text-signal-mp transition-colors duration-120"
-              >
-                +{d}
-              </button>
-            ))}
-          </div>
-        </div>
-      </div>
-
-      {/* 狀態異常 */}
-      <div className="p-3 border-b border-cool-line/70 bg-cool-panel-2/30">
-        <div className="text-t10 font-mono text-ink-3 uppercase tracking-wider mb-1.5 font-bold">
-          狀態異常
-        </div>
-        <div className="grid grid-cols-3 gap-1">
-          {STATUS_EFFECTS.map(st => {
-            const isActive = combatant.statusEffects?.[st.key] || false;
-            return (
-              <button
-                key={st.key}
-                type="button"
-                onClick={() => handleToggleStatus(st.key)}
-                className={`px-1.5 py-1 rounded text-t12 font-mono border transition-colors duration-120 text-center flex flex-col items-center ${
-                  isActive
-                    ? `${st.color} font-bold`
-                    : 'border-cool-line bg-cool-card text-ink-2 hover:border-ink-3'
-                }`}
-                title={st.desc}
-              >
-                <span className="font-bold">{st.name}</span>
-                <span className="text-t12 opacity-80">{st.desc}</span>
-              </button>
-            );
-          })}
-        </div>
-      </div>
-
-      {/* 技能逐格揭露（僅 NPC） */}
-      {!isPlayer && combatant.skills && combatant.skills.length > 0 && (
-        <div className="p-3 border-b border-cool-line/70 bg-cool-panel-2/50 space-y-1.5">
-          <div className="text-t10 font-mono text-ink-2 flex items-center justify-between font-bold">
-            <span className="inline-flex items-center gap-1">
-              技能組（點擊 <Eye className="w-3 h-3 text-ink-2" /> 向全員揭露）
-            </span>
-            <span className="text-signal-ip text-t10">
-              已揭露: {combatant.skills.filter(s => s.isRevealed).length} / {combatant.skills.length}
-            </span>
+            data-testid={`turn-lamps-${combatant.instanceId}`}
+            className="flex items-center gap-1.5"
+            title={(isGmView || isPlayer) ? '實心圓代表剩餘行動次數；點擊空心圓可還原行動' : '剩餘行動次數'}
+          >
+            {Array.from({ length: Math.max(1, turnsMax) }).map((_, idx) => {
+              const lit = !combatant.defeatedState && !combatant.isStaggered && idx < turnsRem;
+              const canOperate = isGmView || isPlayer;
+              return (
+                <button
+                  key={idx}
+                  type="button"
+                  disabled={!canOperate}
+                  data-testid={`turn-lamp-${combatant.instanceId}-${idx}`}
+                  onClick={() => canOperate && (lit ? onCompleteTurn?.(combatant.instanceId, false) : onRestoreTurn?.(combatant.instanceId))}
+                  className={`w-3.5 h-3.5 rounded-full transition-colors duration-120 ${
+                    lit
+                      ? isPlayer
+                        ? 'bg-signal-mp border border-signal-mp'
+                        : 'bg-signal-accent border border-signal-accent'
+                      : 'bg-cool-card border-2 border-cool-line hover:border-ink-2'
+                  } ${!canOperate ? 'cursor-default' : ''}`}
+                  title={canOperate ? (lit ? '點擊消耗 1 次行動' : '點擊還原 1 次行動') : undefined}
+                />
+              );
+            })}
           </div>
 
-          <div className="space-y-1 max-h-36 overflow-y-auto pr-1">
-            {combatant.skills.map(sk => (
-              <div
-                key={sk.id}
-                className={`p-1.5 rounded border text-xs flex items-center justify-between gap-2 transition-colors duration-120 ${
-                  sk.isRevealed
-                    ? 'border-signal-ip/60 bg-signal-ip/10 text-ink'
-                    : 'border-cool-line bg-cool-card text-ink-3'
-                }`}
-              >
-                <div className="flex-1 min-w-0">
-                  <div className="font-bold flex items-center gap-1.5 truncate">
-                    <span>{sk.name}</span>
-                    {!sk.isRevealed && <span className="text-t10 text-ink-3 font-mono">(未公開)</span>}
-                  </div>
-                  {sk.desc && sk.isRevealed && (
-                    <p className="text-t10 text-ink-2 font-sans line-clamp-1 mt-0.5">{sk.desc}</p>
+          {(isGmView || isPlayer) && !combatant.defeatedState && !combatant.isStaggered && (
+            <div className="flex items-center gap-1">
+              {turnsRem > 0 ? (
+                <>
+                  <button
+                    type="button"
+                    data-testid={`btn-act-${combatant.instanceId}`}
+                    onClick={() => onCompleteTurn?.(combatant.instanceId, false)}
+                    className={`px-2 py-0.5 rounded text-t11 font-bold transition-colors duration-120 text-white ${
+                      isPlayer ? 'bg-signal-mp hover:bg-[#27527a]' : 'bg-signal-accent hover:bg-[#8c3235]'
+                    }`}
+                  >
+                    完成行動
+                  </button>
+                  {isPlayer && (
+                    <button
+                      type="button"
+                      data-testid={`btn-support-${combatant.instanceId}`}
+                      onClick={() => onCompleteTurn?.(combatant.instanceId, true)}
+                      className="px-1.5 py-0.5 rounded text-t11 font-bold bg-cool-panel border border-cool-line text-ink hover:bg-cool-shade transition-colors duration-120"
+                      title="團隊合作支援隊友檢定，消耗本輪回合並結束自身防禦"
+                    >
+                      支援隊友
+                    </button>
                   )}
-                </div>
-
+                </>
+              ) : (
                 <button
                   type="button"
-                  onClick={() => handleToggleRevealSkill(sk.id)}
-                  className={`p-1 rounded transition-colors duration-120 ${
-                    sk.isRevealed
-                      ? 'text-signal-ip hover:text-[#833f12]'
-                      : 'text-ink-3 hover:text-ink'
-                  }`}
-                  title={sk.isRevealed ? "收回隱藏" : "向所有人公開此技能"}
+                  onClick={() => onRestoreTurn?.(combatant.instanceId)}
+                  className="px-2 py-0.5 rounded text-t11 font-bold bg-cool-panel border border-cool-line text-ink-2 hover:text-ink transition-colors duration-120"
                 >
-                  {sk.isRevealed ? <Eye className="w-3.5 h-3.5" /> : <EyeOff className="w-3.5 h-3.5" />}
+                  已行動
+                </button>
+              )}
+            </div>
+          )}
+        </div>
+      </div>
+
+      {/* 前後排切換列（啟用前後排且為玩家陣營時顯示） */}
+      {isPlayer && battleRules.combatRows && !combatant.defeatedState && (
+        <div
+          data-testid={`row-bar-${combatant.instanceId}`}
+          className="px-3 py-1.5 border-b border-cool-line/70 bg-cool-panel-2/40 flex items-center justify-between gap-2 text-t11"
+        >
+          <div className="flex items-center gap-1">
+            <button
+              type="button"
+              data-testid={`row-front-${combatant.instanceId}`}
+              aria-pressed={!isBackRow}
+              onClick={() => onSetRow?.(combatant.instanceId, 'front')}
+              className={`px-2 py-0.5 rounded border font-bold transition-colors duration-120 ${
+                !isBackRow
+                  ? 'bg-signal-mp text-white border-signal-mp'
+                  : 'bg-cool-card text-ink-2 border-cool-line hover:text-ink'
+              }`}
+            >
+              前排
+            </button>
+            <button
+              type="button"
+              data-testid={`row-back-${combatant.instanceId}`}
+              aria-pressed={isBackRow}
+              onClick={() => onSetRow?.(combatant.instanceId, 'back')}
+              className={`px-2 py-0.5 rounded border font-bold transition-colors duration-120 ${
+                isBackRow
+                  ? 'bg-ink text-white border-ink'
+                  : 'bg-cool-card text-ink-2 border-cool-line hover:text-ink'
+              }`}
+            >
+              後排
+            </button>
+          </div>
+          {isBackRow && (
+            <span className="text-t10 text-ink-2 font-bold">
+              受擊 -5 · 近戰 -5 · 禁掩護
+            </span>
+          )}
+        </div>
+      )}
+
+      {/* 核心資源區：緊湊雙軌 HP / MP ＋ IP／物語點／反派終結點 */}
+      <div className="px-3 py-2.5 border-b border-cool-line/70 bg-cool-card space-y-2 tabular-nums">
+        {/* HP 列 */}
+        <div className="space-y-1">
+          <div className="flex items-center justify-between text-xs">
+            <div className="flex items-center gap-1.5 font-bold text-signal-hp">
+              <GiHealthNormal className="w-3.5 h-3.5 shrink-0" />
+              <span>HP</span>
+              {isCrisis && (
+                <span className="text-t11 text-signal-hp font-bold inline-flex items-center gap-0.5 px-1 rounded bg-signal-hp/10 border border-signal-hp/30">
+                  <FUIcon code="w" size="text-t11" /> 危機
+                </span>
+              )}
+              {isZeroHp && (
+                <span className="text-t11 text-white bg-signal-hp px-1.5 rounded font-bold">
+                  倒下
+                </span>
+              )}
+            </div>
+
+            <div className="flex items-center gap-1.5">
+              {view.showHpMpNumbers ? (
+                <span className="text-xs text-ink">
+                  <strong className="text-sm text-signal-hp font-bold">{curHp}</strong>
+                  <span className="text-ink-3"> / {maxHp}</span>
+                </span>
+              ) : (
+                <span className="text-t11 text-ink-3 font-bold">數值未知</span>
+              )}
+              {(isGmView || isPlayer) && (
+                <div className="flex items-center gap-0.5 ml-1">
+                  {[-5, -1, 1, 5].map((d) => (
+                    <button
+                      key={d}
+                      type="button"
+                      onClick={() => onQuickHpDelta?.(combatant.instanceId, d)}
+                      className="px-1.5 py-0.5 rounded bg-cool-panel-2 border border-cool-line hover:border-ink-2 text-t10 font-bold text-ink transition-colors duration-120"
+                    >
+                      {d > 0 ? `+${d}` : d}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
+
+          <div className="w-full h-2 rounded-full bg-cool-shade overflow-hidden">
+            <div
+              className="h-full bg-signal-hp transition-all duration-200"
+              style={{ width: `${hpPercent}%` }}
+            />
+          </div>
+        </div>
+
+        {/* MP 與附屬資源同一緊湊列 */}
+        <div className="flex items-center justify-between gap-3 pt-0.5 flex-wrap">
+          <div className="flex items-center gap-2 flex-1 min-w-[140px]">
+            <span className="inline-flex items-center gap-1 text-t11 font-bold text-signal-mp shrink-0">
+              <GiLightningTear className="w-3 h-3" /> MP
+            </span>
+            <div className="flex-1 h-1.5 rounded-full bg-cool-shade overflow-hidden">
+              <div
+                className="h-full bg-signal-mp transition-all duration-200"
+                style={{ width: `${mpPercent}%` }}
+              />
+            </div>
+            <span className="text-t11 text-ink shrink-0">
+              {view.showHpMpNumbers ? `${curMp}/${maxMp}` : '未知'}
+            </span>
+          </div>
+
+          {isPlayer && (
+            <div className="flex items-center gap-2 text-t11 font-bold shrink-0">
+              <span className="inline-flex items-center gap-1 text-[#833f12]">
+                <GiKnapsack className="w-3 h-3" /> IP {combatant.ip?.current ?? 6}/{combatant.ip?.max ?? 6}
+              </span>
+              <span className="text-ink-3">·</span>
+              <span className="inline-flex items-center gap-1 text-[#4f2e67]">
+                <GiSparkles className="w-3 h-3" /> 物語點 {combatant.fabulaPoints ?? 3}
+              </span>
+            </div>
+          )}
+
+          {!isPlayer && combatant.villainTier && combatant.villainTier !== 'none' && isGmView && (
+            <div
+              data-testid={`villain-badge-${combatant.instanceId}`}
+              className="inline-flex items-center gap-1 text-t11 font-bold text-[#8c2d36] px-1.5 py-0.5 rounded bg-signal-hp/10 border border-signal-hp/30 shrink-0"
+            >
+              <GiCrown className="w-3.5 h-3.5" />
+              <span>
+                {VILLAIN_TIERS[combatant.villainTier]?.label} · 終結點 {combatant.ultimaPoints?.current ?? 0}
+              </span>
+            </div>
+          )}
+        </div>
+
+        {/* 0 HP 或已退場時之快捷裁定條 */}
+        {(isZeroHp || combatant.defeatedState) && (isGmView || isPlayer) && (
+          <div
+            data-testid={`defeated-bar-${combatant.instanceId}`}
+            className="pt-1.5 border-t border-cool-line/60 flex items-center justify-between gap-1.5 flex-wrap text-t11"
+          >
+            {combatant.defeatedState ? (
+              <>
+                <span className="font-bold text-[#8c2d36]">
+                  狀態：{DEFEATED_LABELS[combatant.defeatedState] || combatant.defeatedState}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => onSetDefeated?.(combatant.instanceId, null)}
+                  className="px-2 py-0.5 rounded bg-cool-panel border border-cool-line text-ink font-bold hover:bg-cool-shade"
+                >
+                  重返戰場
+                </button>
+              </>
+            ) : isPlayer ? (
+              <div className="flex items-center gap-1.5 flex-wrap">
+                <span className="text-ink-2 font-bold">歸零裁定：</span>
+                <button
+                  type="button"
+                  onClick={() => onSetDefeated?.(combatant.instanceId, 'surrendered')}
+                  className="px-2 py-0.5 rounded bg-cool-panel border border-cool-line text-ink font-bold hover:bg-cool-shade"
+                >
+                  投降
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onSetDefeated?.(combatant.instanceId, 'sacrificed')}
+                  className="px-2 py-0.5 rounded bg-signal-hp text-white font-bold hover:bg-[#8c3235]"
+                >
+                  犧牲
                 </button>
               </div>
-            ))}
+            ) : combatant.villainTier && combatant.villainTier !== 'none' ? (
+              <div className="flex items-center gap-1.5 flex-wrap">
+                <span className="text-ink-2 font-bold">反派歸零：</span>
+                {(combatant.ultimaPoints?.current ?? 0) > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => onSpendUltima?.(combatant.instanceId, 'escape')}
+                    className="px-2 py-0.5 rounded bg-cool-panel border border-cool-line text-ink font-bold hover:bg-cool-shade"
+                  >
+                    撤離（-1 終結點）
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => onSetDefeated?.(combatant.instanceId, 'surrendered')}
+                  className="px-2 py-0.5 rounded bg-cool-panel border border-cool-line text-ink font-bold hover:bg-cool-shade"
+                >
+                  投降
+                </button>
+                {combatant.villainTier !== 'supreme' && (
+                  <button
+                    type="button"
+                    onClick={() => onEscalation?.(combatant.instanceId)}
+                    className="px-2 py-0.5 rounded bg-signal-accent text-white font-bold hover:bg-[#8c3235]"
+                  >
+                    反派升級
+                  </button>
+                )}
+              </div>
+            ) : (
+              <div className="flex items-center gap-1.5">
+                <span className="text-ink-2 font-bold">敵方歸零：</span>
+                <button
+                  type="button"
+                  onClick={() => onSetDefeated?.(combatant.instanceId, 'slain')}
+                  className="px-2 py-0.5 rounded bg-cool-panel border border-cool-line text-ink font-bold hover:bg-cool-shade"
+                >
+                  擊倒退場
+                </button>
+              </div>
+            )}
+          </div>
+        )}
+      </div>
+
+      {/* 承壓與力竭列（啟用承壓規則且為精英／冠位敵人時顯示） */}
+      {pressureMax > 0 && (
+        <div
+          data-testid={`pressure-bar-${combatant.instanceId}`}
+          className={`px-3 py-2 border-b border-cool-line/70 space-y-1.5 ${
+            combatant.isStaggered ? 'bg-signal-accent/10' : 'bg-cool-panel-2/50'
+          }`}
+        >
+          <div className="flex items-center justify-between gap-2 flex-wrap">
+            <span className="text-t11 font-bold text-ink flex items-center gap-1">
+              <GiBrokenShield className="w-3.5 h-3.5 text-[#8c2d36]" />
+              <span>承壓命刻</span>
+              <span className="text-ink-2 tabular-nums">({pressureFilled}/{pressureMax})</span>
+            </span>
+
+            {combatant.isStaggered ? (
+              <span
+                data-testid={`stagger-badge-${combatant.instanceId}`}
+                className="text-t11 font-bold px-2 py-0.5 rounded bg-signal-accent text-white"
+              >
+                ✦ 力竭破防 ✦
+              </span>
+            ) : isGmView && (
+              <div className="flex items-center gap-1">
+                <button
+                  type="button"
+                  onClick={() => onStepPressure?.(combatant.instanceId, pressureFilled - 1)}
+                  className="px-1.5 py-0.5 rounded bg-cool-card border border-cool-line text-t10 font-bold text-ink hover:bg-cool-panel"
+                >
+                  -1
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onStepPressure?.(combatant.instanceId, pressureFilled + 1)}
+                  className="px-1.5 py-0.5 rounded bg-cool-card border border-cool-line text-t10 font-bold text-ink hover:bg-cool-panel"
+                >
+                  +1
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onStepPressure?.(combatant.instanceId, pressureFilled + 2)}
+                  className="px-1.5 py-0.5 rounded bg-cool-card border border-cool-line text-t10 font-bold text-[#8c2d36] hover:bg-cool-panel"
+                >
+                  +2
+                </button>
+              </div>
+            )}
+          </div>
+
+          {/* 命刻分段格子 */}
+          <div className="grid gap-1" style={{ gridTemplateColumns: `repeat(${pressureMax}, minmax(0, 1fr))` }}>
+            {Array.from({ length: pressureMax }).map((_, i) => {
+              const filled = i < pressureFilled;
+              return (
+                <button
+                  key={i}
+                  type="button"
+                  disabled={!isGmView}
+                  onClick={() => isGmView && onStepPressure?.(combatant.instanceId, i + 1 === pressureFilled ? i : i + 1)}
+                  className={`h-2 rounded transition-colors duration-120 border ${
+                    filled
+                      ? 'bg-signal-accent border-signal-accent'
+                      : 'bg-cool-card border-cool-line hover:border-ink-2'
+                  }`}
+                  title={isGmView ? `設定承壓命刻為 ${i + 1} 格` : undefined}
+                />
+              );
+            })}
+          </div>
+
+          {/* 施壓點徽章 */}
+          <div className="flex items-center gap-1 flex-wrap text-t11">
+            <span className="text-ink-2 font-bold">施壓點：</span>
+            {view.visiblePressurePoints.length > 0 ? (
+              view.visiblePressurePoints.map((cat) => (
+                <span
+                  key={cat}
+                  className="px-1.5 py-0.5 rounded bg-cool-card border border-cool-line text-ink font-bold text-t10"
+                >
+                  {cat}
+                </span>
+              ))
+            ) : !view.showAllAffinities && view.hiddenPressureCount > 0 ? (
+              <span className="text-ink-3 font-bold">未知（{view.hiddenPressureCount} 項）</span>
+            ) : (
+              <span className="text-ink-3">未設定</span>
+            )}
+            {!view.showAllAffinities && view.visiblePressurePoints.length > 0 && view.hiddenPressureCount > 0 && (
+              <span className="text-ink-3 text-t10">＋未知 {view.hiddenPressureCount} 項</span>
+            )}
           </div>
         </div>
       )}
 
-      {/* 卡片底部動作 */}
-      <div className="p-2.5 bg-cool-panel-2/50 flex items-center justify-between gap-2 mt-auto border-t border-cool-line/70">
+      {/* 相性與跨回合狀態緊湊徽章區 */}
+      <div className="px-3 py-2 bg-cool-panel-2/30 space-y-1.5 flex-1">
+        {/* 九相特殊相性摘要列 */}
+        {(notableAffinities.length > 0 || (!isPlayer && hasUnknownAffinities)) && (
+          <div className="flex items-center gap-1.5 flex-wrap text-t11">
+            {notableAffinities.map(({ type, state }) => {
+              const stInfo = AFFINITY_STATES[state];
+              const typeStyle = TYPE_STYLES[type];
+              return (
+                <span
+                  key={type}
+                  className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded border text-t10 font-bold ${
+                    state === 'vul'
+                      ? 'border-signal-hp/50 bg-signal-hp/10 text-[#8c2d36]'
+                      : 'border-signal-ok/50 bg-signal-ok/10 text-[#1e4b39]'
+                  }`}
+                >
+                  <span className={`fu-icon ${typeStyle?.color || ''}`}>{typeStyle?.fuIcon}</span>
+                  <span>{type}·{stInfo?.label}</span>
+                </span>
+              );
+            })}
+            {!isPlayer && hasUnknownAffinities && !view.showAllAffinities && (
+              <span className="text-t10 text-ink-3 font-bold">
+                {notableAffinities.length > 0 ? '其餘相性未知' : '屬性相性：未知'}
+              </span>
+            )}
+          </div>
+        )}
+
+        {/* 生效中的狀態異常、防禦、掩護、飛行與自訂暫時標籤 */}
+        <div className="flex items-center gap-1 flex-wrap">
+          {combatant.isGuarding && (
+            <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded border border-signal-mp bg-signal-mp/10 text-[#27527a] text-t10 font-bold">
+              <GiCheckedShield className="w-3 h-3" /> 防禦中
+            </span>
+          )}
+          {coveringTarget && (
+            <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded border border-signal-mp bg-signal-mp/10 text-[#27527a] text-t10 font-bold">
+              掩護：{coveringTarget.name}
+            </span>
+          )}
+          {coveredByActors.map((actor) => (
+            <span
+              key={actor.instanceId}
+              className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded border border-cool-line bg-cool-panel text-ink text-t10 font-bold"
+            >
+              受 {actor.name} 掩護
+            </span>
+          ))}
+          {combatant.isFlying && (
+            <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded border border-signal-ip bg-signal-ip/10 text-[#833f12] text-t10 font-bold">
+              <GiAngelWings className="w-3 h-3" /> 飛行中
+            </span>
+          )}
+          {activeAfflictionKeys.map((k) => (
+            <span
+              key={k}
+              className={`px-1.5 py-0.5 rounded border text-t10 font-bold ${AFFLICTION_TONES[k]}`}
+            >
+              {STATUS_AFFLICTIONS[k]?.name}
+            </span>
+          ))}
+          {(combatant.tempTags || []).map((tag) => (
+            <span
+              key={tag}
+              className="px-1.5 py-0.5 rounded border border-cool-line bg-cool-card text-ink text-t10 font-bold"
+            >
+              ✦ {tag}
+            </span>
+          ))}
+          {!combatant.isGuarding
+            && !coveringTarget
+            && coveredByActors.length === 0
+            && !combatant.isFlying
+            && activeAfflictionKeys.length === 0
+            && (combatant.tempTags || []).length === 0 && (
+            <span className="text-t11 text-ink-3">目前無附加狀態</span>
+          )}
+        </div>
+      </div>
+
+      {/* 卡片底部操作列 */}
+      <div className="px-3 py-2 bg-cool-panel-2/60 border-t border-cool-line/70 flex items-center justify-between gap-2 mt-auto">
         <button
           type="button"
-          onClick={() => onOpenDrawer(combatant)}
-          className="text-xs text-signal-accent hover:text-[#8c3235] flex items-center gap-1 font-bold transition-colors duration-120"
+          data-testid={`open-drawer-${combatant.instanceId}`}
+          onClick={() => onOpenDrawer?.(combatant.instanceId)}
+          className="text-xs text-signal-accent hover:text-[#8c3235] flex items-center gap-1.5 font-bold transition-colors duration-120"
         >
-          <FileText className="w-3.5 h-3.5" /> 查看完整資訊
+          <SlidersHorizontal className="w-3.5 h-3.5" />
+          <span>數值與狀態／詳情</span>
         </button>
 
-        <button
-          type="button"
-          onClick={() => onRemove(combatant.instanceId)}
-          className="text-ink-3 hover:text-signal-hp p-1 transition-colors duration-120"
-          title="從戰鬥移除"
-        >
-          <Trash2 className="w-3.5 h-3.5" />
-        </button>
+        {isGmView && (
+          <button
+            type="button"
+            onClick={() => onRemove?.(combatant.instanceId)}
+            className="text-ink-3 hover:text-signal-hp p-1 transition-colors duration-120"
+            title="移出戰場"
+          >
+            <Trash2 className="w-3.5 h-3.5" />
+          </button>
+        )}
       </div>
     </div>
   );

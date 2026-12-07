@@ -91,9 +91,9 @@ export default function CharacterClassicPreviewCard({
           </div>
         </div>
 
-        {/* 官方雙列體質條（與 NPC 角色卡完全同款） */}
+        {/* 官方雙列屬性與資源條（與 NPC 角色卡完全同款） */}
         <div className="space-y-1.5">
-          {/* 第一列：四維四格 */}
+          {/* 第一列：屬性骰四格 */}
           <div
             className="grid grid-cols-4 border divide-x"
             style={{ borderColor: accentDark, backgroundColor: subpanelBg }}

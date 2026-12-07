@@ -94,6 +94,9 @@ import {
   getNpcCompletenessChecks,
   buildStep3Stations,
   resolveActiveStep3Station,
+  PRESSURE_WEAPON_CATEGORIES,
+  recommendedPressureCount,
+  togglePressurePoint,
 } from './utils/npcEngine';
 import { resolveDragDirection } from './utils/dragDirection';
 // 顯示用文字工具（2026-10-16 抽出）：純函式，原本埋在下面，抽出去才測得到。
@@ -3769,6 +3772,55 @@ export default function App({
                 </div>
               )}
             </div>
+
+            {/* 承壓與力竭選用規則：武器施壓點設定（僅精英與冠位顯示） */}
+            {(state.rank === '精英' || state.rank === '冠位') && (() => {
+              const selectedPoints = Array.isArray(state.pressurePoints) ? state.pressurePoints : [];
+              const recCount = recommendedPressureCount(state.rank);
+              return (
+                <div
+                  data-testid="npc-pressure-points-card"
+                  className="bg-[#fffdf9] border border-[#d6c7ab] rounded p-5 mt-4 space-y-3"
+                >
+                  <div className="flex items-center justify-between gap-2 flex-wrap">
+                    <label className="text-sm text-[#3c2415] font-bold tracking-wide flex items-center gap-2">
+                      <GiCrossedSwords size={15} className="text-[#8c2d36]" />
+                      <span>武器施壓點（承壓與力竭選用規則）</span>
+                    </label>
+                    <span className="text-t12 font-bold text-[#6b5a4b]">
+                      已選 {selectedPoints.length} 項（{state.rank}建議選 {recCount} 項）
+                    </span>
+                  </div>
+                  <p className="text-t12 text-[#6b5a4b] leading-relaxed">
+                    啟用《怪物圖鑑》承壓與力竭規則時，被這些類別的武器造成傷害可推進 1 格承壓命刻（精英建議選 2 項、冠位建議選 4 項；未採用此選用規則時可留空）。
+                  </p>
+                  <div className="grid grid-cols-5 sm:grid-cols-10 gap-1.5">
+                    {PRESSURE_WEAPON_CATEGORIES.map((cat) => {
+                      const active = selectedPoints.includes(cat);
+                      return (
+                        <button
+                          key={cat}
+                          type="button"
+                          data-testid={`npc-pressure-opt-${cat}`}
+                          aria-pressed={active}
+                          onClick={() => setState((prev) => ({
+                            ...prev,
+                            pressurePoints: togglePressurePoint(prev.pressurePoints, cat)
+                          }))}
+                          className={`py-2 px-1 rounded border text-xs font-bold transition-colors duration-120 text-center ${
+                            active
+                              ? 'border-[#8c2d36] bg-[#8c2d36] text-[#fffdf9]'
+                              : 'border-[#d6c7ab] bg-[#fffdf9] text-[#3c2415] hover:bg-[#f4ebd9]'
+                          }`}
+                        >
+                          {cat}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              );
+            })()}
 
             {/* 全域攻擊性咒語檢定公式選擇區塊 */}
             <div className="bg-[#fffdf9] border border-[#d6c7ab] rounded p-5 overflow-hidden relative group duration-300 animate-fade-in mt-4">

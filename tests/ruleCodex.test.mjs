@@ -524,8 +524,7 @@ check('目錄搜尋結果標題獨立成行 block（不被右側計數擠成 75p
   /block[^"]*"[^>]*>\s*\{hit\.title\}/.test(DRAWER_CODE), true);
 check('通用表格具備欄數最小寬度保護與欄位智慧斷行（不把公式拆成三行、窄螢幕不壓成 25px 竹竿）',
   DRAWER_CODE.includes('codexTableMinWidth(sec.columns.length)') &&
-  DRAWER_CODE.includes('codexTableCellClass(sec.columns, ci, cell)'), true);
-DRAWER_CODE.includes('codexTableCellClass(sec.columns, ci, cell'), true);
+  DRAWER_CODE.includes('codexTableCellClass(sec.columns, ci, cell'), true);
 check('頂層 currentRule.rules 也走 renderTextWithAffinities 內聯屬性渲染',
   /currentRule\.rules\.map[\s\S]{0,160}renderTextWithAffinities\(r\)/.test(DRAWER_CODE), true);
 

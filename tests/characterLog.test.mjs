@@ -495,8 +495,14 @@ check('編輯器的每一個 kind 都在封閉詞彙裡', logKindsInSource(strip
 check('名冊的每一個 kind 都在封閉詞彙裡', logKindsInSource(stripComments(sheet)), []);
 check('羈絆的三個寫入端都帶記錄（新增／調整／解除）',
   (hudCode.match(/kind: 'bond'/g) || []).length, 3);
+// W7（2026-11-17）已將「推進命刻」之 loggableChange(kind: 'clock') 收斂至 utils/fateClocks.js 的 setClockSegments，
+// 保留原不變式：面板保留新增／刪除 2 處並實際呼叫 setClockSegments，且加計 fateClocks.js 共至少 3 處寫入端。
+const fateClocksCode = stripComments(fs.readFileSync('src/features/character-sheet/utils/fateClocks.js', 'utf8'));
 check('命刻的寫入端都帶記錄（新增／刪除／推進）',
-  (hudCode.match(/kind: 'clock'/g) || []).length >= 3, true);
+  (hudCode.match(/kind: 'clock'/g) || []).length >= 2
+  && hudCode.includes('setClockSegments(')
+  && (fateClocksCode.match(/kind: 'clock'/g) || []).length >= 1,
+  true);
 check('營地活動的寫入端帶記錄', hudCode.includes("kind: 'camp'"), true);
 check('場次由資料層負責（面板只呼叫 startSession／endSession）',
   [hudCode.includes('startSession(character)'), hudCode.includes('endSession(character')], [true, true]);

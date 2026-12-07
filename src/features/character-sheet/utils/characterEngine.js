@@ -3609,6 +3609,22 @@ export const exportCharacterToCombatant = (char) => {
   const curHp = char.currentHp !== null && char.currentHp !== undefined ? char.currentHp : stats.maxHp;
   const curMp = char.currentMp !== null && char.currentMp !== undefined ? char.currentMp : stats.maxMp;
 
+  // 依原書 Core p.92 相性優先序合成角色常駐相性（吸收 ＞ 免疫 ＞ 抗性與弱點互抵）
+  const qfx = stats.quirkEffects || {};
+  const vulSet = new Set(Array.isArray(qfx.vulnerabilities) ? qfx.vulnerabilities : []);
+  const resSet = new Set(Array.isArray(qfx.resistances) ? qfx.resistances : []);
+  const immSet = new Set(Array.isArray(qfx.immuneDamage) ? qfx.immuneDamage : []);
+  const absSet = new Set(Array.isArray(qfx.absorption) ? qfx.absorption : []);
+  const affinities = {};
+  ['物理', '風', '電', '暗', '土', '火', '冰', '光', '毒'].forEach((t) => {
+    if (absSet.has(t)) affinities[t] = 'abs';
+    else if (immSet.has(t)) affinities[t] = 'imm';
+    else if (vulSet.has(t) && resSet.has(t)) affinities[t] = 'normal';
+    else if (vulSet.has(t)) affinities[t] = 'vul';
+    else if (resSet.has(t)) affinities[t] = 'res';
+    else affinities[t] = 'normal';
+  });
+
   return {
     instanceId: `comb_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`,
     sourceId: char.id,
@@ -3634,6 +3650,12 @@ export const exportCharacterToCombatant = (char) => {
       max: stats.maxIp
     },
     fabulaPoints: char.fabulaPoints ?? 3,
+    baseAttributes: {
+      dex: stats.baseDex,
+      ins: stats.baseIns,
+      mig: stats.baseMig,
+      wlp: stats.baseWlp
+    },
     attributes: {
       dex: stats.currentDex,
       ins: stats.currentIns,
@@ -3643,8 +3665,26 @@ export const exportCharacterToCombatant = (char) => {
     defense: stats.def,
     magicDefense: stats.mdef,
     initiative: stats.init,
+    turnsMax: 1,
+    turnsRemaining: 1,
     hasActed: false,
-    statusEffects: { ...char.statusAfflictions },
+    row: 'front',
+    isGuarding: false,
+    coveringId: null,
+    isFlying: false,
+    tempTags: [],
+    defeatedState: null,
+    statusEffects: {
+      dazed: false,
+      enraged: false,
+      poisoned: false,
+      shaken: false,
+      slow: false,
+      weak: false,
+      ...(char.statusAfflictions || {})
+    },
+    statusImmunities: Array.isArray(qfx.immuneStatuses) ? [...qfx.immuneStatuses] : [],
+    affinities,
     skills: (char.classes || []).flatMap(cl => (cl.skills || []).map(sk => ({
       id: `${cl.className}_${sk.name}`,
       name: `${sk.name} (SL ${sk.sl})`,
@@ -3714,10 +3754,23 @@ export const syncCharacterToActiveCombat = (char, activeCombat) => {
 
   const existing = activeCombat.combatants[idx];
   const exported = exportCharacterToCombatant(char);
+  const preservedMax = Number.isFinite(existing.turnsMax) ? existing.turnsMax : exported.turnsMax;
+  const preservedRem = Number.isFinite(existing.turnsRemaining)
+    ? existing.turnsRemaining
+    : (existing.hasActed ? 0 : preservedMax);
   const updatedCombatant = {
     ...exported,
     instanceId: existing.instanceId || exported.instanceId,
-    hasActed: Boolean(existing.hasActed)
+    turnsMax: preservedMax,
+    turnsRemaining: preservedRem,
+    hasActed: preservedRem <= 0,
+    row: existing.row === 'back' ? 'back' : 'front',
+    isGuarding: Boolean(existing.isGuarding),
+    coveringId: existing.coveringId || null,
+    isFlying: Boolean(existing.isFlying),
+    tempTags: Array.isArray(existing.tempTags) ? [...existing.tempTags] : [],
+    defeatedState: existing.defeatedState || null,
+    superioritySpentThisTurn: Boolean(existing.superioritySpentThisTurn)
   };
   const nextCombatants = [...activeCombat.combatants];
   nextCombatants[idx] = updatedCombatant;

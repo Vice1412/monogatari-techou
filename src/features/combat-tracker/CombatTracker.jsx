@@ -2,71 +2,126 @@ import React, { useState, useEffect } from 'react';
 import {
   Plus,
   RotateCcw,
-  Wifi,
-  WifiOff,
-  Users,
   Trash2,
-  Share2,
   ChevronRight,
-  AlertCircle,
+  ChevronDown,
+  ChevronUp,
+  SlidersHorizontal,
+  Eye,
+  EyeOff,
+  Flag,
 } from 'lucide-react';
 import {
   GiCheckedShield,
   GiCrossedSwords,
   GiPocketWatch,
   GiSpikedDragonHead,
+  GiScales,
+  GiSparkles,
 } from 'react-icons/gi';
 import JRPGButton from '../../components/ui/JRPGButton';
 import EmptyState from '../../components/ui/EmptyState';
 import JRPGBadge from '../../components/ui/JRPGBadge';
+import ClockTracker from '../../components/ui/ClockTracker';
 import CombatantCard from './components/CombatantCard';
 import AddCombatantModal from './components/AddCombatantModal';
 import CharacterDrawer from './components/CharacterDrawer';
-import ClockTracker from '../../components/ui/ClockTracker';
-import { peerSync } from './utils/peerSync';
 import { migrateNpcState } from '../npc-workshop/utils/npcEngine';
 import { syncCombatantToRoster } from '../character-sheet/utils/characterEngine';
+import { VILLAIN_TIERS } from '../npc-workshop/data/constants';
 import { STORAGE_KEYS } from '../../data/keys';
 import { readJSON, writeJSON } from '../../data/store';
+import { clampResource } from '../../../shared/schema';
+import {
+  SUPERIORITY_MAX,
+  normalizeCombatState,
+  normalizeCombatant,
+  isPlayerSideCombatant,
+  getHighestEnemyInitiative,
+  hasActiveVillainOnField,
+  resolveVariantInitiativeSide,
+  countSideTurns,
+  completeCombatantTurn,
+  restoreCombatantTurn,
+  adjustCombatantTurns,
+  startSurpriseRound,
+  advanceNextRound,
+  toggleBattleRule,
+  setCombatantRow,
+  gainSuperiorityPoint,
+  spendSuperiorityPoint,
+  setPressureClockFilled,
+  toggleCombatantPressurePoint,
+  toggleCombatantStatus,
+  setCombatantGuard,
+  clearCombatantGuard,
+  toggleCombatantFlying,
+  addCombatantTempTag,
+  removeCombatantTempTag,
+  spendVillainUltima,
+  escalateVillain,
+  grantPartyFabulaPoint,
+  setCombatantDefeatedState,
+  clearConflictSceneStates,
+  setEnemyRevealTier,
+  toggleRevealAffinity,
+  toggleRevealPressurePoint,
+  toggleRevealSkill,
+  enforceCombatRowCollapse,
+} from './utils/combatEngine';
 
 const COMBAT_STORAGE_KEY = STORAGE_KEYS.activeCombat;
 
-export default function CombatTracker() {
-  const [round, setRound] = useState(1);
-  const [combatants, setCombatants] = useState(() => {
-    const parsed = readJSON(COMBAT_STORAGE_KEY, null);
-    if (parsed && Array.isArray(parsed.combatants)) return parsed.combatants;
-    return [];
+const BATTLE_RULE_ITEMS = [
+  {
+    key: 'initiativeVariant',
+    label: '先攻變體',
+    desc: '不擲先攻骰：無反派時玩家方先攻；有反派時敵方先攻',
+  },
+  {
+    key: 'pressureAndStagger',
+    label: '承壓與力竭',
+    desc: '精英／冠位附承壓命刻與武器施壓點；填滿力竭作廢本輪行動並將中性與抗性全轉弱點',
+  },
+  {
+    key: 'combatRows',
+    label: '前後排',
+    desc: '玩家陣營可切換前／後排（後排受擊 -5、近戰 -5、禁掩護；後排人數 ≥ 前排自動推回前排）',
+  },
+  {
+    key: 'superiority',
+    label: '優勢點',
+    desc: '雙方共用拔河計量（上限 5 點），每人每回合可消耗 1 點追加一次行動',
+  },
+];
+
+export default function CombatTracker({
+  initialState = null,
+  initialRulesOpen = false,
+  initialDrawerId = null,
+  initialDrawerTab = 'tactical',
+}) {
+  const [combatState, setCombatState] = useState(() => {
+    if (initialState) return normalizeCombatState(initialState);
+    const saved = readJSON(COMBAT_STORAGE_KEY, null);
+    return normalizeCombatState(saved);
   });
 
-  const [sceneClocks, setSceneClocks] = useState(() => {
-    const parsed = readJSON(COMBAT_STORAGE_KEY, null);
-    if (parsed && Array.isArray(parsed.sceneClocks)) return parsed.sceneClocks;
-    return [
-      { id: 'sc_1', title: '主要威脅 / 戰場倒數', totalSegments: 6, filledSegments: 0, theme: 'red', type: 'circle' }
-    ];
-  });
+  const [isRulesOpen, setIsRulesOpen] = useState(Boolean(initialRulesOpen));
+  const [isClocksExpanded, setIsClocksExpanded] = useState(true);
+  const [previewAsPlayer, setPreviewAsPlayer] = useState(false);
+  const [mobileSideTab, setMobileSideTab] = useState('all'); // 'all' | 'players' | 'enemies'
+  const [bannerAlert, setBannerAlert] = useState('');
 
-  // Modal & Drawer State
+  // 彈窗與戰術側欄狀態
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
-  const [drawerCombatant, setDrawerCombatant] = useState(null);
+  const [drawerCombatantId, setDrawerCombatantId] = useState(initialDrawerId);
 
-  // Online Room State
-  const [roomCode, setRoomCode] = useState('');
-  const [inputRoomCode, setInputRoomCode] = useState('');
-  const [isConnected, setIsConnected] = useState(false);
-  const [isHost, setIsHost] = useState(false);
-  const [connectedPeersCount, setConnectedPeersCount] = useState(0);
-
-  // Load NPC library & character roster
+  // 讀取怪物庫與角色名冊
   const [npcLibrary, setNpcLibrary] = useState([]);
   const [characterRoster, setCharacterRoster] = useState([]);
 
   useEffect(() => {
-    // NPC 檔案庫改讀權威鍵。歷史上這裡讀 `fu_companion_npc_library`，
-    // 而 NPC 工坊寫的是 `fabula-npc-library-v2` —— 兩者不同，所以永遠是空的。
-    // 2026-10-16 起權威鍵為 `monogatari_techou_npc_library`，舊鍵由
-    // store.migrateLegacyStorage() 在啟動時搬移（見 main.jsx 與 src/data/keys.js）。
     const savedNpcs = readJSON(STORAGE_KEYS.npcLibrary, []);
     setNpcLibrary(Array.isArray(savedNpcs) ? savedNpcs.map(migrateNpcState) : []);
 
@@ -74,346 +129,816 @@ export default function CombatTracker() {
     setCharacterRoster(Array.isArray(savedChars) ? savedChars : []);
   }, [isAddModalOpen]);
 
-  // Persist combat state
-  useEffect(() => {
-    writeJSON(COMBAT_STORAGE_KEY, {
-      round,
-      combatants,
-      sceneClocks
-    });
+  // 持久化寫入單一權威鍵並雙向回寫角色名冊
+  const commitCombatState = (updater) => {
+    setCombatState((prev) => {
+      const next = typeof updater === 'function' ? updater(prev) : updater;
+      writeJSON(COMBAT_STORAGE_KEY, next);
 
-    // If hosting, broadcast state to all connected players
-    if (isHost && isConnected) {
-      peerSync.broadcast('STATE_UPDATE', { round, combatants, sceneClocks });
-    }
-  }, [round, combatants, sceneClocks, isHost, isConnected]);
-
-  // Setup PeerJS listeners
-  useEffect(() => {
-    peerSync.onStateReceived = (packet) => {
-      if (packet.type === 'STATE_UPDATE' && packet.payload) {
-        setRound(packet.payload.round || 1);
-        setCombatants(packet.payload.combatants || []);
-        setSceneClocks(packet.payload.sceneClocks || []);
-      } else if (packet.type === 'PUSH_CHARACTER' && isHost) {
-        // Player pushed their character into the room
-        setCombatants(prev => [...prev, packet.payload]);
+      // 同步所有在場玩家角色之 HP / MP / IP / 物語點 / 六大異常回角色卡名冊
+      const savedRoster = readJSON(STORAGE_KEYS.characterRoster, []);
+      if (Array.isArray(savedRoster) && savedRoster.length > 0) {
+        let curRoster = savedRoster;
+        let anyChanged = false;
+        next.combatants.forEach((c) => {
+          if (c.sourceType === 'character' && c.sourceId) {
+            const res = syncCombatantToRoster(c, curRoster);
+            if (res.changed) {
+              curRoster = res.roster;
+              anyChanged = true;
+            }
+          }
+        });
+        if (anyChanged) {
+          writeJSON(STORAGE_KEYS.characterRoster, curRoster);
+          setCharacterRoster(curRoster);
+        }
       }
-    };
-
-    peerSync.onPeerConnected = () => {
-      setConnectedPeersCount(prev => prev + 1);
-    };
-
-    peerSync.onPeerDisconnected = () => {
-      setConnectedPeersCount(prev => Math.max(0, prev - 1));
-    };
-
-    return () => {
-      peerSync.destroy();
-    };
-  }, [isHost]);
-
-  // Combatant actions
-  const handleAddCombatant = (newCombatant) => {
-    setCombatants(prev => [...prev, newCombatant]);
+      return next;
+    });
   };
 
-  const handleUpdateCombatant = (updated) => {
-    setCombatants(prev => prev.map(c => c.instanceId === updated.instanceId ? updated : c));
-    // 雙向同步：戰鬥中扣減的 HP／MP／IP／FP 與受到的狀態效果，同步回寫至角色卡名冊
-    if (updated?.sourceType === 'character' && updated?.sourceId) {
-      const savedRoster = readJSON(STORAGE_KEYS.characterRoster, []);
-      const { roster: nextRoster, changed } = syncCombatantToRoster(updated, savedRoster);
-      if (changed) {
-        writeJSON(STORAGE_KEYS.characterRoster, nextRoster);
-        setCharacterRoster(nextRoster);
+  const { round, initiativeSide, activeSide, isSurpriseRound, superiorityPool, battleRules, combatants, sceneClocks } = combatState;
+  const isGmView = !previewAsPlayer;
+
+  const playerCombatants = combatants.filter(isPlayerSideCombatant);
+  const enemyCombatants = combatants.filter((c) => !isPlayerSideCombatant(c));
+
+  const playerCounts = countSideTurns(combatants, 'players');
+  const enemyCounts = countSideTurns(combatants, 'enemies');
+  const allTurnsDone = (playerCombatants.length + enemyCombatants.length) > 0
+    && playerCounts.remaining === 0
+    && enemyCounts.remaining === 0;
+
+  const maxEnemyInit = getHighestEnemyInitiative(combatants);
+  const hasVillain = hasActiveVillainOnField(combatants);
+  const drawerCombatant = drawerCombatantId
+    ? combatants.find((c) => c.instanceId === drawerCombatantId) || null
+    : null;
+
+  // 參戰者調度與移除
+  const handleAddCombatant = (rawNew) => {
+    const normalized = normalizeCombatant(rawNew);
+    if (!normalized) return;
+
+    commitCombatState((prev) => {
+      const merged = [...prev.combatants, normalized];
+      const { combatants: rowChecked, collapsed } = enforceCombatRowCollapse(merged, prev.battleRules.combatRows);
+      if (collapsed) {
+        setBannerAlert('防線崩潰：後排人數達前排以上，全員強制推回前排');
+      } else if (!isPlayerSideCombatant(normalized) && normalized.villainTier !== 'none') {
+        setBannerAlert(`反派【${normalized.name}】登場！可於戰術面板一鍵為全體玩家發放 1 點物語點`);
       }
-    }
+
+      const nextInitSide = prev.battleRules.initiativeVariant
+        ? resolveVariantInitiativeSide(rowChecked)
+        : prev.initiativeSide;
+      const nextActiveSide = prev.round === 1 && prev.combatants.length === 0
+        ? nextInitSide
+        : prev.activeSide;
+
+      return {
+        ...prev,
+        initiativeSide: nextInitSide,
+        activeSide: nextActiveSide,
+        combatants: rowChecked,
+      };
+    });
   };
 
   const handleRemoveCombatant = (instanceId) => {
-    setCombatants(prev => prev.filter(c => c.instanceId !== instanceId));
+    if (drawerCombatantId === instanceId) setDrawerCombatantId(null);
+    commitCombatState((prev) => {
+      const filtered = prev.combatants.filter((c) => c.instanceId !== instanceId);
+      const { combatants: rowChecked, collapsed } = enforceCombatRowCollapse(filtered, prev.battleRules.combatRows);
+      if (collapsed) setBannerAlert('防線崩潰：全員強制推回前排');
+      return { ...prev, combatants: rowChecked };
+    });
+  };
+
+  // 先攻與輪次控制
+  const handleToggleInitiativeSide = () => {
+    commitCombatState((prev) => {
+      const nextSide = prev.initiativeSide === 'players' ? 'enemies' : 'players';
+      return {
+        ...prev,
+        initiativeSide: nextSide,
+        activeSide: prev.round === 1 ? nextSide : prev.activeSide,
+      };
+    });
+  };
+
+  const handleToggleActiveSide = () => {
+    commitCombatState((prev) => ({
+      ...prev,
+      activeSide: prev.activeSide === 'players' ? 'enemies' : 'players',
+    }));
+  };
+
+  const handleTriggerSurprise = () => {
+    commitCombatState((prev) => startSurpriseRound(prev, prev.initiativeSide));
+    setBannerAlert(`突襲開戰啟動：首輪僅【${initiativeSide === 'players' ? '玩家方' : '敵方'}】擁有行動權`);
   };
 
   const handleNextRound = () => {
-    setRound(prev => prev + 1);
-    // Reset hasActed for everyone
-    setCombatants(prev => prev.map(c => ({ ...c, hasActed: false })));
+    commitCombatState((prev) => advanceNextRound(prev));
+    setBannerAlert('');
+  };
+
+  const handleEndConflict = () => {
+    commitCombatState((prev) => clearConflictSceneStates(prev));
+    setBannerAlert('衝突結束：已清除防禦、掩護、前後排、力竭與本場景暫時狀態（保留六大狀態異常）');
   };
 
   const handleResetCombat = () => {
     if (window.confirm('確定要清空戰場並重置為第 1 輪嗎？')) {
-      setRound(1);
-      setCombatants([]);
+      setDrawerCombatantId(null);
+      setBannerAlert('');
+      commitCombatState((prev) => ({
+        ...prev,
+        round: 1,
+        isSurpriseRound: false,
+        superiorityPool: 0,
+        combatants: [],
+      }));
     }
   };
 
-  // Scene Clocks
+  // 戰場規則與優勢點
+  const handleToggleRule = (ruleKey) => {
+    commitCombatState((prev) => {
+      const { state: next, rowCollapsed } = toggleBattleRule(prev, ruleKey);
+      if (rowCollapsed) {
+        setBannerAlert('防線崩潰：全員強制推回前排');
+      }
+      return next;
+    });
+  };
+
+  const handleSuperiorityStep = (side) => {
+    commitCombatState((prev) => gainSuperiorityPoint(prev, side, 1));
+  };
+
+  const handleSpendSuperiority = (instanceId) => {
+    commitCombatState((prev) => {
+      const res = spendSuperiorityPoint(prev, instanceId);
+      if (!res.ok && res.reason) setBannerAlert(res.reason);
+      return res.state;
+    });
+  };
+
+  // 卡片與側欄動作連接
+  const handleCompleteTurn = (instanceId, isSupport = false) => {
+    commitCombatState((prev) => completeCombatantTurn(prev, instanceId, { isSupport }));
+  };
+
+  const handleRestoreTurn = (instanceId) => {
+    commitCombatState((prev) => restoreCombatantTurn(prev, instanceId));
+  };
+
+  const handleAdjustTurns = (instanceId, delta) => {
+    commitCombatState((prev) => adjustCombatantTurns(prev, instanceId, delta));
+  };
+
+  const handleResourceDelta = (instanceId, resourceKey, delta) => {
+    commitCombatState((prev) => ({
+      ...prev,
+      combatants: prev.combatants.map((c) => {
+        if (c.instanceId !== instanceId) return c;
+        if (resourceKey === 'hp') {
+          const max = c.hp?.max ?? 50;
+          const next = clampResource((c.hp?.current ?? max) + delta, max);
+          return { ...c, hp: { ...c.hp, current: next } };
+        }
+        if (resourceKey === 'mp') {
+          const max = c.mp?.max ?? 30;
+          const next = clampResource((c.mp?.current ?? max) + delta, max);
+          return { ...c, mp: { ...c.mp, current: next } };
+        }
+        if (resourceKey === 'ip' && c.ip) {
+          const max = c.ip?.max ?? 6;
+          const next = clampResource((c.ip?.current ?? max) + delta, max);
+          return { ...c, ip: { ...c.ip, current: next } };
+        }
+        if (resourceKey === 'fp') {
+          const next = Math.max(0, (c.fabulaPoints ?? 3) + delta);
+          return { ...c, fabulaPoints: next };
+        }
+        return c;
+      }),
+    }));
+  };
+
+  const handleSetRow = (instanceId, row) => {
+    commitCombatState((prev) => {
+      const { state: next, rowCollapsed } = setCombatantRow(prev, instanceId, row);
+      if (rowCollapsed) {
+        setBannerAlert('防線崩潰：後排人數達前排以上，全員強制推回前排');
+      } else {
+        setBannerAlert('');
+      }
+      return next;
+    });
+  };
+
+  const handleStepPressure = (instanceId, nextFilled) => {
+    commitCombatState((prev) => {
+      const { state: next, triggeredStagger } = setPressureClockFilled(prev, instanceId, nextFilled);
+      if (triggeredStagger) {
+        const target = next.combatants.find((c) => c.instanceId === instanceId);
+        setBannerAlert(`✦ 力竭破防 ✦【${target?.name || '敵方'}】本輪剩餘行動全數作廢，中性與抗性轉為弱點！`);
+      }
+      return next;
+    });
+  };
+
+  const handleToggleStatus = (instanceId, statusKey) => {
+    let outcome = { blockedByImmunity: false };
+    commitCombatState((prev) => {
+      const res = toggleCombatantStatus(prev, instanceId, statusKey);
+      outcome = res;
+      return res.state;
+    });
+    return outcome;
+  };
+
+  const handleSetGuard = (instanceId, payload) => {
+    let outcome = { error: null };
+    commitCombatState((prev) => {
+      const res = setCombatantGuard(prev, instanceId, payload);
+      outcome = res;
+      return res.state;
+    });
+    return outcome;
+  };
+
+  const handleClearGuard = (instanceId) => {
+    commitCombatState((prev) => clearCombatantGuard(prev, instanceId));
+  };
+
+  const handleToggleFlying = (instanceId) => {
+    commitCombatState((prev) => toggleCombatantFlying(prev, instanceId));
+  };
+
+  const handleAddTag = (instanceId, tag) => {
+    commitCombatState((prev) => addCombatantTempTag(prev, instanceId, tag));
+  };
+
+  const handleRemoveTag = (instanceId, tag) => {
+    commitCombatState((prev) => removeCombatantTempTag(prev, instanceId, tag));
+  };
+
+  const handleSetVillainTier = (instanceId, tierKey) => {
+    const up = VILLAIN_TIERS[tierKey]?.up || 0;
+    commitCombatState((prev) => {
+      const mapped = prev.combatants.map((c) => (
+        c.instanceId === instanceId
+          ? { ...c, villainTier: tierKey, ultimaPoints: { current: up, max: up } }
+          : c
+      ));
+      const nextInit = prev.battleRules.initiativeVariant
+        ? resolveVariantInitiativeSide(mapped)
+        : prev.initiativeSide;
+      return { ...prev, initiativeSide: nextInit, combatants: mapped };
+    });
+  };
+
+  const handleSpendUltima = (instanceId, mode) => {
+    commitCombatState((prev) => spendVillainUltima(prev, instanceId, mode).state);
+  };
+
+  const handleEscalateVillain = (instanceId) => {
+    commitCombatState((prev) => {
+      const res = escalateVillain(prev, instanceId);
+      if (res.ok) {
+        const label = VILLAIN_TIERS[res.nextTier]?.label || '';
+        setBannerAlert(`★ 反派升級 ★ 晉升為【${label}】（終結點重滿 ${res.newUp}），全體玩家已獲得 1 點物語點！`);
+      }
+      return res.state;
+    });
+  };
+
+  const handleGrantPartyFp = () => {
+    commitCombatState((prev) => grantPartyFabulaPoint(prev, 1));
+    setBannerAlert('已為場上全體玩家發放 1 點物語點');
+  };
+
+  const handleSetDefeated = (instanceId, outcome) => {
+    commitCombatState((prev) => {
+      const res = setCombatantDefeatedState(prev, instanceId, outcome);
+      if (res.rowCollapsed) setBannerAlert('防線崩潰：全員強制推回前排');
+      return res.state;
+    });
+  };
+
+  // 場景命刻管理
   const handleAddSceneClock = () => {
     const newClock = {
       id: `sc_${Date.now()}`,
-      title: '新場景危機',
+      title: '新場景命刻',
       totalSegments: 6,
       filledSegments: 0,
       theme: 'red',
-      type: 'circle'
+      type: 'circle',
     };
-    setSceneClocks(prev => [...prev, newClock]);
+    commitCombatState((prev) => ({ ...prev, sceneClocks: [...prev.sceneClocks, newClock] }));
+    setIsClocksExpanded(true);
   };
 
-  const handleUpdateSceneClock = (clkId, newVal) => {
-    setSceneClocks(prev => prev.map(c => c.id === clkId ? { ...c, filledSegments: newVal } : c));
+  const handleUpdateSceneClock = (clkId, patch) => {
+    commitCombatState((prev) => ({
+      ...prev,
+      sceneClocks: prev.sceneClocks.map((c) => (c.id === clkId ? { ...c, ...patch } : c)),
+    }));
   };
 
   const handleRemoveSceneClock = (clkId) => {
-    setSceneClocks(prev => prev.filter(c => c.id !== clkId));
+    commitCombatState((prev) => ({
+      ...prev,
+      sceneClocks: prev.sceneClocks.filter((c) => c.id !== clkId),
+    }));
   };
-
-  // Room Actions
-  const handleCreateRoom = () => {
-    const code = `FU-${Math.floor(1000 + Math.random() * 9000)}`;
-    setRoomCode(code);
-    setIsHost(true);
-    setIsConnected(true);
-    peerSync.createRoom(code, () => {
-      // Room opened
-    });
-  };
-
-  const handleJoinRoom = () => {
-    if (!inputRoomCode.trim()) return;
-    setIsHost(false);
-    setIsConnected(true);
-    setRoomCode(inputRoomCode.trim());
-    peerSync.joinRoom(inputRoomCode.trim(), () => {
-      // Joined
-    });
-  };
-
-  // Group combatants into Player Team & Enemy/Other
-  const playerCombatants = combatants.filter(c => c.sourceType === 'character' || c.faction === '玩家隊伍');
-  const enemyCombatants = combatants.filter(c => c.sourceType !== 'character' && c.faction !== '玩家隊伍');
-
-  const playerUnactedCount = playerCombatants.filter(c => !c.hasActed).length;
-  const enemyUnactedCount = enemyCombatants.filter(c => !c.hasActed).length;
 
   return (
-    <div className="space-y-6">
-      {/* Top Banner & Round Controller */}
-      <div className="bg-cool-card rounded border border-cool-line p-5 flex flex-col md:flex-row items-center justify-between gap-4 relative overflow-hidden">
-        <div className="absolute top-0 left-0 right-0 h-1.5 bg-[#a63d40]" />
+    <div data-testid="combat-tracker-root" className="space-y-4">
+      {/* 頂部戰場指揮列 */}
+      <div className="bg-cool-card rounded border border-cool-line p-4 space-y-3 relative overflow-hidden">
+        <div className="absolute top-0 left-0 right-0 h-1.5 bg-signal-accent" />
 
-        {/* Round Counter */}
-        <div className="flex items-center gap-4">
-          <div className="w-14 h-14 rounded bg-cool-panel border border-cool-line flex flex-col items-center justify-center font-mono shadow-inner">
-            <span className="text-t10 text-[#7c6a58] uppercase tracking-widest font-bold">ROUND</span>
-            <span className="text-2xl font-bold text-[#3c2415] leading-none">{round}</span>
-          </div>
-
-          <div>
-            <h2 className="font-serif font-black text-xl text-[#2c221e] flex items-center gap-2">
-              <GiCrossedSwords className="w-5 h-5 text-[#6b5a4b]" /> 戰鬥與輪次管理中樞
-            </h2>
-            <div className="flex items-center gap-3 text-xs font-mono mt-1">
-              <span className="text-[#2c221e] font-bold">
-                玩家隊待行動: {playerUnactedCount} / {playerCombatants.length}
+        <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-3 pt-1">
+          {/* 左側：第 N 輪 ＋ 當前行動聚光燈 ＋ 先攻與雙方待動 */}
+          <div className="flex items-center gap-3.5 flex-wrap">
+            <div
+              data-testid="combat-round-badge"
+              className="px-3.5 py-2 rounded bg-cool-panel border border-cool-line flex flex-col items-center justify-center shrink-0 tabular-nums"
+            >
+              <span className="text-lg font-serif font-black text-ink leading-tight">
+                第 {round} 輪
               </span>
-              <span className="text-cool-line">|</span>
-              <span className="text-[#a63d40] font-bold">
-                敵方待行動: {enemyUnactedCount} / {enemyCombatants.length}
-              </span>
-            </div>
-          </div>
-        </div>
-
-        {/* Next Round & Action Buttons */}
-        <div className="flex items-center gap-2.5 flex-wrap">
-          <JRPGButton
-            variant="primary"
-            size="md"
-            icon={ChevronRight}
-            onClick={handleNextRound}
-          >
-            推進至下一輪
-          </JRPGButton>
-
-          <JRPGButton
-            variant="secondary"
-            size="sm"
-            icon={Plus}
-            onClick={() => setIsAddModalOpen(true)}
-          >
-            調度參戰者
-          </JRPGButton>
-
-          <button
-            onClick={handleResetCombat}
-            className="p-2 text-[#6b5a4b] hover:text-[#76252d] hover:bg-cool-panel rounded transition-colors border border-transparent hover:border-cool-line"
-            title="清空重置戰場"
-          >
-            <RotateCcw className="w-4 h-4" />
-          </button>
-        </div>
-      </div>
-
-      {/* Online Room Sync Bar (P2P WebRTC) */}
-      <div className="bg-cool-panel rounded border border-cool-line p-3.5 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs">
-        <div className="flex items-center gap-2.5">
-          {isConnected ? (
-            <div className="flex items-center gap-2 text-[#3c2415] font-mono font-bold">
-              <Wifi className="w-4 h-4 text-[#6b5a4b]" />
-              <span>
-                {isHost ? 'GM 房間建立完成' : '已連線房間'}: <strong className="text-[#3c2415] bg-cool-panel px-1.5 py-0.5 rounded border border-cool-line">{roomCode}</strong>
-              </span>
-              {isHost && (
-                <span className="text-t11 text-[#6b5a4b] font-normal">
-                  ({connectedPeersCount} 人同步中)
-                </span>
+              {isSurpriseRound && (
+                <span className="text-t10 font-bold text-[#8c2d36] mt-0.5">突襲輪</span>
               )}
             </div>
-          ) : (
-            <div className="flex items-center gap-2 text-[#6b5a4b] font-mono">
-              <WifiOff className="w-4 h-4 text-[#7c6a58]" />
-              <span>當前為本地單機模式（支援無網運行）</span>
-            </div>
-          )}
-        </div>
 
-        {/* Room Connect Controls */}
-        <div className="flex items-center gap-2 w-full sm:w-auto justify-end">
-          {!isConnected ? (
-            <>
-              <button
-                onClick={handleCreateRoom}
-                className="px-3 py-1.5 rounded bg-[#a63d40] text-[#fffdf9] font-bold hover:bg-[#76252d] transition-colors shadow-sm"
-              >
-                + 開創連線房間
-              </button>
-              <div className="flex items-center gap-1">
-                <input
-                  type="text"
-                  placeholder="輸入房間碼 (如 FU-8821)"
-                  value={inputRoomCode}
-                  onChange={e => setInputRoomCode(e.target.value)}
-                  className="bg-cool-card border border-cool-line rounded px-2.5 py-1 text-xs text-[#2c221e] uppercase font-mono w-36 focus:border-[#3c2415] outline-none"
-                />
+            <div className="space-y-1">
+              <div className="flex items-center gap-2 flex-wrap">
+                <h2 className="font-serif font-black text-lg text-ink flex items-center gap-1.5">
+                  <GiCrossedSwords className="w-5 h-5 text-ink-2" />
+                  <span>戰鬥輪次</span>
+                </h2>
+
+                {/* 當前行動聚光燈 */}
                 <button
-                  onClick={handleJoinRoom}
-                  className="px-2.5 py-1 rounded bg-cool-panel border border-cool-line hover:bg-cool-shade text-[#2c221e] font-bold transition-colors"
+                  type="button"
+                  data-testid="active-side-spotlight"
+                  onClick={handleToggleActiveSide}
+                  title="點擊可手動切換當前行動陣營"
+                  className={`px-2.5 py-1 rounded text-xs font-bold border transition-colors duration-120 ${
+                    activeSide === 'players'
+                      ? 'bg-signal-mp text-white border-signal-mp'
+                      : 'bg-signal-accent text-white border-signal-accent'
+                  }`}
                 >
-                  加入
+                  當前行動：{activeSide === 'players' ? '玩家方' : '敵方'}
                 </button>
+
+                {/* 本場先攻與模式標籤 */}
+                <button
+                  type="button"
+                  data-testid="initiative-side-btn"
+                  onClick={handleToggleInitiativeSide}
+                  title="點擊切換本場先攻陣營"
+                  className="px-2 py-1 rounded bg-cool-panel-2 border border-cool-line text-t11 font-bold text-ink hover:bg-cool-panel transition-colors duration-120"
+                >
+                  本場先攻：{initiativeSide === 'players' ? '玩家方' : '敵方'}
+                </button>
+
+                <span className="text-t11 text-ink-2 font-bold tabular-nums">
+                  {battleRules.initiativeVariant
+                    ? `（先攻變體 · ${hasVillain ? '場上有反派' : '場上無反派'}）`
+                    : `（標準先攻 · 敵方最高先攻：${maxEnemyInit}）`}
+                </span>
               </div>
-            </>
-          ) : (
-            <button
-              onClick={() => {
-                peerSync.destroy();
-                setIsConnected(false);
-                setRoomCode('');
-              }}
-              className="px-2.5 py-1 rounded bg-cool-card border border-cool-line text-[#6b5a4b] hover:text-[#76252d] hover:bg-cool-panel-2 font-medium transition-colors"
-            >
-              斷開連線
-            </button>
-          )}
-        </div>
-      </div>
 
-      {/* Scene Clocks (場景命刻) Bar */}
-      <div className="bg-cool-card rounded border border-cool-line p-4 space-y-3">
-        <div className="flex items-center justify-between border-b border-cool-line/80 pb-2">
-          <div className="flex items-center gap-2">
-            <GiPocketWatch className="w-4 h-4 text-[#8c2d36]" />
-            <h3 className="font-serif font-bold text-sm text-[#2c221e]">
-              戰鬥場景命刻 (Scene Clocks - 危機倒數與環境進度)
-            </h3>
+              <div className="flex items-center gap-2.5 text-xs flex-wrap tabular-nums">
+                <span className="text-[#27527a] font-bold">
+                  玩家待動 {playerCounts.remaining} / {playerCounts.total}
+                </span>
+                <span className="text-cool-line">|</span>
+                <span className="text-[#8c2d36] font-bold">
+                  敵方待動 {enemyCounts.remaining} / {enemyCounts.total}
+                </span>
+                {round === 1 && !isSurpriseRound && combatants.length > 0 && (
+                  <>
+                    <span className="text-cool-line">|</span>
+                    <button
+                      type="button"
+                      data-testid="btn-surprise-start"
+                      onClick={handleTriggerSurprise}
+                      className="text-t11 font-bold text-ink-2 hover:text-signal-accent underline"
+                    >
+                      突襲開戰
+                    </button>
+                  </>
+                )}
+              </div>
+            </div>
           </div>
-          <JRPGButton
-            variant="ghost"
-            size="xs"
-            icon={Plus}
-            onClick={handleAddSceneClock}
-          >
-            新增場景命刻
-          </JRPGButton>
+
+          {/* 右側：主控按鈕列 */}
+          <div className="flex items-center gap-2 flex-wrap">
+            <JRPGButton
+              variant="primary"
+              size="sm"
+              icon={ChevronRight}
+              onClick={handleNextRound}
+              className={allTurnsDone ? 'ring-2 ring-signal-ip' : ''}
+            >
+              推進至下一輪{allTurnsDone ? '（全員已動）' : ''}
+            </JRPGButton>
+
+            <JRPGButton
+              variant="secondary"
+              size="sm"
+              icon={Plus}
+              onClick={() => setIsAddModalOpen(true)}
+            >
+              調度參戰者
+            </JRPGButton>
+
+            <button
+              type="button"
+              data-testid="btn-toggle-battle-rules"
+              aria-expanded={isRulesOpen}
+              onClick={() => setIsRulesOpen((v) => !v)}
+              className={`px-3 py-1.5 rounded border text-xs font-bold inline-flex items-center gap-1.5 transition-colors duration-120 ${
+                isRulesOpen
+                  ? 'bg-ink text-white border-ink'
+                  : 'bg-cool-panel-2 text-ink border-cool-line hover:bg-cool-panel'
+              }`}
+            >
+              <SlidersHorizontal className="w-3.5 h-3.5" />
+              <span>戰場規則</span>
+            </button>
+
+            <button
+              type="button"
+              data-testid="btn-preview-player-view"
+              aria-pressed={previewAsPlayer}
+              onClick={() => setPreviewAsPlayer((v) => !v)}
+              className={`px-2.5 py-1.5 rounded border text-xs font-bold inline-flex items-center gap-1.5 transition-colors duration-120 ${
+                previewAsPlayer
+                  ? 'bg-signal-ip text-white border-signal-ip'
+                  : 'bg-cool-panel-2 text-ink-2 border-cool-line hover:text-ink'
+              }`}
+              title="切換檢視玩家螢幕在情報迷霧下看到的畫面"
+            >
+              {previewAsPlayer ? <Eye className="w-3.5 h-3.5" /> : <EyeOff className="w-3.5 h-3.5" />}
+              <span>{previewAsPlayer ? '玩家視角預覽中' : '預覽玩家視角'}</span>
+            </button>
+
+            <button
+              type="button"
+              data-testid="btn-end-conflict"
+              onClick={handleEndConflict}
+              className="px-2.5 py-1.5 rounded bg-cool-panel-2 border border-cool-line hover:border-ink-2 text-xs font-bold text-ink inline-flex items-center gap-1 transition-colors duration-120"
+              title="結束衝突並清除防禦、掩護、前後排與本場景暫時狀態（保留六大異常）"
+            >
+              <Flag className="w-3.5 h-3.5" />
+              <span>結束衝突</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={handleResetCombat}
+              className="p-1.5 text-ink-2 hover:text-signal-hp hover:bg-cool-panel rounded transition-colors border border-transparent hover:border-cool-line"
+              title="重置戰場"
+            >
+              <RotateCcw className="w-4 h-4" />
+            </button>
+          </div>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-3">
-          {sceneClocks.map(clk => (
-            <div key={clk.id} className="relative group bg-cool-page p-2.5 rounded border border-cool-line/80">
-              <ClockTracker
-                title={clk.title}
-                totalSegments={clk.totalSegments || 6}
-                filledSegments={clk.filledSegments || 0}
-                theme={clk.theme || 'red'}
-                type={clk.type || 'circle'}
-                size={95}
-                onChange={newVal => handleUpdateSceneClock(clk.id, newVal)}
-              />
+        {/* 戰場規則開關抽屜 */}
+        {isRulesOpen && (
+          <div
+            data-testid="battle-rules-drawer"
+            className="pt-3 border-t border-cool-line grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5"
+          >
+            {BATTLE_RULE_ITEMS.map((item) => {
+              const active = Boolean(battleRules[item.key]);
+              return (
+                <button
+                  key={item.key}
+                  type="button"
+                  data-testid={`rule-toggle-${item.key}`}
+                  aria-pressed={active}
+                  onClick={() => handleToggleRule(item.key)}
+                  className={`p-3 rounded border text-left transition-colors duration-120 flex flex-col justify-between gap-1 ${
+                    active
+                      ? 'bg-signal-accent/10 border-signal-accent text-ink'
+                      : 'bg-cool-panel-2 border-cool-line text-ink-2 hover:text-ink'
+                  }`}
+                >
+                  <div className="flex items-center justify-between gap-2 w-full">
+                    <span className="text-xs font-bold text-ink">{item.label}</span>
+                    <span className={`text-t10 font-bold px-1.5 py-0.5 rounded ${
+                      active ? 'bg-signal-accent text-white' : 'bg-cool-panel text-ink-3'
+                    }`}>
+                      {active ? '已啟用' : '關閉'}
+                    </span>
+                  </div>
+                  <p className="text-t12 text-ink-2 leading-snug">{item.desc}</p>
+                </button>
+              );
+            })}
+          </div>
+        )}
+
+        {/* 優勢點雙向拔河條（啟用優勢點規則時顯示） */}
+        {battleRules.superiority && (
+          <div
+            data-testid="superiority-tug-bar"
+            className="pt-3 border-t border-cool-line flex flex-col sm:flex-row items-center justify-between gap-3"
+          >
+            <div className="flex items-center gap-2 text-xs font-bold text-ink">
+              <GiScales className="w-4 h-4 text-signal-ip" />
+              <span>優勢點</span>
+              <span className="text-t11 text-ink-2">
+                {superiorityPool > 0
+                  ? `玩家方持有 +${superiorityPool}`
+                  : superiorityPool < 0
+                    ? `敵方持有 +${Math.abs(superiorityPool)}`
+                    : '雙方平衡（0）'}
+              </span>
+            </div>
+
+            <div className="flex items-center gap-1 flex-wrap tabular-nums">
               <button
                 type="button"
-                onClick={() => handleRemoveSceneClock(clk.id)}
-                className="absolute top-2 right-2 opacity-0 group-hover:opacity-100 text-[#7c6a58] hover:text-[#76252d] p-1 transition-opacity"
-                title="刪除此命刻"
+                data-testid="sup-gain-players"
+                onClick={() => handleSuperiorityStep('players')}
+                className="px-2 py-1 rounded bg-signal-mp text-white text-t11 font-bold hover:bg-[#27527a] mr-1"
               >
-                <Trash2 className="w-3.5 h-3.5" />
+                玩家方 +1
+              </button>
+
+              {[5, 4, 3, 2, 1].map((n) => (
+                <span
+                  key={`p_${n}`}
+                  className={`w-6 h-6 rounded text-t10 font-bold flex items-center justify-center border ${
+                    superiorityPool >= n
+                      ? 'bg-signal-mp text-white border-signal-mp'
+                      : 'bg-cool-panel-2 text-ink-3 border-cool-line'
+                  }`}
+                >
+                  +{n}
+                </span>
+              ))}
+
+              <span className={`w-6 h-6 rounded text-t10 font-bold flex items-center justify-center border ${
+                superiorityPool === 0
+                  ? 'bg-ink text-white border-ink'
+                  : 'bg-cool-panel text-ink-2 border-cool-line'
+              }`}>
+                0
+              </span>
+
+              {[1, 2, 3, 4, 5].map((n) => (
+                <span
+                  key={`e_${n}`}
+                  className={`w-6 h-6 rounded text-t10 font-bold flex items-center justify-center border ${
+                    superiorityPool <= -n
+                      ? 'bg-signal-accent text-white border-signal-accent'
+                      : 'bg-cool-panel-2 text-ink-3 border-cool-line'
+                  }`}
+                >
+                  +{n}
+                </span>
+              ))}
+
+              <button
+                type="button"
+                data-testid="sup-gain-enemies"
+                onClick={() => handleSuperiorityStep('enemies')}
+                className="px-2 py-1 rounded bg-signal-accent text-white text-t11 font-bold hover:bg-[#8c3235] ml-1"
+              >
+                敵方 +1
               </button>
             </div>
-          ))}
-        </div>
+          </div>
+        )}
       </div>
 
-      {/* Combatants Grid: Left = Player Team, Right = Enemy Force */}
-      <div className="space-y-6">
-        {/* Player Party Column */}
-        <div className="space-y-3">
-          <div className="flex items-center justify-between border-b border-cool-line pb-2">
+      {/* 戰場事件即時提示橫幅 */}
+      {bannerAlert && (
+        <div
+          data-testid="combat-banner-alert"
+          className="px-4 py-2.5 rounded bg-cool-card border border-signal-accent/50 flex items-center justify-between gap-3 text-xs font-bold text-ink"
+        >
+          <span className="flex items-center gap-2">
+            <GiSparkles className="w-4 h-4 text-signal-accent shrink-0" />
+            <span>{bannerAlert}</span>
+          </span>
+          <button
+            type="button"
+            onClick={() => setBannerAlert('')}
+            className="text-t11 text-ink-2 hover:text-ink shrink-0"
+          >
+            關閉
+          </button>
+        </div>
+      )}
+
+      {/* 可收折場景命刻區 */}
+      <div className="bg-cool-card rounded border border-cool-line p-3.5 space-y-3">
+        <div className="flex items-center justify-between gap-2">
+          <button
+            type="button"
+            onClick={() => setIsClocksExpanded((v) => !v)}
+            className="flex items-center gap-2 text-left"
+          >
+            <GiPocketWatch className="w-4 h-4 text-[#8c2d36]" />
+            <h3 className="font-serif font-bold text-sm text-ink">
+              場景命刻
+            </h3>
+            <JRPGBadge variant="slate" size="xs">
+              {sceneClocks.length}
+            </JRPGBadge>
+            {isClocksExpanded ? <ChevronUp className="w-4 h-4 text-ink-3" /> : <ChevronDown className="w-4 h-4 text-ink-3" />}
+          </button>
+
+          {isGmView && (
+            <JRPGButton
+              variant="ghost"
+              size="xs"
+              icon={Plus}
+              onClick={handleAddSceneClock}
+            >
+              新增場景命刻
+            </JRPGButton>
+          )}
+        </div>
+
+        {isClocksExpanded && (
+          sceneClocks.length === 0 ? (
+            <EmptyState
+              kind="combat-clocks"
+              icon={GiPocketWatch}
+              title="目前沒有場景命刻"
+              teach="點右上角「新增場景命刻」建立衝突目標或戰場倒數計時。"
+            />
+          ) : (
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 pt-1 border-t border-cool-line/70">
+              {sceneClocks.map((clk) => (
+                <div key={clk.id} className="relative group bg-cool-page p-2.5 rounded border border-cool-line space-y-1.5">
+                  {isGmView && (
+                    <div className="flex items-center justify-between gap-1">
+                      <input
+                        type="text"
+                        value={clk.title}
+                        onChange={(e) => handleUpdateSceneClock(clk.id, { title: e.target.value })}
+                        className="flex-1 min-w-0 bg-transparent border-b border-transparent hover:border-cool-line focus:border-ink text-xs font-bold text-ink focus:outline-none px-1 py-0.5"
+                      />
+                      <select
+                        value={clk.totalSegments || 6}
+                        onChange={(e) => {
+                          const total = parseInt(e.target.value, 10) || 6;
+                          handleUpdateSceneClock(clk.id, {
+                            totalSegments: total,
+                            filledSegments: Math.min(clk.filledSegments || 0, total),
+                          });
+                        }}
+                        className="bg-cool-card border border-cool-line rounded px-1 py-0.5 text-t10 font-bold text-ink"
+                        title="命刻總格數"
+                      >
+                        {[4, 6, 8, 10, 12].map((seg) => (
+                          <option key={seg} value={seg}>{seg} 格</option>
+                        ))}
+                      </select>
+                      <button
+                        type="button"
+                        onClick={() => handleRemoveSceneClock(clk.id)}
+                        className="text-ink-3 hover:text-signal-hp p-0.5"
+                        title="刪除此命刻"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  )}
+                  <ClockTracker
+                    title={isGmView ? '' : clk.title}
+                    totalSegments={clk.totalSegments || 6}
+                    filledSegments={clk.filledSegments || 0}
+                    theme={clk.theme || 'red'}
+                    type={clk.type || 'circle'}
+                    size={86}
+                    showControls={isGmView}
+                    onChange={isGmView ? (newVal) => handleUpdateSceneClock(clk.id, { filledSegments: newVal }) : null}
+                  />
+                </div>
+              ))}
+            </div>
+          )
+        )}
+      </div>
+
+      {/* 手機窄螢幕陣營切換頁籤 */}
+      <div className="flex lg:hidden items-center gap-1.5">
+        {[
+          { key: 'all', label: `全場 (${combatants.length})` },
+          { key: 'players', label: `玩家陣營 (${playerCombatants.length})` },
+          { key: 'enemies', label: `敵方陣營 (${enemyCombatants.length})` },
+        ].map((t) => (
+          <button
+            key={t.key}
+            type="button"
+            onClick={() => setMobileSideTab(t.key)}
+            className={`flex-1 py-1.5 rounded border text-xs font-bold transition-colors duration-120 ${
+              mobileSideTab === t.key
+                ? 'bg-ink text-white border-ink'
+                : 'bg-cool-card text-ink-2 border-cool-line'
+            }`}
+          >
+            {t.label}
+          </button>
+        ))}
+      </div>
+
+      {/* JRPG 左右對峙主戰場：左＝玩家陣營，右＝敵方陣營 */}
+      <div data-testid="combat-arena-split" className="grid grid-cols-1 lg:grid-cols-2 gap-5 items-start">
+        {/* 左欄：玩家陣營 */}
+        <section
+          data-testid="combat-players-column"
+          className={`space-y-3 ${mobileSideTab === 'enemies' ? 'hidden lg:block' : ''}`}
+        >
+          <div className="flex items-center justify-between border-b-2 border-signal-mp/50 pb-2">
             <div className="flex items-center gap-2">
-              <GiCheckedShield className="w-4 h-4 text-[#6b5a4b]" />
-              <h3 className="font-serif font-bold text-base text-[#2c221e]">
-                玩家小隊
+              <GiCheckedShield className="w-4 h-4 text-signal-mp" />
+              <h3 className="font-serif font-bold text-base text-ink">
+                玩家陣營
               </h3>
-              <JRPGBadge variant="slate" size="xs">
+              <JRPGBadge variant="zinc" size="xs">
                 {playerCombatants.length} 人
               </JRPGBadge>
+              {activeSide === 'players' && playerCombatants.length > 0 && (
+                <span className="text-t11 font-bold px-2 py-0.5 rounded bg-signal-mp/15 text-[#27527a] border border-signal-mp/40">
+                  ● 行動中
+                </span>
+              )}
             </div>
           </div>
 
           {playerCombatants.length === 0 ? (
             <EmptyState
               kind="combat-players"
-              icon={GiCrossedSwords}
-              title="還沒有人上場"
-              teach="點「調度參戰者」載入參戰者；敵方在「怪物庫」分頁。"
+              icon={GiCheckedShield}
+              title="還沒有玩家上場"
+              teach="點上方「調度參戰者」→「玩家名冊選取」派冒險者上場。"
             />
           ) : (
-            <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
-              {playerCombatants.map(c => (
+            <div className="grid grid-cols-1 gap-3">
+              {playerCombatants.map((c) => (
                 <CombatantCard
                   key={c.instanceId}
                   combatant={c}
-                  onUpdate={handleUpdateCombatant}
+                  allCombatants={combatants}
+                  battleRules={battleRules}
+                  activeSide={activeSide}
+                  isGmView={isGmView}
+                  onCompleteTurn={handleCompleteTurn}
+                  onRestoreTurn={handleRestoreTurn}
+                  onQuickHpDelta={(id, d) => handleResourceDelta(id, 'hp', d)}
+                  onSetRow={handleSetRow}
+                  onClearGuard={handleClearGuard}
+                  onSetDefeated={handleSetDefeated}
+                  onOpenDrawer={setDrawerCombatantId}
                   onRemove={handleRemoveCombatant}
-                  onOpenDrawer={setDrawerCombatant}
                 />
               ))}
             </div>
           )}
-        </div>
+        </section>
 
-        {/* Enemy / Monster Column */}
-        <div className="space-y-3">
-          <div className="flex items-center justify-between border-b border-[#a63d40]/40 pb-2">
+        {/* 右欄：敵方陣營 */}
+        <section
+          data-testid="combat-enemies-column"
+          className={`space-y-3 ${mobileSideTab === 'players' ? 'hidden lg:block' : ''}`}
+        >
+          <div className="flex items-center justify-between border-b-2 border-signal-accent/50 pb-2">
             <div className="flex items-center gap-2">
-              <GiCrossedSwords className="w-4 h-4 text-[#a63d40]" />
-              <h3 className="font-serif font-bold text-base text-[#a63d40]">
-                敵方怪物與 Boss
+              <GiCrossedSwords className="w-4 h-4 text-signal-accent" />
+              <h3 className="font-serif font-bold text-base text-[#8c2d36]">
+                敵方陣營
               </h3>
               <JRPGBadge variant="slate" size="xs">
                 {enemyCombatants.length} 隻
               </JRPGBadge>
+              {activeSide === 'enemies' && enemyCombatants.length > 0 && (
+                <span className="text-t11 font-bold px-2 py-0.5 rounded bg-signal-accent/15 text-[#8c2d36] border border-signal-accent/40">
+                  ● 行動中
+                </span>
+              )}
             </div>
           </div>
 
@@ -422,39 +947,73 @@ export default function CombatTracker() {
               kind="combat-enemies"
               icon={GiSpikedDragonHead}
               title="戰場上還沒有敵方"
-              teach="點「調度參戰者」→「怪物庫」派兵。"
+              teach="點上方「調度參戰者」→「怪物庫選取」派兵上場。"
               tone="inset"
             />
           ) : (
-            <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
-              {enemyCombatants.map(c => (
+            <div className="grid grid-cols-1 gap-3">
+              {enemyCombatants.map((c) => (
                 <CombatantCard
                   key={c.instanceId}
                   combatant={c}
-                  onUpdate={handleUpdateCombatant}
+                  allCombatants={combatants}
+                  battleRules={battleRules}
+                  activeSide={activeSide}
+                  isGmView={isGmView}
+                  onCompleteTurn={handleCompleteTurn}
+                  onRestoreTurn={handleRestoreTurn}
+                  onQuickHpDelta={(id, d) => handleResourceDelta(id, 'hp', d)}
+                  onClearGuard={handleClearGuard}
+                  onStepPressure={handleStepPressure}
+                  onSetDefeated={handleSetDefeated}
+                  onEscalation={handleEscalateVillain}
+                  onSpendUltima={handleSpendUltima}
+                  onOpenDrawer={setDrawerCombatantId}
                   onRemove={handleRemoveCombatant}
-                  onOpenDrawer={setDrawerCombatant}
                 />
               ))}
             </div>
           )}
-        </div>
+        </section>
       </div>
 
-      {/* Add Combatant Modal */}
+      {/* 調度參戰者彈窗 */}
       <AddCombatantModal
         isOpen={isAddModalOpen}
         onClose={() => setIsAddModalOpen(false)}
         npcLibrary={npcLibrary}
         characterRoster={characterRoster}
+        existingCombatants={combatants}
         onAddCombatant={handleAddCombatant}
       />
 
-      {/* Full Sheet Preview Drawer */}
+      {/* 戰術操作與角色詳情面板 */}
       <CharacterDrawer
         isOpen={!!drawerCombatant}
-        onClose={() => setDrawerCombatant(null)}
+        onClose={() => setDrawerCombatantId(null)}
         combatant={drawerCombatant}
+        allCombatants={combatants}
+        battleRules={battleRules}
+        superiorityPool={superiorityPool}
+        isGmView={isGmView}
+        initialTab={initialDrawerTab}
+        onResourceDelta={handleResourceDelta}
+        onAdjustTurns={handleAdjustTurns}
+        onSpendSuperiority={handleSpendSuperiority}
+        onToggleStatus={handleToggleStatus}
+        onSetGuard={handleSetGuard}
+        onToggleFlying={handleToggleFlying}
+        onAddTag={handleAddTag}
+        onRemoveTag={handleRemoveTag}
+        onSetVillainTier={handleSetVillainTier}
+        onSpendUltima={handleSpendUltima}
+        onEscalateVillain={handleEscalateVillain}
+        onGrantPartyFp={handleGrantPartyFp}
+        onTogglePressurePoint={(id, cat) => commitCombatState((prev) => toggleCombatantPressurePoint(prev, id, cat))}
+        onSetRevealTier={(id, tier) => commitCombatState((prev) => setEnemyRevealTier(prev, id, tier))}
+        onToggleRevealAffinity={(id, type) => commitCombatState((prev) => toggleRevealAffinity(prev, id, type))}
+        onToggleRevealPressurePoint={(id, cat) => commitCombatState((prev) => toggleRevealPressurePoint(prev, id, cat))}
+        onToggleRevealSkill={(id, skId) => commitCombatState((prev) => toggleRevealSkill(prev, id, skId))}
       />
     </div>
   );

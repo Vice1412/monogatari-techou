@@ -1,13 +1,46 @@
 import {
   DAMAGE_TYPES,
   ROLES_DATA,
+  VILLAIN_TIERS,
   syncLevelPassives,
   SPECIES_DATA,
   stripLegacySentinel
 } from '../data';
+import { CUSTOM_WEAPON_CATEGORIES } from '../../character-sheet/data/customWeapons';
 // 攻擊欄位的「選單 vs 寫死值」規則只有一份實作（2026-10-22，見 `docs/decisions.md` §BR）。
 // 這裡只用到 `unfreezeAttackField`，且 `attackDisplay.js` 不 import 任何模組，無循環依賴。
 import { unfreezeAttackField } from './attackDisplay';
+
+/** 承壓與力竭選用規則（Bestiary Vol. 1 p.346）：施壓點共用核心十種武器類別單一來源。 */
+export const PRESSURE_WEAPON_CATEGORIES = CUSTOM_WEAPON_CATEGORIES;
+
+export const normalizePressurePoints = (list) => {
+  if (!Array.isArray(list)) return [];
+  const valid = new Set(PRESSURE_WEAPON_CATEGORIES);
+  const seen = new Set();
+  const out = [];
+  for (const item of list) {
+    if (typeof item === 'string' && valid.has(item) && !seen.has(item)) {
+      seen.add(item);
+      out.push(item);
+    }
+  }
+  return out;
+};
+
+export const recommendedPressureCount = (rank) => {
+  if (rank === '精英') return 2;
+  if (rank === '冠位') return 4;
+  return 0;
+};
+
+export const togglePressurePoint = (list, category) => {
+  const current = normalizePressurePoints(list);
+  if (!PRESSURE_WEAPON_CATEGORIES.includes(category)) return current;
+  return current.includes(category)
+    ? current.filter((c) => c !== category)
+    : [...current, category];
+};
 
 /**
  * 舊版語意哨兵（U+26A1）。
@@ -441,6 +474,7 @@ export const createNewNPC = () => {
     overrideEnabled: false,
     overrides: { hp: '', mp: '', init: '', def: '', mdef: '' },
     affinities: getInitialAffinities(),
+    pressurePoints: [],
     customDice: {},
     isFreeModeEnabled: false,
     updatedAt: new Date().toISOString()
@@ -569,6 +603,7 @@ export const migrateNpcState = (npc) => {
   if (!migrated.faction) migrated.faction = "未分類";
   if (!migrated.affinities) migrated.affinities = getInitialAffinities();
   else if (typeof migrated.affinities.vulnerabilities === 'string') migrated.affinities = getInitialAffinities();
+  migrated.pressurePoints = normalizePressurePoints(migrated.pressurePoints);
   if (!migrated.villainTier) migrated.villainTier = "none";
   if (migrated.avatarScale === undefined) migrated.avatarScale = 1;
   if (!migrated.avatarFit) migrated.avatarFit = 'cover';
@@ -641,10 +676,25 @@ export const exportNpcToCombatant = (npc) => {
   const stats = calculateNpcStats(npc);
   const maxHp = stats.HP || 50;
   const maxMp = stats.MP || 30;
+  const rank = npc.rank || '士兵';
+  const championMultiplier = rank === '冠位'
+    ? Math.max(1, parseInt(npc.championMultiplier, 10) || 1)
+    : 1;
+  const turnsMax = rank === '精英' ? 2 : rank === '冠位' ? championMultiplier : 1;
+  const pressureMax = rank === '精英' ? 4 : rank === '冠位' ? (2 + championMultiplier * 2) : 0;
+  const villainTier = VILLAIN_TIERS[npc.villainTier] ? npc.villainTier : 'none';
+  const maxUltima = VILLAIN_TIERS[villainTier]?.up || 0;
 
   // Species-derived affinities merge
   const speciesAffs = getSpeciesAffinities(npc.selectedSpeciesId, npc.speciesConfig);
   const finalAffs = { ...npc.affinities, ...speciesAffs };
+
+  const baseAttrs = {
+    dex: parseInt(String(stats.DEX).replace('d', ''), 10) || 8,
+    ins: parseInt(String(stats.INS).replace('d', ''), 10) || 8,
+    mig: parseInt(String(stats.MIG).replace('d', ''), 10) || 8,
+    wlp: parseInt(String(stats.WLP).replace('d', ''), 10) || 8
+  };
 
   return {
     instanceId: `comb_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`,
@@ -652,11 +702,18 @@ export const exportNpcToCombatant = (npc) => {
     sourceType: 'npc',
     name: npc.name || 'NPC',
     avatar: npc.avatarBase64 || null,
-    faction: npc.faction || '敵方',
+    faction: npc.faction && npc.faction !== '未分類' ? npc.faction : '敵方',
     level: npc.level || 5,
-    rank: npc.rank || '士兵',
+    rank,
+    championMultiplier,
+    villainTier,
+    ultimaPoints: {
+      current: maxUltima,
+      max: maxUltima
+    },
     role: npc.role || '暴徒',
     species: npc.selectedSpeciesId ? (SPECIES_DATA.find(s => s.id === npc.selectedSpeciesId)?.name || '未知') : '無',
+    traits: npc.traits || '',
     hp: {
       current: maxHp,
       max: maxHp,
@@ -666,15 +723,15 @@ export const exportNpcToCombatant = (npc) => {
       current: maxMp,
       max: maxMp
     },
-    attributes: {
-      dex: parseInt(String(stats.DEX).replace('d', '')) || 8,
-      ins: parseInt(String(stats.INS).replace('d', '')) || 8,
-      mig: parseInt(String(stats.MIG).replace('d', '')) || 8,
-      wlp: parseInt(String(stats.WLP).replace('d', '')) || 8
-    },
-    defense: stats.Def || 8,
-    magicDefense: stats.MDef || 8,
-    initiative: stats.Init || 0,
+    baseAttributes: { ...baseAttrs },
+    attributes: { ...baseAttrs },
+    defense: stats.Def ?? 8,
+    magicDefense: stats.MDef ?? 8,
+    defOverridden: Boolean(npc.overrideEnabled && hasNumericOverride(npc.overrides?.def)),
+    mdefOverridden: Boolean(npc.overrideEnabled && hasNumericOverride(npc.overrides?.mdef)),
+    initiative: stats.Init ?? 0,
+    turnsMax,
+    turnsRemaining: turnsMax,
     hasActed: false,
     statusEffects: {
       slow: false,
@@ -686,13 +743,29 @@ export const exportNpcToCombatant = (npc) => {
     },
     statusImmunities: stats.statusImmunities || [],
     affinities: finalAffs,
-    skills: (npc.skills || []).map(sk => ({
-      id: sk.id,
-      name: (sk.customName && sk.customName.trim()) || sk.originalName || sk.name || sk.skillName || '招式',
-      category: sk.category || 'attack',
-      desc: sk.customDesc !== undefined ? sk.customDesc : (sk.originalDesc || sk.attack?.extra || sk.desc || ''),
-      isRevealed: false // GM can reveal skills step by step to players in combat!
-    })),
+    pressurePoints: normalizePressurePoints(npc.pressurePoints),
+    pressureClock: {
+      filled: 0,
+      max: pressureMax
+    },
+    isStaggered: false,
+    isGuarding: false,
+    coveringId: null,
+    isFlying: false,
+    tempTags: [],
+    revealTier: 0,
+    revealedAffinities: {},
+    revealedPressurePoints: {},
+    defeatedState: null,
+    skills: (npc.skills || [])
+      .filter(sk => sk && sk.source !== 'levelPassive' && !sk.hideInPreview)
+      .map(sk => ({
+        id: sk.id,
+        name: (sk.customName && sk.customName.trim()) || sk.originalName || sk.name || sk.skillName || '招式',
+        category: sk.category || 'attack',
+        desc: sk.customDesc !== undefined ? sk.customDesc : (sk.originalDesc || sk.attack?.extra || sk.desc || ''),
+        isRevealed: false
+      })),
     rawNpcData: npc
   };
 };

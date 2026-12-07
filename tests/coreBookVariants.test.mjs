@@ -702,15 +702,15 @@ check('基礎池不含目標非「至多三個生物」的【照明烈焰】',
   pool1.some((s) => s.name === '照明烈焰'), false);
 check('基礎池只有三學派',
   [...new Set(pool1.map((s) => s.school))].sort(), ['元素', '熵系', '靈魂']);
-check('進階池 = 基礎 16 ＋ NPC 新增 24 ＝ 40（累積，不是取代）', pool2.length, 40);
+// 2026-11-19：依 Core p.310 補入 NPC 咒語【詛咒】（NPC 37 → 38），進階池同步 +1（40 → 41）。
+check('進階池 = 基礎 16 ＋ NPC 新增 25 ＝ 41（累積，不是取代）', pool2.length, 41);
 check('進階池含 NPC 咒語', pool2.some((s) => s.source === 'npc'), true);
 check('進階池的 NPC 咒語都標記需自訂化',
   pool2.filter((s) => s.source === 'npc').every((s) => s.needsCustomization === true), true);
 check('進階池含官方舉例的【詛咒之息】', pool2.some((s) => s.name === '詛咒之息'), true);
 check('進階池排除【毀盪】', pool2.some((s) => s.name === '毀盪'), false);
-// 2026-11-03：核心名冊 38 → 42（尾端追加四條由英雄技能授予的咒語），
-// 故最高池 51 → 55（NPC 37 − 同名 24 不變）。
-check('最高池 = 核心 42 ＋ NPC 37 − 同名 24 ＝ 55', pool3.length, 55);
+// 2026-11-03：核心名冊 38 → 42；2026-11-19：NPC 咒語補入【詛咒】（37 → 38），最高池 55 → 56。
+check('最高池 = 核心 42 ＋ NPC 38 − 同名 24 ＝ 56', pool3.length, 56);
 check('最高池名稱不重複（同名以核心優先）',
   new Set(pool3.map((s) => s.name)).size, pool3.length);
 check('最高池的【照明烈焰】來自核心', 
