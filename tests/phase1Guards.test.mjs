@@ -6,6 +6,8 @@
  * B. 戰鬥寫回名冊不會弄丟原圖：syncCombatantToRoster 之後名冊角色仍保有 avatarRaw。
  * C. 手機常駐資源列：跑團面板有掛上 MobileVitalsBar，且該列只在窄螢幕出現（lg:hidden）。
  * D. 指令窗標籤不再被省略號截斷。
+ * E. 跑團面板最下面捲得到（2026-12-09）：三欄不得再用 calc(100vh - 9rem) 猜高度；
+ *    角色中樞在舞台裡 flex-1，三欄 max-h-full；中欄在桌機寬度可捲，不再把超出的部分切掉。
  *
  * 執行：npm run test:phase1
  */
@@ -64,6 +66,20 @@ const hudWindow = read('src/features/character-sheet/components/HudWindow.jsx');
 const labelSpan = hudWindow.match(/<span className="([^"]*)">\{item\.label\}<\/span>/);
 check('指令標籤 span 找得到', !!labelSpan);
 check('指令標籤不用 truncate', labelSpan && !labelSpan[1].split(/\s+/).includes('truncate'));
+
+// E. 跑團面板最下面捲得到
+const hubTag = (hud.match(/data-testid="jrpg-character-hub"[\s\S]{0,260}?>/) || [''])[0];
+const hubCls = (hubTag.match(/className="([^"]*)"/) || [, ''])[1].split(/\s+/);
+check('E1 角色中樞在舞台裡撐滿剩餘高度（flex 直欄＋flex-1＋min-h-0）',
+  ['lg:flex', 'lg:flex-col', 'lg:flex-1', 'lg:min-h-0'].every((c) => hubCls.includes(c)));
+check('E2 三欄不再用 100vh 減固定值猜高度', !/lg:max-h-\[calc\(100vh/.test(hud));
+const colTags = ['lg:col-span-2', 'lg:col-span-4', 'lg:col-span-6'].map((span) => {
+  const m = hud.match(new RegExp('className="[^"]*' + span + ' [^"]*"'));
+  return m ? m[0] : '';
+});
+check('E3 三欄都以剩餘高度為上限（max-h-full）', colTags.every((t) => t.includes('lg:max-h-full')));
+const centerTag = (hud.match(/data-testid="hud-center-column"[\s\S]{0,400}?>/) || [''])[0];
+check('E4 中欄在桌機寬度可捲（不只 overflow-hidden 切掉）', centerTag.includes('lg:overflow-y-auto'));
 
 console.log(`phase1Guards: ${pass} passed, ${fail} failed`);
 if (fail > 0) process.exit(1);

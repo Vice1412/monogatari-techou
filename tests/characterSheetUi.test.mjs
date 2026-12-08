@@ -3168,7 +3168,10 @@ check('（CX-1）指令窗釘在自己的欄位裡：固定舞台（視口高度
     // 2026-11-03：使用者要求「捲動時頭像鎖住」「滑鼠在哪一欄就捲哪一欄」。
     // 做法從「整頁捲 ＋ 指令窗 sticky」改成「固定舞台 ＋ 三欄各自自滾」——
     // sticky 失去參照物（父層不再捲），所以這條契約換了錨點：改驗視口高度上限。
-    /lg:col-span-2[^"]*lg:max-h-\[calc\(100vh-var\(--chapter-header-h,52px\)/.test(hud),
+    // 2026-12-09：三欄改為 `lg:max-h-full`，視口上限只寫在舞台根（play-hud-root）一處——
+    // 以前三欄各自用 `100vh - 9rem` 猜，中樞上方的條一多就超出舞台被切掉（跑團面板最下面捲不到）。
+    /data-testid="play-hud-root"[^>]*lg:h-\[calc\(100vh-var\(--chapter-header-h,52px\)/.test(hud)
+      && /lg:col-span-2[^"]*lg:max-h-full/.test(hud),
     /lg:col-span-2[^"]*lg:overflow-y-auto/.test(hud),
     // 反面：不該再有 `lg:sticky`（留著會變成死樣式，下一個人以為它還有作用）
     /lg:sticky/.test(hud)
@@ -3210,7 +3213,7 @@ check('（CX-3）內容窗在角色中樞之內（在 ClassResourceStrip 之前�
 check('（CX-3b）上面那個錨點只出現一次（重複會讓前一條假綠）',
   countOf(hud, 'testId="hud-panel-window"'), 1);
 
-const hubTag = (hud.match(/data-testid="jrpg-character-hub"[\s\S]{0,220}?>/) || [''])[0];
+const hubTag = (hud.match(/data-testid="jrpg-character-hub"[\s\S]{0,400}?>/) || [''])[0];
 check('（CX-4）角色中樞（指令窗的祖先）不是 overflow-hidden',
   [hubTag.includes('overflow-hidden'), hubTag.includes('overflow-clip')],
   [false, true]);

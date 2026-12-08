@@ -2043,10 +2043,13 @@ export default function CharacterPlayHUD({
       )}
 
       {/* 1. JRPG 角色狀態與指令中樞（以角色肖像居中，左右環繞核心資源、檢定與戰術分頁按鈕） */}
+      {/* 2026-12-09 修「跑團面板最下面捲不到」：三欄以前各自用 calc(100vh - 9rem) 猜可用高度，
+          但中樞上方還有頁首與「第 N 場・進行中」等條，實際比 9rem 高，多出的部分被舞台的
+          overflow-hidden 切掉。改成中樞在舞台裡 flex-1、三欄 max-h-full，高度由版面實際剩下多少決定。 */}
       <div
         ref={hubRef}
         data-testid="jrpg-character-hub"
-        className="rounded p-4 sm:p-5 space-y-4 border-2 transition-colors duration-200 overflow-clip"
+        className="rounded p-4 sm:p-5 space-y-4 border-2 transition-colors duration-200 overflow-clip lg:flex lg:flex-col lg:gap-4 lg:space-y-0 lg:flex-1 lg:min-h-0"
         style={{ backgroundColor: theme.panelBg, borderColor: theme.border }}
       >
         <div
@@ -2283,7 +2286,7 @@ export default function CharacterPlayHUD({
               父層不再捲動，所以 sticky 沒有東西可以相對，指令窗只要
               `self-start`（貼齊頂端、不被拉伸）＋ 自己的 `overflow-y-auto`
               （指令變多時也不會把整頁推走）。 */}
-          <div className="order-2 lg:order-none lg:col-span-2 lg:max-h-[calc(100vh-var(--chapter-header-h,52px)-9rem)] lg:min-h-0 lg:overflow-y-auto lg:overscroll-contain flex flex-col gap-3 min-w-0">
+          <div className="order-2 lg:order-none lg:col-span-2 lg:max-h-full lg:min-h-0 lg:overflow-y-auto lg:overscroll-contain flex flex-col gap-3 min-w-0">
             <HudWindow
               title="指令"
               icon={GiCrossedSwords}
@@ -2308,7 +2311,7 @@ export default function CharacterPlayHUD({
           {/* CENTERPIECE (col-span-4): JRPG Character Portrait Standee & Surrounding Command Buttons */}
           <div
             data-testid="hud-center-column"
-            className="order-1 lg:order-none lg:col-span-4 lg:max-h-[calc(100vh-var(--chapter-header-h,52px)-9rem)] lg:min-h-0 rounded p-4 border-2 bg-[#fffdf9] flex flex-col items-center justify-between text-center gap-3 overflow-hidden"
+            className="order-1 lg:order-none lg:col-span-4 lg:max-h-full lg:min-h-0 rounded p-4 border-2 bg-[#fffdf9] flex flex-col items-center justify-between text-center gap-3 overflow-hidden lg:overflow-y-auto lg:overscroll-contain"
             style={{ borderColor: theme.border }}
           >
             <div
@@ -2604,7 +2607,7 @@ export default function CharacterPlayHUD({
           <div
             ref={rightWingRef}
             id="hud-tab-content"
-            className="order-3 lg:order-none lg:col-span-6 lg:max-h-[calc(100vh-var(--chapter-header-h,52px)-9rem)] lg:min-h-0 lg:overflow-y-auto lg:overscroll-contain lg:pr-1 space-y-3 min-w-0"
+            className="order-3 lg:order-none lg:col-span-6 lg:max-h-full lg:min-h-0 lg:overflow-y-auto lg:overscroll-contain lg:pr-1 space-y-3 min-w-0"
           >
             {activeTab === 'profile' ? (
               <>
