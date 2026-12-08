@@ -704,7 +704,7 @@ export default function CharacterPlayHUD({
       modifier: 0,
       label: next.label,
       // 骰階已經由屬性決定了，彈窗不該再擺兩組 d6/d8/d10/d12 讓人以為要自己挑。
-      // 自由擲骰與「進階修正檢定」仍然保留選擇器（那裡本來就要挑）。
+      // 自由擲骰與「自訂檢定」仍然保留選擇器（那裡本來就要挑）。
       lockDice: true
     });
   };
@@ -1353,8 +1353,8 @@ export default function CharacterPlayHUD({
     }));
     showToast(
       campReset
-        ? '已完成營地休整！HP 與 MP 全滿、異常狀態已解除，營地活動次數也回充了。'
-        : '已完成營地休整！HP 與 MP 全滿，所有異常狀態已解除。'
+        ? '休整完畢：HP、MP 回滿，異常狀態解除，營地活動次數也恢復了'
+        : '休整完畢：HP、MP 回滿，異常狀態解除'
     );
   };
 
@@ -1443,7 +1443,7 @@ export default function CharacterPlayHUD({
           { field: 'currentHp', from: curHp, to: nextHp }
         ]
       }));
-      showToast(`使用【大補藥】！回復 ${heal} 點 HP（消耗 ${cost} IP，剩餘 ${nextIp} IP）`, 'success');
+      showToast(`用了大補藥：HP +${heal}（IP 剩 ${nextIp}）`, 'success');
     } else if (type === 'elixir') {
       const cost = ipCostOf(3);
       if (curIp < cost) { showToast(`道具點不足 ${cost} 點（萬靈藥需 ${cost} IP）`, 'warning'); return; }
@@ -1464,7 +1464,7 @@ export default function CharacterPlayHUD({
           { field: 'currentMp', from: curMp, to: nextMp }
         ]
       }));
-      showToast(`使用【萬靈藥】！回復 ${heal} 點 MP（消耗 ${cost} IP，剩餘 ${nextIp} IP）`, 'success');
+      showToast(`用了萬靈藥：MP +${heal}（IP 剩 ${nextIp}）`, 'success');
     } else if (type === 'tonic' || type === 'antidote') {
       const cost = ipCostOf(2);
       if (curIp < cost) { showToast(`道具點不足 ${cost} 點（滋補藥需 ${cost} IP）`, 'warning'); return; }
@@ -1482,7 +1482,7 @@ export default function CharacterPlayHUD({
         title: `使用滋補藥（-${cost} IP，解除全部異常狀態）`,
         changes: [{ field: 'currentIp', from: curIp, to: nextIp }]
       }));
-      showToast(`使用【滋補藥】！已解除所有異常狀態（消耗 ${cost} IP，剩餘 ${nextIp} IP）`, 'success');
+      showToast(`用了滋補藥：異常狀態全部解除（IP 剩 ${nextIp}）`, 'success');
     } else if (type === 'elementalShard') {
       const cost = ipCostOf(2);
       if (curIp < cost) { showToast(`道具點不足 ${cost} 點（元素碎片需 ${cost} IP）`, 'warning'); return; }
@@ -1498,7 +1498,7 @@ export default function CharacterPlayHUD({
         title: `使用元素碎片（-${cost} IP，造成 ${dmg} 點${shardElement}屬性傷害）`,
         changes: [{ field: 'currentIp', from: curIp, to: nextIp }]
       }));
-      showToast(`投擲【元素碎片】！對單一目標造成 ${dmg} 點【${shardElement}】傷害（消耗 ${cost} IP，剩餘 ${nextIp} IP）`, 'success');
+      showToast(`用了元素碎片：造成 ${dmg} 點${shardElement}屬性傷害（IP 剩 ${nextIp}）`, 'success');
     } else if (type === 'magicTent') {
       const cost = ipCostOf(4);
       if (curIp < cost) { showToast(`道具點不足 ${cost} 點（魔法帳篷需 ${cost} IP）`, 'warning'); return; }
@@ -1522,7 +1522,7 @@ export default function CharacterPlayHUD({
           ...(curMp !== stats.maxMp ? [{ field: 'currentMp', from: curMp, to: stats.maxMp }] : [])
         ]
       }));
-      showToast(`搭設【魔法帳篷】完成野外休息！HP／MP 全滿且異常狀態全解（消耗 ${cost} IP，剩餘 ${nextIp} IP）`, 'success');
+      showToast(`用了魔法帳篷：HP、MP 回滿，異常狀態解除（IP 剩 ${nextIp}）`, 'success');
     }
   };
 
@@ -1587,10 +1587,10 @@ export default function CharacterPlayHUD({
 
       activeCombat.combatants = combatants;
       writeJSON(STORAGE_KEYS.activeCombat, activeCombat);
-      showToast(`已將【${character.name}】同步至戰鬥房間！`);
+      showToast(`【${character.name}】已加入戰鬥輪次`);
     } catch (e) {
       console.error(e);
-      showToast('入戰失敗，請重試。');
+      showToast('沒能加入戰鬥輪次，請再試一次');
     }
   };
 
@@ -1620,7 +1620,7 @@ export default function CharacterPlayHUD({
       setLevelUpTarget('class');
       setSelectedMnemosphereForLevelUp('');
       setSelectedSkillForLevelUp('');
-      showToast(`恭喜！等級提升至 Level ${updatedM.level}，魔石也長了一級！`);
+      showToast(`升到 Lv ${updatedM.level} 了，魔石也升了一級`);
       return;
     }
 
@@ -1663,7 +1663,7 @@ export default function CharacterPlayHUD({
     setIsLevelUpModalOpen(false);
     setSelectedClassForLevelUp('');
     setSelectedSkillForLevelUp('');
-    showToast(`恭喜！等級提升至 Level ${updated.level}！`);
+    showToast(`升到 Lv ${updated.level} 了`);
   };
 
   // 開啟編輯既有羈絆彈窗
@@ -1711,7 +1711,7 @@ export default function CharacterPlayHUD({
       fields: []
     });
     setEditingBondId(null);
-    showToast(`已更新對【${target}】的情感羈絆！`);
+    showToast(`已更新【${target}】的羈絆`);
   };
 
   // Equipments resolution
@@ -1825,7 +1825,7 @@ export default function CharacterPlayHUD({
     const newSpells = [...currentSpells, resolved];
 
     updateField('spells', newSpells);
-    showToast(`已掌握咒語【${resolved.name}】！`);
+    showToast(`學會了【${resolved.name}】`);
     setIsSpellModalOpen(false);
   };
 
@@ -1839,11 +1839,11 @@ export default function CharacterPlayHUD({
     const costMatch = String(spell.mp).match(/\d+/);
     const mpCost = costMatch ? parseInt(costMatch[0], 10) : 10;
     if (curMp < mpCost) {
-      showToast(`MP 不足！施放此咒語需要 ${mpCost} 點 MP`);
+      showToast(`MP 不夠，這個咒語要 ${mpCost} MP`);
       return;
     }
     adjustMp(-mpCost);
-    showToast(`施放【${spell.name}】！消耗 ${mpCost} 點 MP`);
+    showToast(`施放【${spell.name}】，扣 ${mpCost} MP`);
   };
 
   // 開啟「建立羈絆」彈窗
@@ -1883,7 +1883,7 @@ export default function CharacterPlayHUD({
     setNewBondFeelings(['admiration']);
     setNewBondNpcId('');
     setIsBondModalOpen(false);
-    showToast('已建立新情感羈絆！');
+    showToast('已新增羈絆');
   };
 
   const handleDeleteBond = (bondId) => {
@@ -1919,7 +1919,7 @@ export default function CharacterPlayHUD({
     });
     setNewClockTitle('');
     setIsClockModalOpen(false);
-    showToast('已建立新個人命刻！');
+    showToast('已新增命刻');
   };
 
   const handleDeleteClock = (clockId) => {
@@ -2019,7 +2019,7 @@ export default function CharacterPlayHUD({
                 onClick={() => { setPostLevelUpHint(null); onOpenEditor(2); }}
                 className="px-3 py-1 rounded bg-[#f4ebd9] hover:bg-[#e8dcc4] border border-[#d6c7ab] text-[#3c2415] font-bold text-xs"
               >
-                挑選技能子項目 (步驟2)
+                去第 2 步選
               </button>
             )}
             {postLevelUpHint.reachedMastery && onOpenEditor && (
@@ -2028,7 +2028,7 @@ export default function CharacterPlayHUD({
                 onClick={() => { setPostLevelUpHint(null); onOpenEditor(5); }}
                 className="px-3 py-1 rounded bg-[#a63d40] hover:bg-[#8c3235] text-[#fffdf9] font-bold text-xs"
               >
-                領取英雄技能 (步驟5)
+                去第 5 步選英雄技能
               </button>
             )}
             <button
@@ -2066,13 +2066,13 @@ export default function CharacterPlayHUD({
           <div className="flex items-center gap-2 flex-wrap">
             <span className="font-serif font-black text-sm tracking-wider flex items-center gap-1.5" style={{ color: theme.textDark }}>
               <GiSparkles className="w-4 h-4" style={{ color: theme.accent }} />
-              <span>JRPG 角色戰術主控台</span>
+              <span>跑團中</span>
             </span>
             {isInActiveCombat && (
               <span
                 data-testid="combat-sync-badge"
                 className="px-2 py-0.5 rounded bg-[#fffdf9] border border-[#d6c7ab] text-t11 font-bold text-[#3c2415]"
-                title="此角色目前在【戰鬥輪次】名單中，HP／MP／IP／FP 與異常狀態已啟用雙向即時同步"
+                title="這個角色在戰鬥輪次裡，HP、MP、IP、物語點和異常狀態兩邊同步"
               >
                 ● 已連動戰鬥輪次
               </span>
@@ -2096,7 +2096,7 @@ export default function CharacterPlayHUD({
               onClick={handleCampRest}
               className="px-3 py-1.5 rounded bg-[#fffdf9] hover:bg-[#f4ebd9] border text-xs font-bold transition-colors flex items-center gap-1.5"
               style={{ borderColor: theme.border, color: theme.textDark }}
-              title="營地或旅店休息：一鍵回滿 HP 與 MP 並解除所有異常狀態"
+              title="回滿 HP 和 MP，解除所有異常狀態"
             >
               <GiCampfire className="w-3.5 h-3.5" style={{ color: theme.accent }} />
               <span>營地休整</span>
@@ -2109,9 +2109,9 @@ export default function CharacterPlayHUD({
                 onClick={() => handleResetScope('scene')}
                 className="px-2 py-1 rounded bg-[#fffdf9] hover:bg-[#f4ebd9] border text-t10 font-bold transition-colors"
                 style={{ borderColor: theme.border, color: theme.textDark }}
-                title="重置場景效果"
+                title="這個時間點結束，清掉只持續到這時候的效果"
               >
-                重置場景
+                場景結束
               </button>
               <button
                 type="button"
@@ -2119,9 +2119,9 @@ export default function CharacterPlayHUD({
                 onClick={() => handleResetScope('rest')}
                 className="px-2 py-1 rounded bg-[#fffdf9] hover:bg-[#f4ebd9] border text-t10 font-bold transition-colors"
                 style={{ borderColor: theme.border, color: theme.textDark }}
-                title="重置休息效果"
+                title="這個時間點結束，清掉只持續到這時候的效果"
               >
-                重置休息
+                休息結束
               </button>
               <button
                 type="button"
@@ -2129,19 +2129,19 @@ export default function CharacterPlayHUD({
                 onClick={() => handleResetScope('chapter')}
                 className="px-2 py-1 rounded bg-[#fffdf9] hover:bg-[#f4ebd9] border text-t10 font-bold transition-colors"
                 style={{ borderColor: theme.border, color: theme.textDark }}
-                title="重置章節效果"
+                title="這個時間點結束，清掉只持續到這時候的效果"
               >
-                重置章節
+                章節結束
               </button>
             </div>
 
             <button
               onClick={handleSendToCombat}
               className="px-3 py-1.5 rounded bg-[#a63d40] hover:bg-[#8c3235] text-[#fffdf9] font-bold text-xs flex items-center gap-1.5 transition-colors"
-              title="將角色即時狀態同步至戰鬥追蹤器"
+              title="把這個角色加進戰鬥輪次，HP 等數值會兩邊同步"
             >
               <GiCrossedSwords className="w-3.5 h-3.5" />
-              <span>推入戰鬥</span>
+              <span>加入戰鬥輪次</span>
             </button>
 
             <button
@@ -2762,7 +2762,7 @@ export default function CharacterPlayHUD({
                     <ResourceDeltaBadge flash={ipDelta} />
                   </div>
                   <div className="flex items-center justify-between gap-1">
-                    <NumberStepper value={curIp} onDelta={adjustIp} ariaLabel="物品點" width="w-14" />
+                    <NumberStepper value={curIp} onDelta={adjustIp} ariaLabel="道具點" width="w-14" />
                     <div className="flex items-center gap-1.5">
                       <button
                         type="button"
@@ -2800,14 +2800,14 @@ export default function CharacterPlayHUD({
                 <div className="flex items-center justify-between gap-2 flex-wrap">
                   <span className="text-xs font-bold text-[#3c2415] flex items-center gap-1">
                     <GiRollingDices className="w-4 h-4 text-[#6b5a4b]" />
-                    <span>屬性與雙屬性檢定</span>
+                    <span>屬性與檢定</span>
                   </span>
                   <button
                     type="button"
                     onClick={() => setIsFreeRollModalOpen(true)}
                     className="text-t11 font-bold text-[#6b5a4b] hover:text-[#2c221e] underline"
                   >
-                    進階修正檢定
+                    自訂檢定
                   </button>
                 </div>
 
@@ -2877,7 +2877,7 @@ export default function CharacterPlayHUD({
                           </div>
                           {/* 第三行平常是空的，但要**佔位**：不然選首骰時整排卡片會跳一下。 */}
                           <span className={`text-t10 font-bold h-3 leading-none ${isFirstSelected ? 'text-[#fffdf9]/85' : 'text-[#7c6a58]'}`}>
-                            {isFirstSelected ? '首骰 · 再點一顆' : comboFirstAttr ? '+ 配對' : ''}
+                            {isFirstSelected ? '已選，再點一個' : comboFirstAttr ? '+ 配對' : ''}
                           </span>
                         </button>
 
@@ -2924,7 +2924,7 @@ export default function CharacterPlayHUD({
                       <div className="flex items-center justify-between gap-2">
                         <span className="text-t11 font-bold text-[#3c2415] flex items-center gap-1">
                           <GiSparkles className="w-3.5 h-3.5 text-[#6b5a4b]" />
-                          <span>效果加成（依條件）</span>
+                          <span>條件加成</span>
                         </span>
                         <span className="text-t10 text-[#7c6a58]">{rows.length} 條</span>
                       </div>
@@ -2975,7 +2975,7 @@ export default function CharacterPlayHUD({
                   <div className="flex items-center justify-between gap-2">
                     <span className="text-t11 font-bold text-[#3c2415] flex items-center gap-1">
                       <GiHazardSign className="w-3.5 h-3.5 text-[#6b5a4b]" />
-                      <span>狀態異常監控</span>
+                      <span>異常狀態</span>
                     </span>
                     <span className="text-t10 text-[#7c6a58]">點擊切換</span>
                   </div>
@@ -3024,7 +3024,7 @@ export default function CharacterPlayHUD({
                   <div className="flex items-center justify-between text-xs">
                     <span className="font-mono font-bold flex items-center gap-1" style={{ color: theme.textDark }}>
                       <GiUpgrade className="w-3.5 h-3.5 text-[#6b5a4b]" />
-                      經驗升級 ({character.exp || 0} / 10)
+                      經驗值 {character.exp || 0} / 10
                     </span>
                     <button
                       type="button"
@@ -3232,7 +3232,7 @@ export default function CharacterPlayHUD({
                     <div className="flex items-center justify-between pt-1">
                       <span className="font-bold text-[#3c2415] text-xs flex items-center gap-1.5">
                         <GiCrossedSwords className="w-3.5 h-3.5 text-[#6b5a4b]" />
-                        <span>當前武裝與命中公式</span>
+                        <span>武器與命中</span>
                       </span>
                       <button
                         type="button"
@@ -3463,7 +3463,7 @@ export default function CharacterPlayHUD({
                     {/* Free Unarmed Strike Shortcut */}
                     <div className="p-2.5 rounded border border-dashed border-[#d6c7ab] bg-[#fbf7ee] flex items-center justify-between gap-2">
                       <div className="flex items-center gap-2 flex-wrap font-mono text-t12">
-                        <span className="font-bold text-[#3c2415] font-sans">徒手/自由打擊:</span>
+                        <span className="font-bold text-[#3c2415] font-sans">徒手：</span>
                         <button
                           type="button"
                           onClick={() => openCharacterDice({
@@ -3876,7 +3876,7 @@ export default function CharacterPlayHUD({
                             </div>
                             <p className="text-t12 text-[#6b5a4b] leading-relaxed">
                               施展儀式需要對應學派的職業技能（秘儀／嵌合／元素／熵系／靈魂學派儀式），
-                              或職業免費能力賦予的儀式學派權限。這一頁不替你扣 MP、也不替你擲檢定。
+                              或職業免費能力賦予的儀式學派權限。
                             </p>
                             <p className="text-t12 text-[#6b5a4b] leading-relaxed flex items-start gap-1.5">
                               <span className="text-[#8c3235] font-bold shrink-0">✦</span>
@@ -4843,7 +4843,7 @@ export default function CharacterPlayHUD({
                     <div className="flex items-center justify-between flex-wrap gap-2">
                       <span className="font-bold text-[#3c2415] flex items-center gap-1.5">
                         <GiHeartShield className="w-4 h-4 text-[#8c3235]" />
-                        <span>三維六向情感羈絆 (最多 6 個)</span>
+                        <span>羈絆（最多 6 個）</span>
                       </span>
                       {(character.bonds || []).length < 6 && (
                         <button
@@ -4953,7 +4953,7 @@ export default function CharacterPlayHUD({
                         {isEditingThis && (
                           <div className="pt-2.5 border-t border-[#e8dcc4] bg-[#fbf7ee] p-2.5 rounded space-y-2">
                             <div className="flex items-center gap-2">
-                              <span className="text-t11 font-bold text-[#6b5a4b] shrink-0">對象名稱:</span>
+                              <span className="text-t11 font-bold text-[#6b5a4b] shrink-0">對象</span>
                               <input
                                 type="text"
                                 value={editBondTarget}
@@ -4962,7 +4962,7 @@ export default function CharacterPlayHUD({
                               />
                             </div>
                             <div className="space-y-1">
-                              <span className="text-t11 font-bold text-[#6b5a4b] block">對應 NPC 檔案庫（選填）:</span>
+                              <span className="text-t11 font-bold text-[#6b5a4b] block">連結 NPC（選填）</span>
                               <BondNpcSelect
                                 testId="bond-edit-npc"
                                 value={editBondNpcId}
@@ -4972,7 +4972,7 @@ export default function CharacterPlayHUD({
                               />
                             </div>
                             <div className="space-y-1">
-                              <span className="text-t11 font-bold text-[#6b5a4b] block">三維情感（每組對立情感最多選 1 項）：</span>
+                              <span className="text-t11 font-bold text-[#6b5a4b] block">情感（每組對立的情感最多選 1 個）</span>
                               <div className="grid grid-cols-1 sm:grid-cols-3 gap-1.5">
                                 {FEELING_PAIRS.map((pair, pIdx) => (
                                   <div key={pIdx} className="flex items-center gap-1 bg-[#fffdf9] p-1 rounded border border-[#e8dcc4]">
@@ -5016,7 +5016,7 @@ export default function CharacterPlayHUD({
                                 onClick={handleSaveEditedBond}
                                 className="px-3 py-1 rounded bg-[#a63d40] hover:bg-[#8c3235] text-[#fffdf9] font-bold text-t11"
                               >
-                                儲存羈絆變更
+                                儲存
                               </button>
                             </div>
                           </div>
@@ -5073,7 +5073,7 @@ export default function CharacterPlayHUD({
                     <div className="flex items-center justify-between flex-wrap gap-2">
                       <span className="font-bold text-[#3c2415] text-xs flex items-center gap-1.5">
                         <GiPocketWatch className="w-4 h-4 text-[#6b5a4b]" />
-                        <span>個人命刻時鐘</span>
+                        <span>個人命刻</span>
                       </span>
                       <button
                         type="button"
@@ -5156,7 +5156,7 @@ export default function CharacterPlayHUD({
                       <div className="flex items-center justify-between gap-2">
                         <span className="font-bold text-t11 flex items-center gap-1.5" style={{ color: theme.textDark }}>
                           <GiCoins className="w-4 h-4" style={{ color: theme.accent }} />
-                          金幣錢包
+                          錢包
                         </span>
                         {/* 行內浮字：卡片上沒有空白可以讓浮字飄，所以貼在標題右側 */}
                         <ResourceDeltaBadge flash={zenitDelta} inline className="text-t11" />
@@ -5266,9 +5266,8 @@ export default function CharacterPlayHUD({
                       data-testid="money-page-note"
                       className="p-3 rounded bg-[#fbf7ee] border border-[#e8dcc4] text-t11 text-[#6b5a4b] leading-relaxed"
                     >
-                      資金與物語點只有「收入／支出／獲得／消耗」四個入口，而且<strong className="text-[#3c2415]">原因必填</strong>。
-                      上面的明細是從成長履歷推導出來的，不另外存一份帳——同一個事實只有一個來源。
-                    </div>
+                      收支都要寫原因，明細會自動整理
+                        </div>
                   </div>
                 )}
 
@@ -5279,7 +5278,7 @@ export default function CharacterPlayHUD({
                         因為「我身上有什麼可以馬上用」本來就是行囊的事。 */}
                     <div className="p-3.5 rounded bg-[#fbf7ee] border border-[#e8dcc4] space-y-2">
                       <div className="flex items-center justify-between gap-2 flex-wrap">
-                        <span className="font-bold text-[#3c2415] block">官方消耗品捷徑</span>
+                        <span className="font-bold text-[#3c2415] block">消耗品</span>
                         <span className="text-t11 text-[#6b5a4b]">
                           道具點 <strong className="font-mono text-[#3c2415]">{curIp}</strong> / {stats.maxIp}
                         </span>
@@ -5383,7 +5382,7 @@ export default function CharacterPlayHUD({
                     </div>
                     <div className="p-3.5 rounded bg-[#fbf7ee] border border-[#e8dcc4] space-y-2">
                       <div className="flex items-center justify-between gap-2 flex-wrap">
-                        <span className="font-bold text-[#3c2415] block">冒險者行囊物品與武裝</span>
+                        <span className="font-bold text-[#3c2415] block">裝備</span>
                         {/* 錢要出現在「做決定的地方」：這裡是看裝備的分頁，
                             所以餘額與購買入口都放這裡，而不是只留在主面板。
                             `formatZenit` 自己處理 `null`（＝不知道）→ 破折號。
@@ -5479,11 +5478,11 @@ export default function CharacterPlayHUD({
                     </div>
 
                     <div className="space-y-1.5">
-                      <span className="font-bold text-[#3c2415] block">冒險筆記本</span>
+                      <span className="font-bold text-[#3c2415] block">筆記</span>
                       <textarea
                         value={character.backpackNotes || ''}
                         onChange={e => updateField('backpackNotes', e.target.value)}
-                        placeholder="在此記錄冒險日記、NPC 線索或秘密契約..."
+                        placeholder="線索、約定、想記住的事"
                         rows={6}
                         className="w-full bg-[#fffdf9] border border-[#d6c7ab] rounded p-3 text-xs text-[#3c2415] outline-none focus:border-[#3c2415] leading-relaxed shadow-inner"
                       />
@@ -5750,12 +5749,12 @@ export default function CharacterPlayHUD({
       <JRPGModal
         isOpen={isFreeRollModalOpen}
         onClose={() => setIsFreeRollModalOpen(false)}
-        title="自由雙屬性檢定"
+        title="自訂檢定"
         maxWidth="max-w-md"
       >
         <div className="space-y-4 text-xs">
           <p className="text-[#6b5a4b] leading-relaxed">
-            自由選擇兩項屬性骰與修正值，即可一鍵呼叫骰盅擲骰：
+            選兩個屬性和修正值，再按擲骰
           </p>
 
           <div className="grid grid-cols-2 gap-3">
@@ -5842,7 +5841,7 @@ export default function CharacterPlayHUD({
       <JRPGModal
         isOpen={isLevelUpModalOpen}
         onClose={() => setIsLevelUpModalOpen(false)}
-        title={`角色升級 (Level Up: Lv ${character.level} 至 Lv ${character.level + 1})`}
+        title={`升級：Lv ${character.level} ➔ Lv ${character.level + 1}`}
         maxWidth="max-w-md"
         actionButtons={
           <>
@@ -5866,7 +5865,7 @@ export default function CharacterPlayHUD({
       >
         <div className="space-y-4">
           <p className="text-xs text-[#6b5a4b] leading-relaxed -mt-1">
-            升級將消耗 <strong>10 點 EXP</strong>，角色等級提升 1 級，最大 HP +1、最大 MP +1，並可選擇分配 1 點技能等級！
+            花 <strong>10 EXP</strong> 升 1 級：HP、MP 上限各 +1，再加 1 點技能
           </p>
 
           <div className="space-y-3 pt-1">
@@ -6034,15 +6033,15 @@ export default function CharacterPlayHUD({
                   })}
                 </div>
 
-                {/* 想比較別的職業時，直接連到構築工坊的「職業與技能」分頁 */}
+                {/* 想比較別的職業時，直接連到編輯的第 2 步「職業與技能」 */}
                 {onOpenEditor && (
                   <button
                     type="button"
-                    onClick={() => { setIsLevelUpModalOpen(false); onOpenEditor(3); }}
+                    onClick={() => { setIsLevelUpModalOpen(false); onOpenEditor(2); }}
                     className="mt-2 text-t12 text-[#3c2415] font-bold hover:underline flex items-center gap-1 cursor-pointer"
                   >
                     <GiScrollUnfurled className="w-3.5 h-3.5" />
-                    <span>想比較其他職業的技能？到構築工坊的「職業與技能」</span>
+                    <span>想比較其他職業的技能，到「編輯」第 2 步看</span>
                   </button>
                 )}
               </div>
@@ -6060,7 +6059,7 @@ export default function CharacterPlayHUD({
       >
         <div className="space-y-3.5 text-xs">
           <div>
-            <label className="font-bold text-[#3c2415] block mb-1">羈絆對象名稱:</label>
+            <label className="font-bold text-[#3c2415] block mb-1">對象</label>
             <input
               type="text"
               data-testid="bond-new-target"
@@ -6072,7 +6071,7 @@ export default function CharacterPlayHUD({
           </div>
 
           <div>
-            <label className="font-bold text-[#3c2415] block mb-1">對應 NPC 檔案庫（選填）:</label>
+            <label className="font-bold text-[#3c2415] block mb-1">連結 NPC（選填）</label>
             <BondNpcSelect
               testId="bond-new-npc"
               value={newBondNpcId}
@@ -6083,7 +6082,7 @@ export default function CharacterPlayHUD({
           </div>
 
           <div>
-            <label className="font-bold text-[#3c2415] block mb-1.5">選擇初生情感 (可選 1~3 項):</label>
+            <label className="font-bold text-[#3c2415] block mb-1.5">情感（選 1~3 個）</label>
             <div className="grid grid-cols-2 gap-2">
               {[
                 { id: 'admiration', label: '欽佩' },
@@ -6125,7 +6124,7 @@ export default function CharacterPlayHUD({
             onClick={handleAddBond}
             className="w-full py-2.5 rounded bg-[#a63d40] hover:bg-[#8c3235] text-[#fffdf9] font-bold text-xs mt-2"
           >
-            確認建立羈絆
+            新增
           </button>
         </div>
       </JRPGModal>
@@ -6139,7 +6138,7 @@ export default function CharacterPlayHUD({
       >
         <div className="space-y-3.5 text-xs">
           <div>
-            <label className="font-bold text-[#3c2415] block mb-1">命刻標題:</label>
+            <label className="font-bold text-[#3c2415] block mb-1">名稱</label>
             <input
               type="text"
               value={newClockTitle}
@@ -6150,7 +6149,7 @@ export default function CharacterPlayHUD({
           </div>
 
           <div>
-            <label className="font-bold text-[#3c2415] block mb-1">命刻總格數:</label>
+            <label className="font-bold text-[#3c2415] block mb-1">格數</label>
             <div className="flex gap-2">
               {[4, 6, 8, 10, 12].map(seg => (
                 <button
@@ -6172,7 +6171,7 @@ export default function CharacterPlayHUD({
             onClick={handleAddClock}
             className="w-full py-2.5 rounded bg-[#a63d40] hover:bg-[#8c3235] text-[#fffdf9] font-bold text-xs mt-2"
           >
-            確認建立命刻
+            新增
           </button>
         </div>
       </JRPGModal>

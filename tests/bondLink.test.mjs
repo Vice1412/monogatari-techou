@@ -179,7 +179,7 @@ const emptyPoolCreator = render(withBonds([]), { npcLibrary: [], initialBondModa
 eq('F4 名冊空的時候不是畫一個空下拉，而是教一件事',
   countOf(emptyPoolCreator, '名冊還沒有任何 NPC'), 1);
 eq('F5 名冊空的時候仍然可以直接打名字（不擋人）',
-  countOf(emptyPoolCreator, '羈絆對象名稱'), 1);
+  countOf(emptyPoolCreator, '>對象</label>'), 1);
 
 /* ────────────────────────────────────────────────────────────────
    G. 就地編輯面板：斷鏈要看得見

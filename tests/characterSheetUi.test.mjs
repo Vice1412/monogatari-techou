@@ -200,8 +200,8 @@ check('升級模態逐項顯示技能效果全文',
   [true, true]);
 check('選取中的技能以「升級後」的 SL 顯示',
   hud.includes('以上數值以升級後的 SL'), true);
-check('升級模態提供連到構築工坊「職業與技能」的入口',
-  [hud.includes('onOpenEditor(3)'), hud.includes('想比較其他職業的技能？')], [true, true]);
+check('升級模態提供連到「編輯」第 2 步「職業與技能」的入口',
+  [hud.includes('onOpenEditor(2); }}'), hud.includes('想比較其他職業的技能，到「編輯」第 2 步看')], [true, true]);
 check('編輯器支援指定初始分頁（且會夾制）',
   [editor.includes('initialTab = 1'), editor.includes('Number.isInteger(initialTab)')], [true, true]);
 check('名冊開啟編輯器時固定回到第 1 分頁', sheet.includes('setEditorTab(1)'), true);
@@ -1993,6 +1993,14 @@ check('定稿後：出現「開始跑團」', renderEditorFull(1, { ...FILLED, l
     [editorCode, sheetCode, doneGuideSrc, logSrc, engineVisible].map((src) => src.includes('定稿')),
     [false, false, false, false, false]);
 }
+// 2026-12-09 GM 裁定（第三批去 AI 腔）：跑團畫面退役的說法不能再寫回去。
+// 「構築工坊」是舊名字（現在叫「編輯」）；其餘是像工程說明或遊戲廣告的句子。
+check('跑團畫面不再出現退役的說法',
+  ['JRPG 角色戰術主控台', '構築工坊', '三維六向', '推入戰鬥', '同一個事實只有一個來源', '恭喜！', 'Level Up', '不替你扣 MP']
+    .filter((s) => hudCode.includes(s)),
+  []);
+check('升級視窗的「比較其他職業」連到第 2 步（職業與技能），不是第 3 步',
+  [hudCode.includes('setIsLevelUpModalOpen(false); onOpenEditor(2);'), hudCode.includes('onOpenEditor(3)')], [true, false]);
 check('經典職業搭配只有一個入口（第 1 步）',
   (editorCode.match(/setIsPresetsModalOpen\(true\)/g) || []).length, 1);
 check('creationStepGuide：魔晶石制寫「選 3 個職業」', creationStepGuide(2, { technospheres: 'full' }).startsWith('選 3 個職業'), true);
@@ -2849,9 +2857,9 @@ const jrpgHudProfileHtml = renderToStaticMarkup(React.createElement(CharacterPla
    DEX+MIG／MIG+WLP）整排刪掉；屬性卡改成「點兩張就擲骰」。
    這一條因此改驗新的入口：四張卡都是按鈕（`attr-roll-*`），而且標題不再承諾
    一個已經不存在的區塊。 */
-check('（CU-1 SSR）JRPG 角色戰術主控台渲染出 data-testid="jrpg-character-hub" 與居中身份、營地休整、四張屬性檢定卡',
+check('（CU-1 SSR）跑團畫面渲染出 data-testid="jrpg-character-hub" 與「跑團中」標題、營地休整、四張屬性檢定卡',
   [jrpgHudAttacksHtml.includes('data-testid="jrpg-character-hub"'),
-    jrpgHudAttacksHtml.includes('JRPG 角色戰術主控台'),
+    jrpgHudAttacksHtml.includes('<span>跑團中</span>'),
     jrpgHudAttacksHtml.includes('營地休整'),
     ['dex', 'ins', 'mig', 'wlp'].every((k) => jrpgHudProfileHtml.includes(`data-testid="attr-roll-${k}"`)),
     // 反面：常用檢定列不該再出現（連字都不該有）

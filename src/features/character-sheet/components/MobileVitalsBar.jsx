@@ -15,7 +15,7 @@ import NumberStepper from '../../../components/ui/NumberStepper';
 const ROWS = [
   { key: 'hp', label: 'HP', ariaLabel: '生命值', valueClass: 'text-[#8c3235]' },
   { key: 'mp', label: 'MP', ariaLabel: '魔力值', valueClass: 'text-[#3c2415]' },
-  { key: 'ip', label: 'IP', ariaLabel: '物品點', valueClass: 'text-[#3c2415]' }
+  { key: 'ip', label: 'IP', ariaLabel: '道具點', valueClass: 'text-[#3c2415]' }
 ];
 
 export default function MobileVitalsBar({ vitals, theme }) {
