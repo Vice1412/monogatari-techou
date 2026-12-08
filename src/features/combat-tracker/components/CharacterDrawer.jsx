@@ -18,6 +18,7 @@ import JRPGButton from '../../../components/ui/JRPGButton';
 import EmptyState from '../../../components/ui/EmptyState';
 import NPCCardPreview from '../../npc-workshop/components/NPCCardPreview';
 import CharacterCard from '../../character-sheet/components/CharacterCard';
+import DamagePanel from './DamagePanel';
 import { DAMAGE_TYPES, TYPE_STYLES, VILLAIN_TIERS, AFFINITY_STATES } from '../../npc-workshop/data/constants';
 import { PRESSURE_WEAPON_CATEGORIES, recommendedPressureCount } from '../../npc-workshop/utils/npcEngine';
 import { buildAfflictionRows } from '../../character-sheet/utils/afflictionDisplay';
@@ -48,6 +49,10 @@ export default function CharacterDrawer({
   isGmView = true,
   initialTab = 'tactical',
   onResourceDelta,
+  onApplyDamage,
+  onResolveStaggerRuling,
+  onHeal,
+  onSaveQuickToLibrary,
   onAdjustTurns,
   onSpendSuperiority,
   onToggleStatus,
@@ -96,14 +101,19 @@ export default function CharacterDrawer({
     && !combatant.isStaggered
     && ((isPlayer && superiorityPool > 0) || (!isPlayer && superiorityPool < 0));
 
+  // 「恢復」走治療結算（不超過上限、記進戰鬥紀錄）；「扣減」仍是直接改數字，給不經相性的消耗用。
   const handleApplyHpInput = (sign) => {
     const val = Math.max(0, parseInt(hpInput, 10) || 0);
-    if (val > 0) onResourceDelta?.(combatant.instanceId, 'hp', sign * val);
+    if (val <= 0) return;
+    if (sign > 0 && onHeal) onHeal(combatant.instanceId, { amount: val, resource: 'hp' });
+    else onResourceDelta?.(combatant.instanceId, 'hp', sign * val);
   };
 
   const handleApplyMpInput = (sign) => {
     const val = Math.max(0, parseInt(mpInput, 10) || 0);
-    if (val > 0) onResourceDelta?.(combatant.instanceId, 'mp', sign * val);
+    if (val <= 0) return;
+    if (sign > 0 && onHeal) onHeal(combatant.instanceId, { amount: val, resource: 'mp' });
+    else onResourceDelta?.(combatant.instanceId, 'mp', sign * val);
   };
 
   const handleStatusClick = (statusKey) => {
@@ -198,6 +208,27 @@ export default function CharacterDrawer({
         {/* 分頁 1：數值與狀態 */}
         {canEdit && tab === 'tactical' && (
           <div className="space-y-4">
+            {/* 第 2 階段：輸入傷害量與類型，自動套用相性、防禦、力竭與優勢點 */}
+            {onApplyDamage && (
+              <DamagePanel
+                combatantId={combatant.instanceId}
+                onApplyDamage={(payload) => onApplyDamage(combatant.instanceId, payload)}
+                onResolveRuling={(mode, payload) => onResolveStaggerRuling?.(combatant.instanceId, mode, payload)}
+              />
+            )}
+
+            {/* 快速單位用完可以留下來：存成 NPC 名冊裡的一張卡 */}
+            {combatant.sourceType === 'quick' && isGmView && onSaveQuickToLibrary && (
+              <button
+                type="button"
+                data-testid="drawer-save-quick-npc"
+                onClick={() => onSaveQuickToLibrary(combatant.instanceId)}
+                className="px-2.5 py-1 rounded bg-cool-panel-2 border border-cool-line text-ink text-xs font-bold hover:bg-cool-panel"
+              >
+                存入 NPC 名冊
+              </button>
+            )}
+
             {/* 直接調整數值區 */}
             <div className="p-3.5 rounded bg-cool-card border border-cool-line space-y-3 tabular-nums">
               <div className="text-xs font-bold text-ink flex items-center justify-between">

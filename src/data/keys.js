@@ -61,6 +61,11 @@ export const STORAGE_KEYS = Object.freeze({
    *   因此不在 `store.MIGRATION_PLAN` 內（沒有東西可搬）。
    */
   npcDraft: 'monogatari_techou_npc_draft',
+  /**
+   * 遭遇組（2026-12-08 新增，戰鬥輪次第 2 階段）：把「目前敵方」存成一組，下次一鍵整組上場。
+   * ※ 與 npcDraft 一樣**沒有舊鍵**：全新寫入端，不在 MIGRATION_PLAN 內。
+   */
+  encounterGroups: 'monogatari_techou_encounter_groups',
 });
 
 /**

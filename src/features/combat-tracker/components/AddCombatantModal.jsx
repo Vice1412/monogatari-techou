@@ -7,6 +7,7 @@ import {
 import {
   GiDragonHead,
   GiVisoredHelm,
+  GiCrossedSwords,
 } from 'react-icons/gi';
 import JRPGModal from '../../../components/ui/JRPGModal';
 import JRPGButton from '../../../components/ui/JRPGButton';
@@ -17,6 +18,7 @@ import { VILLAIN_TIERS } from '../../npc-workshop/data/constants';
 import { exportNpcToCombatant } from '../../npc-workshop/utils/npcEngine';
 import { exportCharacterToCombatant } from '../../character-sheet/utils/characterEngine';
 import { withEn } from '../../../utils/properNouns';
+import { isPlayerSideCombatant } from '../utils/combatEngine';
 
 export default function AddCombatantModal({
   isOpen,
@@ -25,8 +27,15 @@ export default function AddCombatantModal({
   characterRoster = [],
   existingCombatants = [],
   onAddCombatant,
+  encounterGroups = [],
+  onSaveEncounterGroup,
+  onDeployEncounterGroup,
+  onDeleteEncounterGroup,
+  initialTab = 'npc',
 }) {
-  const [tab, setTab] = useState('npc');
+  const [tab, setTab] = useState(initialTab);
+  const [encounterName, setEncounterName] = useState('');
+  const hasEnemyOnField = existingCombatants.some((c) => c && !isPlayerSideCombatant(c));
   const [search, setSearch] = useState('');
   const [selectedFaction, setSelectedFaction] = useState('ALL');
 
@@ -202,7 +211,86 @@ export default function AddCombatantModal({
             <Plus className="w-3.5 h-3.5" />
             <span>快速建立小兵／召喚物</span>
           </button>
+          {onDeployEncounterGroup && (
+            <button
+              type="button"
+              data-testid="add-tab-encounter"
+              onClick={() => setTab('encounter')}
+              className={`px-3 py-1.5 rounded text-xs font-bold transition-colors flex items-center gap-1.5 border ${
+                tab === 'encounter'
+                  ? 'bg-signal-accent text-white border-signal-accent'
+                  : 'bg-cool-panel text-ink-2 hover:text-ink hover:bg-cool-shade border-cool-line'
+              }`}
+            >
+              <GiCrossedSwords className="w-3.5 h-3.5" /> 遭遇組 ({encounterGroups.length})
+            </button>
+          )}
         </div>
+
+        {/* 分頁 4：遭遇組 */}
+        {tab === 'encounter' && onDeployEncounterGroup && (
+          <div data-testid="encounter-tab" className="space-y-3">
+            <form
+              className="flex items-center gap-2 flex-wrap"
+              onSubmit={(e) => {
+                e.preventDefault();
+                if (!hasEnemyOnField) return;
+                onSaveEncounterGroup?.(encounterName);
+                setEncounterName('');
+              }}
+            >
+              <input
+                type="text"
+                data-testid="encounter-name"
+                value={encounterName}
+                onChange={(e) => setEncounterName(e.target.value)}
+                placeholder="例：森林伏擊・哥布林三隻"
+                className="flex-1 min-w-[200px] px-3 py-1.5 rounded bg-cool-panel-2 border border-cool-line text-xs text-ink focus:outline-none focus:border-ink"
+              />
+              <JRPGButton type="submit" variant="secondary" size="sm" disabled={!hasEnemyOnField} data-testid="encounter-save">
+                把目前敵方存成遭遇組
+              </JRPGButton>
+            </form>
+
+            {encounterGroups.length === 0 ? (
+              <EmptyState
+                kind="encounter-groups"
+                icon={GiCrossedSwords}
+                title="還沒有遭遇組。"
+                teach="先把敵人加上場，再按『把目前敵方存成遭遇組』。"
+              />
+            ) : (
+              <ul className="space-y-2">
+                {encounterGroups.map((g) => (
+                  <li key={g.id} data-testid="encounter-item" className="p-3 rounded border border-cool-line bg-cool-card flex items-center justify-between gap-2 flex-wrap">
+                    <div className="min-w-0">
+                      <div className="text-sm font-bold text-ink break-words">{g.name}</div>
+                      <div className="text-t12 text-ink-2 break-words">{(g.members || []).map((m) => m.name).join('、')}</div>
+                    </div>
+                    <div className="flex items-center gap-1.5">
+                      <JRPGButton
+                        variant="primary"
+                        size="xs"
+                        data-testid="encounter-deploy"
+                        onClick={() => { onDeployEncounterGroup(g.id); onClose(); }}
+                      >
+                        整組上場
+                      </JRPGButton>
+                      <button
+                        type="button"
+                        data-testid="encounter-delete"
+                        onClick={() => onDeleteEncounterGroup?.(g.id)}
+                        className="px-2 py-1 rounded border border-cool-line text-t12 font-bold text-ink-2 hover:text-signal-hp hover:border-signal-hp"
+                      >
+                        刪除遭遇組
+                      </button>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        )}
 
         {/* 分頁 1：怪物庫 */}
         {tab === 'npc' && (

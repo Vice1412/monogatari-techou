@@ -220,7 +220,8 @@ export default function App() {
       npcLibrary: readJSON(STORAGE_KEYS.npcLibrary, []),
       characterRoster: readJSON(STORAGE_KEYS.characterRoster, []),
       activeCombat: readJSON(STORAGE_KEYS.activeCombat, {}),
-      fateClocks: readJSON(STORAGE_KEYS.fateClocks, [])
+      fateClocks: readJSON(STORAGE_KEYS.fateClocks, []),
+      encounterGroups: readJSON(STORAGE_KEYS.encounterGroups, [])
     };
 
     const blob = new Blob([JSON.stringify(backupData, null, 2)], { type: 'application/json' });
@@ -238,6 +239,7 @@ export default function App() {
     characterRoster: '角色名冊',
     activeCombat: '戰鬥房間',
     fateClocks: '命刻記錄',
+    encounterGroups: '遭遇組',
   };
 
   const handleFullRestore = (e) => {
@@ -268,6 +270,7 @@ export default function App() {
         if (parsed.characterRoster) writeJSON(STORAGE_KEYS.characterRoster, parsed.characterRoster);
         if (parsed.activeCombat) writeJSON(STORAGE_KEYS.activeCombat, parsed.activeCombat);
         if (parsed.fateClocks) writeJSON(STORAGE_KEYS.fateClocks, parsed.fateClocks);
+        if (parsed.encounterGroups) writeJSON(STORAGE_KEYS.encounterGroups, parsed.encounterGroups);
 
         alert('完整資料備份還原成功！將為您刷新頁面以載入數據。');
         window.location.reload();

@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
   Plus,
   RotateCcw,
@@ -10,6 +10,7 @@ import {
   Eye,
   EyeOff,
   Flag,
+  Undo2,
 } from 'lucide-react';
 import {
   GiCheckedShield,
@@ -26,7 +27,24 @@ import ClockTracker from '../../components/ui/ClockTracker';
 import CombatantCard from './components/CombatantCard';
 import AddCombatantModal from './components/AddCombatantModal';
 import CharacterDrawer from './components/CharacterDrawer';
-import { migrateNpcState } from '../npc-workshop/utils/npcEngine';
+import CombatLogPanel from './components/CombatLogPanel';
+import { STAGGER_RULING_OPTIONS } from './components/DamagePanel';
+import {
+  applyDamageToCombatant,
+  applyHealingToCombatant,
+  appendCombatLog,
+  pushUndoSnapshot,
+  popUndoSnapshot,
+  relabelDuplicateCombatants,
+} from './utils/damageEngine';
+import {
+  createEncounterGroup,
+  expandEncounterGroup,
+  normalizeEncounterGroups,
+  carryOverVillainUltima,
+  quickCombatantToNpc,
+} from './utils/encounterOps';
+import { migrateNpcState, exportNpcToCombatant } from '../npc-workshop/utils/npcEngine';
 import { syncCombatantToRoster } from '../character-sheet/utils/characterEngine';
 import { VILLAIN_TIERS } from '../npc-workshop/data/constants';
 import { STORAGE_KEYS } from '../../data/keys';
@@ -68,6 +86,8 @@ import {
   toggleRevealPressurePoint,
   toggleRevealSkill,
   enforceCombatRowCollapse,
+  setStaggerVulnerabilityRuling,
+  needsStaggerVulnerabilityRuling,
 } from './utils/combatEngine';
 
 const COMBAT_STORAGE_KEY = STORAGE_KEYS.activeCombat;
@@ -120,6 +140,9 @@ export default function CombatTracker({
   // 讀取怪物庫與角色名冊
   const [npcLibrary, setNpcLibrary] = useState([]);
   const [characterRoster, setCharacterRoster] = useState([]);
+  const [encounterGroups, setEncounterGroups] = useState(
+    () => normalizeEncounterGroups(readJSON(STORAGE_KEYS.encounterGroups, [])),
+  );
 
   useEffect(() => {
     const savedNpcs = readJSON(STORAGE_KEYS.npcLibrary, []);
@@ -129,10 +152,22 @@ export default function CombatTracker({
     setCharacterRoster(Array.isArray(savedChars) ? savedChars : []);
   }, [isAddModalOpen]);
 
+  // 復原堆疊：只放記憶體（見 damageEngine 註解）；undoCount 只用來讓按鈕即時變灰。
+  const undoStackRef = useRef([]);
+  const [undoCount, setUndoCount] = useState(0);
+
   // 持久化寫入單一權威鍵並雙向回寫角色名冊
-  const commitCombatState = (updater) => {
+  // recordUndo：預設每次改動都先存一份改動前的戰場，供「復原上一步」退回。
+  const commitCombatState = (updater, { recordUndo = true } = {}) => {
     setCombatState((prev) => {
       const next = typeof updater === 'function' ? updater(prev) : updater;
+      if (next === prev) return prev;
+      // React 嚴格模式會把 updater 跑兩次；同一份 prev 只收一次。
+      const stack = undoStackRef.current;
+      if (recordUndo && stack[stack.length - 1] !== prev) {
+        undoStackRef.current = pushUndoSnapshot(stack, prev);
+        setUndoCount(undoStackRef.current.length);
+      }
       writeJSON(COMBAT_STORAGE_KEY, next);
 
       // 同步所有在場玩家角色之 HP / MP / IP / 物語點 / 六大異常回角色卡名冊
@@ -178,11 +213,13 @@ export default function CombatTracker({
 
   // 參戰者調度與移除
   const handleAddCombatant = (rawNew) => {
-    const normalized = normalizeCombatant(rawNew);
-    if (!normalized) return;
+    const batch = (Array.isArray(rawNew) ? rawNew : [rawNew]).map(normalizeCombatant).filter(Boolean);
+    if (batch.length === 0) return;
+    const normalized = batch.find((c) => !isPlayerSideCombatant(c) && c.villainTier !== 'none') || batch[batch.length - 1];
 
     commitCombatState((prev) => {
-      const merged = [...prev.combatants, normalized];
+      // 同一隻 NPC 上場第二隻起自動加 A、B、C
+      const merged = relabelDuplicateCombatants([...prev.combatants, ...batch]);
       const { combatants: rowChecked, collapsed } = enforceCombatRowCollapse(merged, prev.battleRules.combatRows);
       if (collapsed) {
         setBannerAlert('防線崩潰：後排人數達前排以上，全員強制推回前排');
@@ -204,6 +241,40 @@ export default function CombatTracker({
         combatants: rowChecked,
       };
     });
+  };
+
+  // 遭遇組：存目前敵方、整組上場、刪除
+  const saveEncounterGroups = (list) => {
+    writeJSON(STORAGE_KEYS.encounterGroups, list);
+    setEncounterGroups(list);
+  };
+
+  const handleSaveEncounterGroup = (name) => {
+    const group = createEncounterGroup(name, combatants);
+    if (group) saveEncounterGroups([...encounterGroups, group]);
+  };
+
+  const handleDeployEncounterGroup = (groupId) => {
+    const group = encounterGroups.find((g) => g.id === groupId);
+    if (!group) return;
+    const lib = readJSON(STORAGE_KEYS.npcLibrary, []);
+    const { combatants: list } = expandEncounterGroup(group, Array.isArray(lib) ? lib.map(migrateNpcState) : [], exportNpcToCombatant);
+    handleAddCombatant(list);
+  };
+
+  const handleDeleteEncounterGroup = (groupId) => {
+    saveEncounterGroups(encounterGroups.filter((g) => g.id !== groupId));
+  };
+
+  // 快速單位存入 NPC 名冊
+  const handleSaveQuickToLibrary = (instanceId) => {
+    const c = combatants.find((x) => x.instanceId === instanceId);
+    if (!c) return;
+    const lib = readJSON(STORAGE_KEYS.npcLibrary, []);
+    const next = [...(Array.isArray(lib) ? lib : []), quickCombatantToNpc(c)];
+    writeJSON(STORAGE_KEYS.npcLibrary, next);
+    setNpcLibrary(next.map(migrateNpcState));
+    setBannerAlert('已存入 NPC 名冊');
   };
 
   const handleRemoveCombatant = (instanceId) => {
@@ -247,6 +318,14 @@ export default function CombatTracker({
 
   const handleEndConflict = () => {
     commitCombatState((prev) => clearConflictSceneStates(prev));
+    const lib = readJSON(STORAGE_KEYS.npcLibrary, []);
+    const { library, names } = carryOverVillainUltima(lib, combatants);
+    if (names.length > 0) {
+      writeJSON(STORAGE_KEYS.npcLibrary, library);
+      setNpcLibrary(library.map(migrateNpcState));
+      setBannerAlert(`已把【${names.join('、')}】剩餘的終結點存回 NPC 名冊`);
+      return;
+    }
     setBannerAlert('衝突結束：已清除防禦、掩護、前後排、力竭與本場景暫時狀態（保留六大狀態異常）');
   };
 
@@ -431,6 +510,47 @@ export default function CombatTracker({
     });
   };
 
+  // 受到傷害、治療、力竭裁定（戰鬥輪次第 2 階段）
+  // 結算明細先用目前畫面上的戰場算一次回傳給側欄顯示；寫入時在 updater 內用最新狀態重算，兩者同源。
+  const withLog = (res) => (res.outcome && res.outcome.kind !== 'needsRuling'
+    ? appendCombatLog(res.state, res.outcome)
+    : res.state);
+
+  const handleApplyDamage = (instanceId, payload) => {
+    const preview = applyDamageToCombatant(combatState, instanceId, payload);
+    if (preview.outcome?.kind === 'damage') {
+      commitCombatState((prev) => withLog(applyDamageToCombatant(prev, instanceId, payload)));
+    }
+    return preview.outcome;
+  };
+
+  const handleResolveStaggerRuling = (instanceId, mode, payload) => {
+    const run = (st) => applyDamageToCombatant(setStaggerVulnerabilityRuling(st, mode), instanceId, { ...payload, staggerMode: mode });
+    const preview = run(combatState);
+    commitCombatState((prev) => withLog(run(prev)));
+    return preview.outcome;
+  };
+
+  const handleHeal = (instanceId, payload) => {
+    commitCombatState((prev) => withLog(applyHealingToCombatant(prev, instanceId, payload)));
+  };
+
+  const handleSetStaggerRuling = (mode) => {
+    commitCombatState((prev) => setStaggerVulnerabilityRuling(prev, mode));
+  };
+
+  const handleUndo = () => {
+    const { stack, snapshot } = popUndoSnapshot(undoStackRef.current);
+    if (!snapshot) return;
+    undoStackRef.current = stack;
+    setUndoCount(stack.length);
+    commitCombatState(snapshot, { recordUndo: false });
+  };
+
+  const handleClearLog = () => {
+    commitCombatState((prev) => ({ ...prev, log: [] }));
+  };
+
   // 場景命刻管理
   const handleAddSceneClock = () => {
     const newClock = {
@@ -449,7 +569,7 @@ export default function CombatTracker({
     commitCombatState((prev) => ({
       ...prev,
       sceneClocks: prev.sceneClocks.map((c) => (c.id === clkId ? { ...c, ...patch } : c)),
-    }));
+    }), { recordUndo: !('title' in patch) });
   };
 
   const handleRemoveSceneClock = (clkId) => {
@@ -557,6 +677,18 @@ export default function CombatTracker({
               推進至下一輪{allTurnsDone ? '（全員已動）' : ''}
             </JRPGButton>
 
+            <button
+              type="button"
+              data-testid="btn-undo-combat"
+              onClick={handleUndo}
+              disabled={undoCount === 0}
+              className="px-2.5 py-1.5 rounded bg-cool-panel-2 border border-cool-line hover:border-ink-2 text-xs font-bold text-ink inline-flex items-center gap-1 transition-colors duration-120 disabled:opacity-40 disabled:cursor-not-allowed"
+              title={undoCount === 0 ? '沒有可以復原的動作' : '復原上一步'}
+            >
+              <Undo2 className="w-3.5 h-3.5" />
+              <span>復原上一步</span>
+            </button>
+
             <JRPGButton
               variant="secondary"
               size="sm"
@@ -652,6 +784,36 @@ export default function CombatTracker({
                 </button>
               );
             })}
+            {needsStaggerVulnerabilityRuling(battleRules) && (
+              <div
+                data-testid="rule-stagger-ruling"
+                className="sm:col-span-2 lg:col-span-4 p-3 rounded border border-cool-line bg-cool-panel-2 space-y-2"
+              >
+                <span className="text-xs font-bold text-ink">力竭目標的弱點傷害</span>
+                <div className="flex gap-1.5 flex-wrap">
+                  {STAGGER_RULING_OPTIONS.map((opt) => {
+                    const active = battleRules.staggerVulnerability === opt.mode;
+                    return (
+                      <button
+                        key={opt.mode}
+                        type="button"
+                        data-testid={`rule-stagger-ruling-${opt.mode}`}
+                        aria-pressed={active}
+                        onClick={() => handleSetStaggerRuling(opt.mode)}
+                        className={`px-2.5 py-1 rounded border text-xs font-bold transition-colors duration-120 ${
+                          active
+                            ? 'bg-signal-accent text-white border-signal-accent'
+                            : 'bg-cool-card text-ink border-cool-line hover:bg-cool-panel'
+                        }`}
+                      >
+                        {opt.label}
+                      </button>
+                    );
+                  })}
+                </div>
+                <p className="text-t12 text-ink-2 leading-snug">承壓與力竭、優勢點兩條都開啟時才需要選。建議開團前和玩家講好。</p>
+              </div>
+            )}
           </div>
         )}
 
@@ -749,6 +911,9 @@ export default function CombatTracker({
           </button>
         </div>
       )}
+
+      {/* 戰鬥紀錄 */}
+      <CombatLogPanel log={combatState.log} onClear={handleClearLog} />
 
       {/* 可收折場景命刻區 */}
       <div className="bg-cool-card rounded border border-cool-line p-3.5 space-y-3">
@@ -985,6 +1150,10 @@ export default function CombatTracker({
         characterRoster={characterRoster}
         existingCombatants={combatants}
         onAddCombatant={handleAddCombatant}
+        encounterGroups={encounterGroups}
+        onSaveEncounterGroup={handleSaveEncounterGroup}
+        onDeployEncounterGroup={handleDeployEncounterGroup}
+        onDeleteEncounterGroup={handleDeleteEncounterGroup}
       />
 
       {/* 戰術操作與角色詳情面板 */}
@@ -998,6 +1167,10 @@ export default function CombatTracker({
         isGmView={isGmView}
         initialTab={initialDrawerTab}
         onResourceDelta={handleResourceDelta}
+        onApplyDamage={isGmView ? handleApplyDamage : undefined}
+        onResolveStaggerRuling={handleResolveStaggerRuling}
+        onHeal={handleHeal}
+        onSaveQuickToLibrary={handleSaveQuickToLibrary}
         onAdjustTurns={handleAdjustTurns}
         onSpendSuperiority={handleSpendSuperiority}
         onToggleStatus={handleToggleStatus}

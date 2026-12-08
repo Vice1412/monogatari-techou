@@ -672,6 +672,18 @@ export const migrateNpcState = (npc) => {
 };
 
 // Convert NPC to Combatant specification for Combat Room
+/**
+ * 名冊 NPC 上場時的終結點（核心 p.101：反派不能自行補回終結點，只有升級時重滿）。
+ * 衝突結束時剩下的點數會存回名冊（ultimaRemaining ＋ 當時的反派等級 ultimaTier）；
+ * 反派等級沒變就照存下的數字，等級被改過或從沒存過則滿格。
+ */
+export const resolveStoredUltima = (npc, villainTier, maxUltima) => {
+  const stored = Number(npc?.ultimaRemaining);
+  if (npc?.ultimaRemaining === undefined || npc?.ultimaRemaining === null || !Number.isFinite(stored)) return maxUltima;
+  if (npc?.ultimaTier !== villainTier) return maxUltima;
+  return Math.max(0, Math.min(maxUltima, Math.floor(stored)));
+};
+
 export const exportNpcToCombatant = (npc) => {
   const stats = calculateNpcStats(npc);
   const maxHp = stats.HP || 50;
@@ -708,7 +720,7 @@ export const exportNpcToCombatant = (npc) => {
     championMultiplier,
     villainTier,
     ultimaPoints: {
-      current: maxUltima,
+      current: resolveStoredUltima(npc, villainTier, maxUltima),
       max: maxUltima
     },
     role: npc.role || '暴徒',

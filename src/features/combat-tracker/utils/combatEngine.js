@@ -29,8 +29,14 @@ export const DEFAULT_BATTLE_RULES = Object.freeze({
   initiativeVariant: false,
   pressureAndStagger: false,
   combatRows: false,
-  superiority: false
+  superiority: false,
+  // 【承壓與力竭】與【優勢點】同時開啟時，力竭目標被打中弱點要怎麼算：
+  // 'double'＝照常兩倍傷害；'superiority'＝不加倍、攻擊方獲得 1 優勢點。
+  // 刻意沒有預設值（null）：原書沒寫死兩條規則的互動，GM 裁定要和每團玩家講好，不替他們決定。
+  staggerVulnerability: null
 });
+
+export const STAGGER_VULNERABILITY_MODES = Object.freeze(['double', 'superiority']);
 
 export const REVEAL_TIERS = Object.freeze([0, 7, 10, 13, 'all']);
 
@@ -253,6 +259,7 @@ export const createDefaultCombatState = () => ({
   superiorityPool: 0,
   battleRules: { ...DEFAULT_BATTLE_RULES },
   combatants: [],
+  log: [],
   sceneClocks: [
     { id: 'sc_1', title: '主要目標／戰場倒數', totalSegments: 6, filledSegments: 0, theme: 'red', type: 'circle' }
   ]
@@ -264,7 +271,10 @@ export const normalizeCombatState = (raw) => {
     initiativeVariant: raw.battleRules?.initiativeVariant === true,
     pressureAndStagger: raw.battleRules?.pressureAndStagger === true,
     combatRows: raw.battleRules?.combatRows === true,
-    superiority: raw.battleRules?.superiority === true
+    superiority: raw.battleRules?.superiority === true,
+    staggerVulnerability: STAGGER_VULNERABILITY_MODES.includes(raw.battleRules?.staggerVulnerability)
+      ? raw.battleRules.staggerVulnerability
+      : null
   };
   const normList = Array.isArray(raw.combatants)
     ? raw.combatants.map(normalizeCombatant).filter(Boolean)
@@ -281,7 +291,9 @@ export const normalizeCombatState = (raw) => {
     superiorityPool: clampInt(raw.superiorityPool ?? 0, -SUPERIORITY_MAX, SUPERIORITY_MAX),
     battleRules,
     combatants,
-    sceneClocks: Array.isArray(raw.sceneClocks) ? raw.sceneClocks : []
+    sceneClocks: Array.isArray(raw.sceneClocks) ? raw.sceneClocks : [],
+    // 第 2 階段戰鬥紀錄（結構化資料，上限 200 筆；見 damageEngine.appendCombatLog）
+    log: Array.isArray(raw.log) ? raw.log.filter((e) => e && typeof e === 'object').slice(-200) : []
   };
 };
 
@@ -374,6 +386,20 @@ export const getEffectiveAffinities = (combatant, battleRules = DEFAULT_BATTLE_R
   });
   return out;
 };
+
+/**
+ * 記下本團對「力竭目標的弱點傷害」的裁定（見 DEFAULT_BATTLE_RULES.staggerVulnerability）。
+ * 傳 null 可清除裁定，回到「每次遇到再問」。
+ */
+export const setStaggerVulnerabilityRuling = (state, mode) => {
+  const next = STAGGER_VULNERABILITY_MODES.includes(mode) ? mode : null;
+  return { ...state, battleRules: { ...(state.battleRules || DEFAULT_BATTLE_RULES), staggerVulnerability: next } };
+};
+
+/** 兩條規則都開啟時，才需要這個裁定。 */
+export const needsStaggerVulnerabilityRuling = (battleRules) => Boolean(
+  battleRules?.pressureAndStagger && battleRules?.superiority
+);
 
 /** 場上在戰敵方的最高先攻值（供標準先攻檢定難度顯示）。 */
 export const getHighestEnemyInitiative = (combatants = []) => {
@@ -554,7 +580,8 @@ export const advanceNextRound = (state) => {
 
 /** 切換戰場四項選用規則（各自獨立可疊加）。 */
 export const toggleBattleRule = (state, ruleKey) => {
-  if (!(ruleKey in DEFAULT_BATTLE_RULES)) return state;
+  // 只有開關型規則能切換；staggerVulnerability 是二選一裁定，走 setStaggerVulnerabilityRuling。
+  if (typeof DEFAULT_BATTLE_RULES[ruleKey] !== 'boolean') return state;
   const nextVal = !state.battleRules?.[ruleKey];
   const nextRules = { ...(state.battleRules || DEFAULT_BATTLE_RULES), [ruleKey]: nextVal };
 
