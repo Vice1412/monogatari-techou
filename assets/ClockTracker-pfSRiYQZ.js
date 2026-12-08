@@ -1,4 +1,4 @@
-import{c as g,j as e,hk as u}from"./index-CDA_PFvL.js";import{R as B,I as F}from"./identityPalette-DZW8aDoM.js";/**
+import{c as g,j as e,hk as u}from"./index-D7-fh4P2.js";import{R as B,I as F}from"./identityPalette-BTokymur.js";/**
  * @license lucide-react v1.47.0 - ISC
  *
  * This source code is licensed under the ISC license.
