@@ -28,6 +28,7 @@ import { DAMAGE_TYPES, VILLAIN_TIERS, NEGATIVE_SKILLS_DATA, SPELLS_DATA, isOffen
 import { getPlainText } from './displayText';
 import { resolveAttack } from './attackDisplay';
 import { SPECIES_DATA } from '../data/speciesData';
+import { DEFAULT_NPC_NAME, isPlaceholderNpcName } from './npcEngine';
 
 export const parseFormulaToCcfoliaDice = (rawFormula, fallback = '1{DEX}+1{MIG}') => {
   if (!rawFormula || typeof rawFormula !== 'string') return fallback;
@@ -126,7 +127,7 @@ export const buildNpcText = (ctx, format = 'markdown') => {
     const villainTier = state.villainTier || 'none';
     const villainInfo = VILLAIN_TIERS[villainTier];
     text += "```yaml\n";
-    text += `=== ${state.name || '未知實體'} (Lv.${state.level}) ===\n`;
+    text += `=== ${state.name || DEFAULT_NPC_NAME} (Lv.${state.level}) ===\n`;
     text += `【${rankDisplay}】${state.role}${villainTier !== 'none' && villainInfo && revealLevel === 'full' ? ` (${villainInfo.label} - 終結點 ${villainInfo.up})` : ''}\n`;
     text += "```\n";
     if (isRevealed('stats')) {
@@ -582,7 +583,7 @@ export const buildNpcText = (ctx, format = 'markdown') => {
     }
 
     if (isRevealed('combat')) {
-      const validNpcName = state.name && state.name.trim() !== "" && state.name !== "未知實體" ? state.name.trim() : null;
+      const validNpcName = isPlaceholderNpcName(state.name) ? null : state.name.trim();
 
       // 1. 基本攻擊
       if (attackSkills.length > 0) {

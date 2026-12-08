@@ -39,7 +39,7 @@ const SectionAccordion = ({ title, icon, current, max, hideIfZeroMax = false, de
       </button>
       {isExpanded && (
         <div className="p-4 bg-[#fbf7ee]/60 rounded-b animate-fade-in">
-          {isOverflow && <WarningNote tone="danger" title="額度溢出警告" className="mb-4">您目前的選擇已超過系統允許的上限或缺少前置技能。所有標記為紅色的技能將<strong>強制失效</strong>。</WarningNote>}
+          {isOverflow && <WarningNote tone="danger" title="超過額度" className="mb-4">選太多了，或缺少前置技能。標紅的技能<strong>不會生效</strong>。</WarningNote>}
           {children}
         </div>
       )}

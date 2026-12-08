@@ -24,7 +24,9 @@
  *   那部分依 §AW9 第 3 條，要抽成純函式才測得到（例如 `buildNpcText`）。
  */
 import React from 'react';
+import { readFileSync } from 'node:fs';
 import { renderToStaticMarkup } from 'react-dom/server';
+import { DEFAULT_NPC_NAME, isPlaceholderNpcName } from '../src/features/npc-workshop/utils/npcEngine.js';
 import NPCWorkshop from '../src/features/npc-workshop/NPCWorkshop.jsx';
 import CopyButton from '../src/features/npc-workshop/components/CopyButton.jsx';
 import SectionAccordion from '../src/features/npc-workshop/components/SectionAccordion.jsx';
@@ -124,7 +126,7 @@ if (desktopError === null) {
     // **不顯示**（同一動作不得有兩顆按鈕，見 `docs/decisions.md` §CI）。空狀態的
     // 「建立第一位 NPC」才是這一屏的主要動作，故錨點改指它。
     ['主要動作按鈕「建立第一位 NPC」', '建立第一位 NPC'],
-    ['空檔案庫提示文案', '檔案庫目前空空如也'],
+    ['空檔案庫提示文案', '還沒有 NPC</p>'],
   ];
   anchors.forEach(([label, needle]) => {
     check(`輸出包含${label}`, desktopHtml.includes(needle), `找不到「${needle}」`);
@@ -271,7 +273,7 @@ for (let step = 1; step <= 6; step += 1) {
 // 步驟導覽與浮動 4 卡側欄本身一定在——這是「確實走到統一化建角流程」的證據。
 const firstOk = stepHtml[1];
 if (firstOk !== undefined) {
-  check('建角流程外框有渲染（含構築流程檢核表）', firstOk.includes('構築流程'), '找不到「構築流程」');
+  check('建角流程外框有渲染（含構築流程檢核表）', firstOk.includes('tracking-wider">步驟</span>'), '找不到側欄「步驟」');
   check('建角流程含頂部 Quick Assembly 規則摘要條', firstOk.includes('data-testid="npc-rules-summary-bar"'), '找不到規則摘要條');
   check('建角流程含左側身分小卡（且具 shrink-0 防高度壓扁）', /data-testid="npc-sidebar-identity"[^>]*shrink-0/.test(firstOk), '找不到左側身分小卡或缺少 shrink-0');
   check('建角流程含左側完整度自檢卡', firstOk.includes('data-testid="npc-completeness-card"'), '找不到完整度自檢卡');
@@ -290,14 +292,14 @@ check('6 道步驟的輸出彼此不同（不是同一份畫面）', distinctCou
 
 // 逐步驟的內容錨點（對齊 Bestiary Vol. 1 p.27 順序：1 定位 → 2 等級 → 3 配置與能力 → 4 冠位與負面 → 5 物種 → 6 命名、特質與戰術）。
 const STEP_ANCHORS = [
-  [1, '選擇NPC的定位'],
+  [1, '步驟 1：選定位'],
   [2, '分配等級與階級'],
   [3, '步驟 3：定位配置與能力'],
   [4, '步驟 4：冠位與負面技能'],
   [4, '二、配置負面技能'],
   [5, '步驟 5：物種與種族選項'],
   [6, '步驟 6：命名、特質與戰術'],
-  [6, '戰術與行動輪替'],
+  [6, '>戰術</h4>'],
 ];
 STEP_ANCHORS.forEach(([step, needle]) => {
   const html = stepHtml[step];
@@ -364,7 +366,7 @@ const restoredBuild = withBackend(
   { [draftKey]: JSON.stringify({ npc: draftNpc, mainTab: 'build', step: 5, subTab: 'skills' }) },
   () => renderPlain()
 );
-check('草稿（建角頁離開）→ 回到建角流程而不是檔案庫', restoredBuild.includes('構築流程'), '找不到「構築流程」');
+check('草稿（建角頁離開）→ 回到建角流程而不是檔案庫', restoredBuild.includes('tracking-wider">步驟</span>'), '找不到側欄「步驟」');
 check('草稿記著的步驟被接回（第 5 步「物種與種族選項」）', restoredBuild.includes('步驟 5：物種與種族選項'), '找不到「步驟 5：物種與種族選項」');
 check('接回建角頁時不顯示接續提示條', !restoredBuild.includes(DRAFT_BANNER), '不該出現提示條');
 
@@ -373,7 +375,7 @@ const restoredLib = withBackend(
   { [draftKey]: JSON.stringify({ npc: draftNpc, mainTab: 'library', step: 1, subTab: 'skills' }) },
   () => renderPlain()
 );
-check('草稿（檔案庫離開）→ 停在檔案庫', restoredLib.includes('檔案庫目前空空如也'), '找不到檔案庫空狀態文案');
+check('草稿（檔案庫離開）→ 停在檔案庫', restoredLib.includes('還沒有 NPC</p>'), '找不到檔案庫空狀態文案');
 check('檔案庫出現接續草稿提示條', restoredLib.includes(DRAFT_BANNER), '找不到提示條');
 check('提示條提供「繼續編輯」', restoredLib.includes('繼續編輯'), '找不到「繼續編輯」');
 check('提示條提供「丟棄」', restoredLib.includes('丟棄'), '找不到「丟棄」');
@@ -381,7 +383,7 @@ check('提示條提供「丟棄」', restoredLib.includes('丟棄'), '找不到�
 // F3：沒有草稿 → 提示條不得出現（「不傳時行為逐字不變」的同一條鐵律）。
 const noDraft = withBackend({}, () => renderPlain());
 check('沒有草稿時不顯示提示條', !noDraft.includes(DRAFT_BANNER), '不該出現提示條');
-check('沒有草稿時停在檔案庫', noDraft.includes('檔案庫目前空空如也'), '找不到檔案庫空狀態文案');
+check('沒有草稿時停在檔案庫', noDraft.includes('還沒有 NPC</p>'), '找不到檔案庫空狀態文案');
 
 // F4：壞掉的草稿不得讓工坊開不起來（手改備份檔／半截寫入）。
 const badDrafts = {
@@ -510,6 +512,26 @@ const pcPreviewHtml = renderToStaticMarkup(React.createElement(CharacterClassicP
 }));
 check('CharacterClassicPreviewCard 可獨立渲染且含古典雙線與四維', pcPreviewHtml.includes('data-testid="pc-classic-preview-card"') && pcPreviewHtml.includes('艾莉絲') && pcPreviewHtml.includes('精鋼細劍') && pcPreviewHtml.includes('元素魔法'), `長度 ${pcPreviewHtml.length}`);
 
+
+// ── 2026-12-09 GM 裁定（第四批去 AI 腔）：NPC 工坊退役的說法不能再寫回畫面 ──
+{
+  const strip = (src) => src.replace(/\{\/\*[\s\S]*?\*\/\}/g, '').replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '');
+  const readSrc = (p) => strip(readFileSync(new URL(`../${p}`, import.meta.url), 'utf8'));
+  const visibleSrc = [
+    'src/features/npc-workshop/NPCWorkshop.jsx',
+    'src/features/npc-workshop/components/NPCCardPreview.jsx',
+    'src/features/npc-workshop/components/FreeModeConfirmModal.jsx',
+    'src/features/npc-workshop/components/SectionAccordion.jsx',
+  ].map(readSrc).join('\n');
+  const retired = ['未知實體', '未命名實體', '新怪物', '空空如也', '推入戰鬥', 'Quick Assembly', '力量尚未覺醒', '一鍵覺醒',
+    '構築頁面', '構築流程', '完整度自檢', '全數就緒', '關聯實體', '額度溢出警告', '天賦里程碑', '此操作無法復原'];
+  const found = retired.filter((s) => visibleSrc.includes(s));
+  check('NPC 工坊畫面不再出現退役的說法', found.length === 0, `還有：${found.join('、')}`);
+  check('新 NPC 的預設名字是「未命名 NPC」', DEFAULT_NPC_NAME === '未命名 NPC', DEFAULT_NPC_NAME);
+  const placeholderCases = [[DEFAULT_NPC_NAME, true], ['未知實體', true], ['未命名實體', true], ['新怪物', true], ['  ', true], [undefined, true], ['灰燼騎士', false]];
+  const wrong = placeholderCases.filter(([n, want]) => isPlaceholderNpcName(n) !== want);
+  check('舊版預設名字仍算「還沒取名」，真名不算', wrong.length === 0, `判錯：${wrong.map(([n]) => String(n)).join('、')}`);
+}
 
 // ── 輸出 ──────────────────────────────────────────────────────
 

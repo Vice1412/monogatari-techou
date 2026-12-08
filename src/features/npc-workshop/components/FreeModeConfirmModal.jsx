@@ -21,7 +21,7 @@ export default function FreeModeConfirmModal({ isOpen, onClose, onConfirm }) {
           </div>
           <div>
             <h3 className="text-base md:text-lg font-black tracking-widest text-[#3c2415]">切換至自由模式</h3>
-            <p className="text-t12 text-[#6b5a4b] font-bold tracking-wider">解除 Quick Assembly 規則限制，保留原書數值對照</p>
+            <p className="text-t12 text-[#6b5a4b] font-bold tracking-wider">不受原書限制，但會一直顯示原書數值給你對照</p>
           </div>
         </div>
 

@@ -136,7 +136,7 @@ export default function BookCoverHub({ onSelectChapter, onOpenDice, onBackup, on
         <div className="hidden w-11 shrink-0 flex-col items-center justify-between bg-[#76252d] py-6 md:flex">
           <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-[#f7f3e8]/45" />
           <div className="[writing-mode:vertical-rl] font-serif text-t12 font-semibold tracking-[0.42em] text-[#f7f3e8]">
-            物語手帳 · 冒險典籍
+            物語手帳
           </div>
           <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-[#f7f3e8]/45" />
         </div>

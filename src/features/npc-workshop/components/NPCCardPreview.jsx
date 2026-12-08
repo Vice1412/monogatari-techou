@@ -14,7 +14,8 @@ import {
   calculateNpcStats,
   getSpeciesAffinities,
   resolveTemplateVariables,
-  getDynamicValues
+  getDynamicValues,
+  DEFAULT_NPC_NAME
 } from '../utils/npcEngine';
 import { resolveAttack } from '../utils/attackDisplay';
 import {
@@ -92,7 +93,7 @@ export default function NPCCardPreview({
         <div className="flex-1 min-w-0">
           <div className="flex items-center gap-2 flex-wrap">
             <h3 className="font-serif font-black text-xl text-[#3c2415] truncate tracking-wide">
-              {npc.name || '未命名實體'}
+              {npc.name || DEFAULT_NPC_NAME}
             </h3>
             <JRPGBadge variant="ink" size="xs">
               Lv {npc.level}

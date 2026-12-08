@@ -285,7 +285,7 @@ section('E. SSR 介面渲染守門');
   const bannerMatch = step3Html.match(/data-testid="free-mode-banner"[\s\S]*?<\/div><div class="flex-1 flex overflow-hidden/);
   const bannerHtml = bannerMatch ? bannerMatch[0] : '';
   check('步驟 3：自由模式渲染規則摘要條與展開平衡參考按鈕（橫幅內不再重複放切回按鈕）',
-    step3Html.includes('data-testid="free-mode-banner"') && bannerHtml.includes('展開規則與平衡參考') && !bannerHtml.includes('切回嚴謹模式'));
+    step3Html.includes('data-testid="free-mode-banner"') && bannerHtml.includes('規則與平衡參考 ▾') && !bannerHtml.includes('切回嚴謹模式'));
   check('步驟 3：自訂能力表單提供「基本攻擊」分類選項',
     step3Html.includes('data-testid="custom-skill-category"') && step3Html.includes('<option value="attack">基本攻擊</option>'));
 

@@ -97,6 +97,8 @@ import {
   PRESSURE_WEAPON_CATEGORIES,
   recommendedPressureCount,
   togglePressurePoint,
+  DEFAULT_NPC_NAME,
+  isPlaceholderNpcName,
 } from './utils/npcEngine';
 import { resolveDragDirection } from './utils/dragDirection';
 // 顯示用文字工具（2026-10-16 抽出）：純函式，原本埋在下面，抽出去才測得到。
@@ -441,8 +443,8 @@ export default function App({
     if (was && !state.isFreeModeEnabled) {
       const hadCustomDice = !!state.customDice && Object.keys(state.customDice).some(k => state.customDice[k]);
       showToast(hadCustomDice
-        ? '已恢復嚴謹模式：自訂骰子已還原為標準值（設定仍保留，再開自由模式即恢復），技能額度與規則限制重新計算。'
-        : '已恢復嚴謹模式：重新計算技能額度與規則限制。', 'success');
+        ? '已切回嚴謹模式，技能額度重新照原書算（自訂的屬性骰先收起來，下次開自由模式會回來）'
+        : '已切回嚴謹模式，技能額度重新照原書算', 'success');
     }
   }, [state && state.isFreeModeEnabled]);
 
@@ -450,7 +452,7 @@ export default function App({
     setIsFreeModeConfirmOpen(false);
     if (!state) return;
     setState(prev => ({ ...prev, isFreeModeEnabled: true }));
-    showToast('已解除規則限制：現在可以自由編輯體質骰子與技能額度！', 'success');
+    showToast('已切到自由模式：可以改屬性骰和技能額度', 'success');
   };
 
   const [toast, setToast] = useState(null);
@@ -462,10 +464,10 @@ export default function App({
       combatants.push(combatant);
       activeCombat.combatants = combatants;
       writeJSON(STORAGE_KEYS.activeCombat, activeCombat);
-      showToast(`已將【${npc.name || 'NPC'}】推入戰鬥房間！`, 'success');
+      showToast(`【${npc.name || 'NPC'}】已加入戰鬥輪次`, 'success');
     } catch (e) {
       console.error('Failed to send to combat:', e);
-      showToast('入戰失敗，請確認怪物數據完整。', 'error');
+      showToast('沒能加入戰鬥輪次，請檢查這張 NPC 的資料', 'error');
     }
   };
 
@@ -506,7 +508,7 @@ export default function App({
     if (activeMainTab !== 'library') {
       onSubNavChange({
         label: '返回檔案庫',
-        subTitle: `構建：${state?.name || '自訂 NPC'}`,
+        subTitle: `編輯：${state?.name || DEFAULT_NPC_NAME}`,
         onBack: () => {
           handleSaveToLibrary();
           setActiveMainTab('library');
@@ -676,7 +678,7 @@ export default function App({
               });
               return newLib;
             });
-            showToast(`成功備份/匯入 ${parsed.length} 個 NPC 至檔案庫！`, "success");
+            showToast(`已匯入 ${parsed.length} 個 NPC`, "success");
             setActiveMainTab('library');
           } else if (parsed && typeof parsed === 'object') {
             const migrated = migrateNpcState(parsed);
@@ -685,7 +687,7 @@ export default function App({
             showToast(`已讀取「${migrated.name || 'NPC'}」——按右上「儲存」才會進檔案庫`, "success");
           }
         } catch (err) {
-          showToast("JSON 格式解析失敗，請確認檔案內容是否正確！", "error");
+          showToast("讀不懂這個檔案，請確認是從這裡匯出的 NPC 檔", "error");
         }
       };
       reader.readAsText(file);
@@ -705,7 +707,7 @@ export default function App({
   // --- Task 3.2: Backup All NPCs ---
   const handleBackupAllNPCs = () => {
     if (!library || library.length === 0) {
-      showToast("檔案庫目前為空，無可備份的 NPC", "warning");
+      showToast("還沒有 NPC，不用備份", "warning");
       return;
     }
     const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(library, null, 2));
@@ -716,7 +718,7 @@ export default function App({
     document.body.appendChild(downloadAnchor);
     downloadAnchor.click();
     downloadAnchor.remove();
-    showToast(`已成功備份包含 ${library.length} 個 NPC 的全庫檔案！`, "success");
+    showToast(`已下載備份（${library.length} 個 NPC）`, "success");
   };
 
   // --- Task 3.3: Reverse Card Inspector Click Handler ---
@@ -920,7 +922,7 @@ export default function App({
     initialSkills = syncLevelPassives("暴徒", 5, initialSkills);
     const newNpc = {
       id: `npc_${Date.now()}`,
-      name: "未知實體", traits: "", story: "", tactics: "", role: "暴徒", level: 5, rank: "士兵", championMultiplier: 1, partyLevel: 5,
+      name: DEFAULT_NPC_NAME, traits: "", story: "", tactics: "", role: "暴徒", level: 5, rank: "士兵", championMultiplier: 1, partyLevel: 5,
       villainTier: "none",
       avatarBase64: null, avatarScale: 1, avatarFit: 'cover', avatarOffsetX: 0, avatarOffsetY: 0, skills: initialSkills,
       selectedSpeciesId: null,
@@ -980,7 +982,7 @@ export default function App({
     const stamped = { ...latest, updatedAt: new Date().toISOString() };
     setRoleDrafts({});
     setLibrary(prevLib => getReconciledLibrary(stamped, prevLib));
-    showToast(`已成功儲存「${latest.name || "未知實體"}」！`, 'success');
+    showToast(`已儲存「${latest.name || DEFAULT_NPC_NAME}」`, 'success');
   };
 
   // ── 檔案庫頁的「接續草稿」提示條（2026-10-22，見 `docs/decisions.md` §BS）─────
@@ -1001,7 +1003,7 @@ export default function App({
     const copy = duplicateNpcRecord(npc);
     if (!copy) return;
     setLibrary(prev => [copy, ...prev]);
-    showToast(`已複製「${npc.name || '未知實體'}」為新副本`, 'success');
+    showToast(`已複製「${npc.name || DEFAULT_NPC_NAME}」為新副本`, 'success');
   };
 
   const handleResumeDraft = () => {
@@ -1047,7 +1049,7 @@ export default function App({
     const targetNPC = updatedLibrary.find(n => n.id === targetId);
     if (targetNPC) {
       setState(targetNPC);
-      showToast(`已切換至「${targetNPC.name || "未知實體"}」`);
+      showToast(`已切換至「${targetNPC.name || DEFAULT_NPC_NAME}」`);
     }
   };
 
@@ -1946,7 +1948,7 @@ export default function App({
       avatarRawBase64: pendingRawSource || p.avatarRawBase64 || croppedDataUrl
     }));
     setIsCropModalOpen(false);
-    showToast("頭像裁切與調整完成！");
+    showToast("頭像已更新");
   };
 
   const handleAvatarDragEnter = (e) => {
@@ -2000,7 +2002,7 @@ export default function App({
     if (!sheetRef.current) return;
 
     setRoleDrafts({});
-    showToast("正在處理並匯出高畫質 JPG，請稍候...");
+    showToast("正在匯出圖片…");
 
     try {
       // 不要 await document.fonts.ready：
@@ -2035,7 +2037,7 @@ export default function App({
       a.click();
       document.body.removeChild(a);
 
-      showToast("角色卡已成功匯出！", "success");
+      showToast("已匯出圖片", "success");
     } catch (error) {
       console.error('Export failed:', error);
       showToast("匯出失敗，請重試或更換瀏覽器。", "error");
@@ -2076,7 +2078,7 @@ export default function App({
       const item = new ClipboardItem({ "image/png": blob });
       await navigator.clipboard.write([item]);
 
-      showToast("圖片已成功複製到剪貼簿！", "success");
+      showToast("已複製圖片", "success");
     } catch (error) {
       console.error('Copy to clipboard failed:', error);
       showToast("複製失敗，您的瀏覽器可能不支援直接複製圖片，請嘗試匯出。", "error");
@@ -2094,7 +2096,7 @@ export default function App({
     a.href = dataStr;
     a.download = `${npc.name || 'npc'}_fabula_ultima.json`;
     a.click();
-    showToast(`成功匯出「${npc.name || 'NPC'}」的存檔資料！`, 'success');
+    showToast(`已匯出「${npc.name || 'NPC'}」`, 'success');
   };
 
   const handleImportJSON = (e) => {
@@ -2108,7 +2110,7 @@ export default function App({
       try {
         parsed = JSON.parse(event.target.result);
       } catch (err) {
-        showToast("無效的 JSON 檔案！請確認格式是否正確。", 'error');
+        showToast("讀不懂這個檔案，請確認是從這裡匯出的 NPC 檔", 'error');
         return;
       }
 
@@ -2140,7 +2142,7 @@ export default function App({
       }
 
       if (!parsed || typeof parsed !== 'object') {
-        showToast("無效的 JSON 檔案！請確認格式是否正確。", 'error');
+        showToast("讀不懂這個檔案，請確認是從這裡匯出的 NPC 檔", 'error');
         return;
       }
 
@@ -2150,7 +2152,7 @@ export default function App({
         setActiveMainTab('build');
         showToast(`已讀取「${loadedState.name || 'NPC'}」——按右上「儲存」才會進檔案庫`);
       } catch (err) {
-        showToast("無效的 JSON 檔案！請確認格式是否正確。", 'error');
+        showToast("讀不懂這個檔案，請確認是從這裡匯出的 NPC 檔", 'error');
       }
     };
     reader.readAsText(file);
@@ -2178,7 +2180,7 @@ export default function App({
 
   const renderCharacterCard = () => {
     if (!state) return null;
-    const validNpcName = state.name && state.name.trim() !== "" && state.name !== "未知實體" ? state.name.trim() : null;
+    const validNpcName = isPlaceholderNpcName(state.name) ? null : state.name.trim();
     const validLinks = (state.linkedNpcs || []).map(id => library.find(n => n.id === id)).filter(Boolean);
 
     const isRevealed = (category) => {
@@ -2194,10 +2196,10 @@ export default function App({
       <div className="w-full max-w-4xl flex flex-col gap-2">
         {validLinks.length > 0 && (
           <div className="bg-[#f4ebd9] border border-[#d6c7ab] p-2.5 flex flex-wrap gap-2 items-center justify-center relative overflow-hidden rounded text-[#2c221e]">
-            <span className="text-xs text-[#3c2415] font-bold mr-2 tracking-wider flex items-center z-10"><Link size={14} className="mr-1" />關聯實體快速跳轉：</span>
+            <span className="text-xs text-[#3c2415] font-bold mr-2 tracking-wider flex items-center z-10"><Link size={14} className="mr-1" />相關 NPC：</span>
             {validLinks.map(link => (
               <button key={link.id} onClick={() => handleJumpToNPC(link.id)} className="bg-[#fffdf9] hover:bg-[#f4ebd9] text-[#3c2415] text-t11 font-bold px-3 py-1 rounded-full border border-[#d6c7ab] hover:border-[#3c2415] transition-all flex items-center z-10">
-                {link.name || "未知"}
+                {link.name || DEFAULT_NPC_NAME}
               </button>
             ))}
           </div>
@@ -2721,8 +2723,8 @@ export default function App({
               </WarningNote>
             )}
             <div>
-              <h3 className="font-bold text-t16 text-[#2c221e]">步驟 1：選擇NPC的定位</h3>
-              <p className="mt-1 text-t12 text-[#6b5a4b] leading-relaxed">先從上排點選定位（或左右滑動卡片切換），檢視職責與起始體質後按下「確認定位」。</p>
+              <h3 className="font-bold text-t16 text-[#2c221e]">步驟 1：選定位</h3>
+              <p className="mt-1 text-t12 text-[#6b5a4b] leading-relaxed">點上排選定位，看完說明按「確認定位」</p>
             </div>
 
             {/* Role Quick Select Bar（滿寬上排，與下方寬卡左右齊平） */}
@@ -2822,7 +2824,7 @@ export default function App({
 
                     {activeRoleData?.base && (
                       <div className="pt-3 border-t border-[#e8dcc4] space-y-1.5">
-                        <div className="text-t11 font-bold text-[#6b5a4b]">Lv. 5 小兵起始體質參考</div>
+                        <div className="text-t11 font-bold text-[#6b5a4b]">Lv 5 士兵的起始數值</div>
                         <div className="flex flex-wrap items-stretch gap-1.5">
                           <div className="flex-1 min-w-[210px] grid grid-cols-4 border border-[#d6c7ab] divide-x divide-[#e8dcc4] bg-[#f9f5eb]">
                             {[
@@ -2880,12 +2882,12 @@ export default function App({
             <div className="flex-1 overflow-y-auto pr-1 pb-16 space-y-6 custom-scrollbar">
               <div>
                 <h3 className="font-bold text-t16 text-[#2c221e]">步驟 2：分配等級與階級</h3>
-                <p className="mt-1 text-t12 text-[#6b5a4b] leading-relaxed">切換下方的等級與階級時，系統會自動為你結算基礎數值的成長，並解鎖對應的天賦里程碑！</p>
+                <p className="mt-1 text-t12 text-[#6b5a4b] leading-relaxed">選等級和階級，數值會自動算好</p>
               </div>
 
               <div className="bg-[#fffdf9] p-5 rounded border border-[#d6c7ab]">
                 <div className="flex items-center gap-2 mb-4">
-                  <span className="text-t11 font-bold text-[#3c2415] tracking-widest bg-[#f4ebd9] px-2 py-0.5 rounded border border-[#d6c7ab]">即時體質監控</span>
+                  <span className="text-t11 font-bold text-[#3c2415] tracking-widest bg-[#f4ebd9] px-2 py-0.5 rounded border border-[#d6c7ab]">目前數值</span>
                   <div className="h-px bg-[#d6c7ab] flex-1"></div>
                 </div>
                 <div className="flex flex-col gap-3">
@@ -2912,7 +2914,7 @@ export default function App({
 
                 {displayMilestones.length > 0 && (
                   <div className="mt-8 border-t border-[#d6c7ab] pt-6">
-                    <h4 className="text-sm font-bold text-[#3c2415] mb-4 flex items-center gap-2"><GiStarSwirl size={18} className="text-[#6b5a4b]" /> 達到等級解鎖的天賦里程碑</h4>
+                    <h4 className="text-sm font-bold text-[#3c2415] mb-4 flex items-center gap-2"><GiStarSwirl size={18} className="text-[#6b5a4b]" /> 這個等級解鎖的能力</h4>
                     <div className="space-y-3">
                       {displayMilestones.map(skill => (
                         <div key={skill.id} className={`bg-[#f9f5eb] border border-[#d6c7ab] rounded p-4 flex flex-col gap-2 relative overflow-hidden group hover:bg-[#f4ebd9] transition-colors`}>
@@ -3035,7 +3037,7 @@ export default function App({
           <div className="space-y-4 duration-300 max-w-3xl pb-10 animate-fade-in">
             <div>
               <h3 className="font-bold text-t16 text-[#2c221e]">步驟 5：物種與種族選項</h3>
-              <p className="mt-1 text-t12 text-[#6b5a4b] leading-relaxed">依 Bestiary 原書 Step 6 為 NPC 套上 8 大物種，賦予先天相性、狀態免疫與種族專屬選項。</p>
+              <p className="mt-1 text-t12 text-[#6b5a4b] leading-relaxed">選物種，會帶來固定的相性、免疫和專屬選項</p>
             </div>
             {state.selectedSpeciesId && (
               <div
@@ -3062,7 +3064,6 @@ export default function App({
                 </div>
                 <div>
                   <h3 className="text-xl font-bold text-[#3c2415] tracking-widest">物種選擇</h3>
-                  <p className="text-xs text-[#6b5a4b]">從 8 種大類中選擇 NPC 的起源。</p>
                 </div>
               </div>
 
@@ -3396,7 +3397,7 @@ export default function App({
           <div className="space-y-6 duration-300 max-w-4xl pb-12 animate-fade-in">
             <div>
               <h3 className="font-bold text-t16 text-[#2c221e]">步驟 3：定位配置與能力</h3>
-              <p className="mt-1 text-t12 text-[#6b5a4b] leading-relaxed">依序向下完成各項配置；點擊上方站點可隨時快速跳轉。</p>
+              <p className="mt-1 text-t12 text-[#6b5a4b] leading-relaxed">由上往下填；點上方的名稱可以直接跳過去</p>
             </div>
 
             {/* 頂部吸頂「地鐵站點橫向進度條」：z-40 置於所有區塊標題之上、無任何捲軸、零冗字 */}
@@ -4303,8 +4304,8 @@ export default function App({
             <div className="space-y-6">
               <div>
                 <h3 className="font-bold text-t16 text-[#2c221e]">步驟 4：冠位與負面技能</h3>
-                <p className="mt-1 text-t12 text-[#6b5a4b] leading-relaxed">一、Boss 技能：這些強大且顛覆規則的能力，只有「冠位」級別的敵人才有資格獲得。</p>
-                <p className="mt-2 text-t12 text-[#6b5a4b] leading-relaxed">※ 規則提醒：您可以透過替換掉相同數量的「定位技能」來獲得額外的 Boss 技能。</p>
+                <p className="mt-1 text-t12 text-[#6b5a4b] leading-relaxed">一、Boss 技能：只有冠位能拿</p>
+                <p className="mt-2 text-t12 text-[#6b5a4b] leading-relaxed">※ 可以少拿幾個定位技能，換成同樣數量的 Boss 技能</p>
               </div>
 
             {/* Global Sticky Block for Step 5 */}
@@ -4370,12 +4371,12 @@ export default function App({
             {state.rank !== '冠位' ? (
               <div className="bg-[#fffdf9] p-8 md:p-12 rounded border border-[#d6c7ab] shadow-md flex flex-col items-center justify-center text-center relative overflow-hidden group mt-4">
                 <GiLaurelCrown size={80} className="text-[#e8dcc4] mb-6 drop-shadow-sm" />
-                <h3 className="text-3xl font-black text-[#3c2415] tracking-widest mb-3">力量尚未覺醒</h3>
-                <p className="text-[#6b5a4b] max-w-md mx-auto mb-8 leading-relaxed">您的 NPC 目前是「{state.rank}」。<br />解鎖強大的 Boss 技能需要「冠位」階級。</p>
+                <h3 className="text-3xl font-black text-[#3c2415] tracking-widest mb-3">只有冠位能拿 Boss 技能</h3>
+                <p className="text-[#6b5a4b] max-w-md mx-auto mb-8 leading-relaxed">這個 NPC 目前是「{state.rank}」。</p>
 
                 <div className="w-full max-w-lg">
                   <div className="text-sm font-bold text-[#3c2415] mb-3 tracking-widest uppercase flex items-center justify-center gap-2">
-                    <GiLaurelCrown size={14} /> 選擇冠位倍率以一鍵覺醒 <GiLaurelCrown size={14} />
+                    <GiLaurelCrown size={14} /> 改成冠位，倍率選： <GiLaurelCrown size={14} />
                   </div>
                   <div className="grid grid-cols-3 sm:grid-cols-6 gap-2">
                     {[1, 2, 3, 4, 5, 6].map(mult => (
@@ -4383,7 +4384,7 @@ export default function App({
                         key={mult}
                         onClick={() => {
                           setState(prev => ({ ...prev, rank: '冠位', championMultiplier: mult }));
-                          showToast(`成功覺醒為冠位 (倍率 x${mult})！`, 'success');
+                          showToast(`已改成冠位（×${mult}）`, 'success');
                         }}
                         className="flex flex-col items-center justify-center py-3 bg-[#f4ebd9] border border-[#d6c7ab] rounded hover:bg-[#f4ebd9] hover:border-[#3c2415] transition-all"
                       >
@@ -4395,7 +4396,7 @@ export default function App({
                   {/* 這 6 顆按鈕同時改階級和倍率，但外觀只像「選一個數字」。
                       階級可以在步驟 2 改回（可逆），所以不攔，只把後果寫出來。 */}
                   <p className="text-t12 text-[#6b5a4b] mt-3 leading-relaxed text-center">
-                    覺醒會把階級改為「冠位」並套用所選倍率。想改回其他階級，回步驟 2 調整即可。
+                    按下去會把階級改成冠位；要改回來，到步驟 2 調整
                   </p>
                 </div>
               </div>
@@ -4481,7 +4482,7 @@ export default function App({
             <div className="pt-6 border-t border-[#d6c7ab] space-y-4">
               <div>
                 <h4 className="font-bold text-t16 text-[#2c221e]">二、配置負面技能（選配）</h4>
-                <p className="mt-1 text-t12 text-[#6b5a4b] leading-relaxed">為你的 NPC 配備一個顯著的弱點以換取額外的額度。</p>
+                <p className="mt-1 text-t12 text-[#6b5a4b] leading-relaxed">給 NPC 一個明顯的弱點，換 1 個定位技能額度</p>
                 {(state.selectedNegativeSkills || []).length > 0 && (
                   <p className="mt-2 text-t12 text-[#3c2415] font-bold">
                     ✓ 已選定弱點：定位技能額度 +{(state.selectedNegativeSkills || []).length}（在步驟 3 的「定位技能」可以看到）
@@ -4527,11 +4528,11 @@ export default function App({
           <div className="space-y-6 duration-300 max-w-3xl pb-10 animate-fade-in">
             <div>
               <h3 className="font-bold text-t16 text-[#2c221e]">步驟 6：命名、特質與戰術</h3>
-              <p className="mt-1 text-t12 text-[#6b5a4b] leading-relaxed">為你的 NPC 起個名字，設定頭像、特質與背景故事，並寫下戰鬥中的行動輪替。</p>
+              <p className="mt-1 text-t12 text-[#6b5a4b] leading-relaxed">取名字、放頭像，寫特質、背景和戰術</p>
             </div>
             <div className="bg-[#fffdf9] p-6 rounded border border-[#d6c7ab] space-y-5">
               <div>
-                <label className="block text-sm text-[#3c2415] mb-2 font-bold">實體名稱</label>
+                <label className="block text-sm text-[#3c2415] mb-2 font-bold">名稱</label>
                 <input type="text" className="w-full bg-[#fffdf9] border border-[#d6c7ab] rounded p-3 text-[#2c221e] outline-none focus:border-[#3c2415] text-lg font-bold tracking-wider" value={state.name} onChange={e => setState({ ...state, name: e.target.value })} placeholder="輸入名稱..." />
               </div>
 
@@ -4539,7 +4540,7 @@ export default function App({
               <div className="space-y-3">
                 <div className="flex items-center justify-between">
                   <label className="text-sm text-[#3c2415] font-bold flex items-center gap-1.5">
-                    <ImageIcon size={16} className="text-[#6b5a4b]" /> NPC 頭像與肖像
+                    <ImageIcon size={16} className="text-[#6b5a4b]" /> 頭像
                   </label>
                   {state.avatarBase64 && (
                     <button
@@ -4679,22 +4680,19 @@ export default function App({
             <div className="bg-[#fffdf9] p-6 rounded border border-[#d6c7ab] space-y-4">
               <div className="flex items-center justify-between">
                 <label className="text-sm text-[#3c2415] font-bold tracking-widest flex items-center gap-2 uppercase">
-                  <Link size={16} className="text-[#6b5a4b]" /> 關聯實體設置
+                  <Link size={16} className="text-[#6b5a4b]" /> 相關 NPC
                 </label>
-                <span className="text-t10 text-[#3c2415] font-bold bg-[#f4ebd9] px-2 py-0.5 rounded border border-[#d6c7ab]">
-                  雙向自動關聯
-                </span>
               </div>
 
               <p className="text-xs text-[#6b5a4b] leading-relaxed">
-                連結至檔案庫中的其他實體，以便在角色卡預覽中快速跳轉。儲存後將自動建立雙向連結。
+                連到其他 NPC，預覽時可以點過去；對方那張也會自動連回來
               </p>
 
               {library.length <= 1 ? (
                 <EmptyState
                   kind="npc-library-link"
                   icon={GiArchiveResearch}
-                  title="檔案庫裡沒有其他實體"
+                  title="還沒有其他 NPC"
                   teach="連結需要兩個對象；先存檔並建立第二個 NPC，回到這裡就能互相連結。"
                   tone="inset"
                 />
@@ -4704,7 +4702,7 @@ export default function App({
                     <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-[#7c6a58] w-4 h-4 pointer-events-none" />
                     <input
                       type="text"
-                      placeholder="搜尋實體名稱..."
+                      placeholder="搜尋 NPC 名稱"
                       className="w-full bg-[#fffdf9] border border-[#d6c7ab] rounded pl-9 pr-3 py-2 text-sm text-[#2c221e] outline-none focus:border-[#3c2415] transition-colors font-bold"
                       value={linkSearchQuery}
                       onChange={(e) => setLinkSearchQuery(e.target.value)}
@@ -4713,7 +4711,7 @@ export default function App({
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-60 overflow-y-auto pr-2 custom-scrollbar">
                     {library
                       .filter(n => n.id !== state.id)
-                      .filter(n => (n.name || "未知").toLowerCase().includes(linkSearchQuery.toLowerCase()))
+                      .filter(n => (n.name || DEFAULT_NPC_NAME).toLowerCase().includes(linkSearchQuery.toLowerCase()))
                       .sort((a, b) => {
                         const aLinked = (state.linkedNpcs || []).includes(a.id);
                         const bLinked = (state.linkedNpcs || []).includes(b.id);
@@ -4733,7 +4731,7 @@ export default function App({
                               }`}
                           >
                             <div className="flex flex-col gap-0.5 overflow-hidden">
-                              <span className="text-sm font-bold truncate">{npc.name || "未知"}</span>
+                              <span className="text-sm font-bold truncate">{npc.name || DEFAULT_NPC_NAME}</span>
                               <span className="text-t10 opacity-70 tracking-tight">Lv. {npc.level} | {npc.role}</span>
                             </div>
                             {isLinked ? (
@@ -4753,7 +4751,7 @@ export default function App({
 
             <div className="bg-[#fffdf9] p-6 rounded border border-[#d6c7ab] space-y-3">
               <div>
-                <h4 className="font-bold text-t14 text-[#2c221e]">戰術與行動輪替</h4>
+                <h4 className="font-bold text-t14 text-[#2c221e]">戰術</h4>
                 <p className="mt-0.5 text-t12 text-[#6b5a4b]">描述這個 NPC 在戰鬥中會怎麼行動或循環出招。</p>
               </div>
               <textarea
@@ -4810,7 +4808,7 @@ export default function App({
                 : 'text-[#6b5a4b] hover:bg-[#f4ebd9]/60'
             }`}
           >
-            <Settings size={18} className="sm:w-[18px] sm:h-[18px] w-4 h-4" /> 構築頁面
+            <Settings size={18} className="sm:w-[18px] sm:h-[18px] w-4 h-4" /> 編輯
           </button>
           <button
             onClick={() => setActiveMainTab('preview')}
@@ -4820,7 +4818,7 @@ export default function App({
                 : 'text-[#6b5a4b] hover:bg-[#f4ebd9]/60'
             }`}
           >
-            <Eye size={18} className="sm:w-[18px] sm:h-[18px] w-4 h-4" /> 角色卡預覽
+            <Eye size={18} className="sm:w-[18px] sm:h-[18px] w-4 h-4" /> 預覽
           </button>
         </div>
       )}
@@ -4935,7 +4933,7 @@ export default function App({
               <div className="flex items-center gap-2 justify-end shrink-0 flex-wrap">
                 {library.length > 0 && (
                   <span className="text-xs font-mono font-medium text-[#7c6a58] mr-1 hidden md:inline">
-                    顯示 {filteredLibrary.length} / 共 {library.length} 隻
+                    顯示 {filteredLibrary.length} / 共 {library.length} 個
                   </span>
                 )}
 
@@ -4988,9 +4986,9 @@ export default function App({
                    留著會指到不存在的東西。 */
               <div className="flex-1 min-h-[260px] text-center px-6 py-12 bg-[#fffdf9] rounded border border-[#d6c7ab] border-dashed flex flex-col items-center justify-center">
                 <GiDragonHead className="w-14 h-14 text-[#7c6a58]" />
-                <p className="mt-4 text-[#3c2415] font-bold tracking-widest text-t20">檔案庫目前空空如也</p>
+                <p className="mt-4 text-[#3c2415] font-bold tracking-widest text-t20">還沒有 NPC</p>
                 <p className="text-[#6b5a4b] text-t14 mt-1.5 max-w-md">
-                  先建立一位 NPC，之後可以逐步補完物種、定位與技能。
+                  照步驟選定位、等級和技能，就能做出一張 NPC
                 </p>
                 <button
                   type="button"
@@ -5003,7 +5001,7 @@ export default function App({
             ) : filteredLibrary.length === 0 ? (
               <div className="text-center px-6 py-12 bg-[#fffdf9] rounded border border-[#d6c7ab] border-dashed flex flex-col items-center justify-center">
                 <p className="text-[#3c2415] font-bold text-t16">找不到符合條件的 NPC</p>
-                <p className="text-[#6b5a4b] text-t12 mt-1">請嘗試變更搜尋關鍵字、定位或位階篩選。</p>
+                <p className="text-[#6b5a4b] text-t12 mt-1">換個關鍵字或篩選條件試試</p>
                 <button
                   type="button"
                   onClick={() => { setLibSearchQuery(''); setLibRoleFilter('all'); setLibRankFilter('all'); }}
@@ -5048,7 +5046,7 @@ export default function App({
                       </div>
                       <div className="p-4 flex-1 flex flex-col gap-3">
                         <div>
-                          <h3 className="text-lg font-bold text-[#3c2415] truncate">{npc.name || "未知實體"}</h3>
+                          <h3 className="text-lg font-bold text-[#3c2415] truncate">{npc.name || DEFAULT_NPC_NAME}</h3>
                           <p className="text-t12 text-[#6b5a4b] font-bold tracking-wider mt-0.5 flex items-center gap-1.5 flex-wrap">
                             <span>【{npc.rank}】</span>
                             {LibRoleIcon && <LibRoleIcon className="w-3.5 h-3.5 text-[#3c2415] shrink-0 inline" />}
@@ -5093,11 +5091,11 @@ export default function App({
                         <div className="mt-auto flex flex-wrap gap-1.5">
                           <button onClick={() => { setState(npc); setActiveMainTab('build'); }} className="flex-1 bg-[#f4ebd9] hover:bg-[#e8dcc4] text-[#3c2415] py-1.5 px-2 rounded text-xs font-bold flex justify-center items-center gap-1 transition-colors border border-[#d6c7ab] cursor-pointer"><Edit3 size={13} /> 編輯</button>
                           <button onClick={() => { setState(npc); setActiveMainTab('preview'); }} className="flex-1 bg-[#f4ebd9] hover:bg-[#e8dcc4] text-[#3c2415] py-1.5 px-2 rounded text-xs font-bold flex justify-center items-center gap-1 transition-colors border border-[#d6c7ab] cursor-pointer"><Eye size={13} /> 預覽</button>
-                          <button onClick={() => handleDuplicateNpc(npc)} className="bg-[#f4ebd9] hover:bg-[#e8dcc4] text-[#3c2415] px-2.5 py-1.5 rounded text-xs font-bold flex justify-center items-center gap-1 transition-colors border border-[#d6c7ab] cursor-pointer" title={`複製「${npc.name || "未知實體"}」`} aria-label={`複製「${npc.name || "未知實體"}」`}><Copy size={13} /> 複製</button>
-                          <button onClick={() => handleExportJSON(npc)} className="bg-[#f4ebd9] hover:bg-[#e8dcc4] text-[#3c2415] px-2.5 py-1.5 rounded transition-colors border border-[#d6c7ab] flex justify-center items-center cursor-pointer" title={`匯出「${npc.name || "未知實體"}」的 JSON 存檔`} aria-label={`匯出「${npc.name || "未知實體"}」的 JSON 存檔`}><Download size={14} /></button>
-                          <button onClick={() => handleSendToCombat(npc)} className="bg-[#f4ebd9] hover:bg-[#e8dcc4] text-[#8c2d36] px-2.5 py-1.5 rounded text-xs font-bold flex justify-center items-center gap-1 transition-colors border border-[#8c2d36]/50 cursor-pointer" title="推入戰鬥房間"><GiCrossedSwords size={13} /> 入戰</button>
+                          <button onClick={() => handleDuplicateNpc(npc)} className="bg-[#f4ebd9] hover:bg-[#e8dcc4] text-[#3c2415] px-2.5 py-1.5 rounded text-xs font-bold flex justify-center items-center gap-1 transition-colors border border-[#d6c7ab] cursor-pointer" title={`複製「${npc.name || DEFAULT_NPC_NAME}」`} aria-label={`複製「${npc.name || DEFAULT_NPC_NAME}」`}><Copy size={13} /> 複製</button>
+                          <button onClick={() => handleExportJSON(npc)} className="bg-[#f4ebd9] hover:bg-[#e8dcc4] text-[#3c2415] px-2.5 py-1.5 rounded transition-colors border border-[#d6c7ab] flex justify-center items-center cursor-pointer" title={`匯出「${npc.name || DEFAULT_NPC_NAME}」的 JSON 存檔`} aria-label={`匯出「${npc.name || DEFAULT_NPC_NAME}」的 JSON 存檔`}><Download size={14} /></button>
+                          <button onClick={() => handleSendToCombat(npc)} className="bg-[#f4ebd9] hover:bg-[#e8dcc4] text-[#8c2d36] px-2.5 py-1.5 rounded text-xs font-bold flex justify-center items-center gap-1 transition-colors border border-[#8c2d36]/50 cursor-pointer" title="加入戰鬥輪次"><GiCrossedSwords size={13} /> 入戰</button>
                           <button onClick={() => {
-                            if (window.confirm(`確定要刪除「${npc.name || "未知實體"}」嗎？此操作無法復原。`)) {
+                            if (window.confirm(`刪除「${npc.name || DEFAULT_NPC_NAME}」？刪了就救不回來。`)) {
                               setLibrary(prev => {
                                 let newLib = prev.filter(n => n.id !== npc.id);
                                 newLib = newLib.map(n => ({
@@ -5106,9 +5104,9 @@ export default function App({
                                 }));
                                 return newLib;
                               });
-                              showToast(`已刪除「${npc.name || "未知實體"}」`);
+                              showToast(`已刪除「${npc.name || DEFAULT_NPC_NAME}」`);
                             }
-                          }} title={`刪除「${npc.name || "未知實體"}」`} aria-label={`刪除「${npc.name || "未知實體"}」`} className="bg-[#f9f5eb] hover:bg-[#f4ebd9] text-[#8c2d36] px-2.5 py-1.5 rounded transition-colors border border-[#8c2d36]/30 cursor-pointer"><Trash2 size={14} /></button>
+                          }} title={`刪除「${npc.name || DEFAULT_NPC_NAME}」`} aria-label={`刪除「${npc.name || DEFAULT_NPC_NAME}」`} className="bg-[#f9f5eb] hover:bg-[#f4ebd9] text-[#8c2d36] px-2.5 py-1.5 rounded transition-colors border border-[#8c2d36]/30 cursor-pointer"><Trash2 size={14} /></button>
                         </div>
                       </div>
                     </div>
@@ -5156,12 +5154,12 @@ export default function App({
               <div className="flex items-center gap-2 min-w-0">
                 <span className={`w-2 h-2 rounded-full shrink-0 ${state.isFreeModeEnabled ? 'bg-[#a63d40]' : 'bg-[#6b5a4b]'}`} aria-hidden="true" />
                 <span className={`font-black shrink-0 ${state.isFreeModeEnabled ? 'text-[#8c2d36]' : 'text-[#3c2415]'}`}>
-                  {state.isFreeModeEnabled ? '自由模式運作中' : 'Quick Assembly 標準規則'}
+                  {state.isFreeModeEnabled ? '自由模式' : '標準規則'}
                 </span>
                 <span className="text-[#6b5a4b] truncate">
                   {state.isFreeModeEnabled
-                    ? (deviations.length > 0 ? `目前偏離原書：${deviations.join('、')}` : '尚未修改任何超出原書的項目')
-                    : '目前所有數值與額度皆對齊 Bestiary Vol. 1 原書'}
+                    ? (deviations.length > 0 ? `跟原書不同的地方：${deviations.join('、')}` : '還沒改動原書數值')
+                    : '數值和額度都照《怪物圖鑑》算'}
                 </span>
               </div>
               <button
@@ -5170,7 +5168,7 @@ export default function App({
                 onClick={() => setIsBalanceGuideOpen(prev => !prev)}
                 className="px-2.5 py-1 rounded border border-[#d6c7ab] bg-[#fffdf9] hover:bg-[#f4ebd9] text-[#3c2415] font-bold text-t11 transition-colors shrink-0 cursor-pointer"
               >
-                {isBalanceGuideOpen ? '收合規則與平衡參考 ▴' : '展開規則與平衡參考 ▾'}
+                {isBalanceGuideOpen ? '規則與平衡參考 ▴' : '規則與平衡參考 ▾'}
               </button>
             </div>
             {isBalanceGuideOpen && (
@@ -5208,7 +5206,7 @@ export default function App({
                   </button>
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center justify-between gap-1.5">
-                      <h3 className="font-black text-t14 text-[#2c221e] truncate">{state.name || '新怪物'}</h3>
+                      <h3 className="font-black text-t14 text-[#2c221e] truncate">{state.name || DEFAULT_NPC_NAME}</h3>
                       <span className="text-t10 font-bold px-1.5 py-0.5 rounded bg-[#f4ebd9] text-[#3c2415] border border-[#d6c7ab] shrink-0">Lv {state.level}</span>
                     </div>
                     <p className="text-t12 text-[#6b5a4b] truncate mt-0.5">
@@ -5292,15 +5290,15 @@ export default function App({
                 </div>
                 <p className="text-t12 text-[#6b5a4b] leading-relaxed">
                   {state.isFreeModeEnabled
-                    ? '已解除原書限制：可覆寫數值、解鎖物種相性與超選技能。'
-                    : '依循 Bestiary 原書規則計算額度與數值。'}
+                    ? '不受原書限制：可以改數值、改物種相性、多選技能'
+                    : '照《怪物圖鑑》規則算'}
                 </p>
               </div>
 
               {/* 卡片 3：構築流程 6 步檢核表（對齊玩家創角流程清單） */}
               <div data-testid="npc-step-checklist" className="shrink-0 rounded border border-[#d6c7ab] bg-[#fffdf9] p-2 flex flex-col gap-1">
                 <div className="px-2 py-1 flex items-center justify-between gap-2">
-                  <span className="text-t10 font-bold text-[#6b5a4b] tracking-wider">構築流程</span>
+                  <span className="text-t10 font-bold text-[#6b5a4b] tracking-wider">步驟</span>
                   <span className="text-t10 text-[#6b5a4b] flex items-center gap-1.5 shrink-0">
                     <span className="w-1.5 h-1.5 rounded-full bg-[#9c4d16]" aria-hidden="true" />
                     <span>提醒</span>
@@ -5347,14 +5345,14 @@ export default function App({
               {/* 卡片 4：完整度自檢卡（對齊玩家編輯器底部自檢） */}
               <div data-testid="npc-completeness-card" className="shrink-0 rounded border border-[#d6c7ab] bg-[#f9f5eb] p-3 space-y-1.5">
                 <div className="flex items-center justify-between">
-                  <span className="text-t11 font-black text-[#3c2415]">完整度自檢</span>
+                  <span className="text-t11 font-black text-[#3c2415]">檢查</span>
                   <span className={`text-t10 font-bold ${reminders.length === 0 ? 'text-[#3c2415]' : 'text-[#9c4d16]'}`}>
-                    {reminders.length === 0 ? '全數就緒' : `${reminders.length} 項提醒`}
+                    {reminders.length === 0 ? '都好了' : `${reminders.length} 項提醒`}
                   </span>
                 </div>
                 {reminders.length === 0 ? (
                   <p className="text-t12 text-[#6b5a4b] leading-relaxed">
-                    ✓ 核心數值、物種、弱點與戰術皆已配置完成。
+                    ✓ 數值、物種、弱點和戰術都填好了
                   </p>
                 ) : (
                   <ul className="space-y-1">
@@ -5420,7 +5418,7 @@ export default function App({
                     <div className="sticky top-0 z-10 backdrop-blur border-b px-4 py-2 flex items-center gap-2 bg-[#f4ebd9] border-[#d6c7ab]">
                       <Eye size={14} className="text-[#6b5a4b]" />
                       <span className="text-xs font-black tracking-widest text-[#3c2415]">即時預覽</span>
-                      <span className="text-t10 ml-auto border px-2 py-0.5 rounded bg-[#fffdf9] border-[#d6c7ab] text-[#3c2415]">修改左側數值，預覽即時同步</span>
+                      <span className="text-t10 ml-auto border px-2 py-0.5 rounded bg-[#fffdf9] border-[#d6c7ab] text-[#3c2415]">左邊改，這裡跟著變</span>
                     </div>
                     <div className="px-4 py-4">
                       {renderCharacterCard()}

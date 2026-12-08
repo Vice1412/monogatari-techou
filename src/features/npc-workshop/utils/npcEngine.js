@@ -587,7 +587,7 @@ export const migrateNpcState = (npc) => {
     });
   }
   ['name', 'traits', 'story', 'tactics', 'faction'].forEach((k) => {
-    if (typeof migrated[k] !== 'string') migrated[k] = k === 'name' ? '未命名實體' : '';
+    if (typeof migrated[k] !== 'string') migrated[k] = k === 'name' ? DEFAULT_NPC_NAME : '';
   });
   // 職業與等級是整份面板的索引鍵：認不得的職業會讓右側每一步都讀到 undefined。
   // 但**只補缺、不改寫既有的值**——`role` 是字串就原樣留著，即使本版不認識它。
@@ -891,7 +891,7 @@ export const getFreeModeDeviations = (npc, opts = {}) => {
 export const duplicateNpcRecord = (npc) => {
   if (!npc) return null;
   const clone = JSON.parse(JSON.stringify(npc));
-  const baseName = (clone.name || '未知實體').trim();
+  const baseName = (clone.name || DEFAULT_NPC_NAME).trim();
   clone.id = `npc_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`;
   clone.name = `${baseName}（副本）`;
   clone.updatedAt = new Date().toISOString();
@@ -922,6 +922,17 @@ export const getNpcCardSummary = (npc) => {
 };
 
 /**
+ * 新 NPC 的預設名字（2026-12-09 GM 裁定由「未知實體」改為「未命名 NPC」）。
+ * 舊存檔與舊版預設值仍然算「還沒取名」，所以判斷一律走 isPlaceholderNpcName。
+ */
+export const DEFAULT_NPC_NAME = '未命名 NPC';
+const PLACEHOLDER_NPC_NAMES = [DEFAULT_NPC_NAME, '未知實體', '未命名實體', '新怪物'];
+export const isPlaceholderNpcName = (name) => {
+  const trimmed = typeof name === 'string' ? name.trim() : '';
+  return !trimmed || PLACEHOLDER_NPC_NAMES.includes(trimmed);
+};
+
+/**
  * 計算 NPC 構築 6 步進度副標與「完整度自檢」提醒（純函式，對齊 Bestiary Vol. 1 p.27 順序）。
  */
 export const getNpcCompletenessChecks = (npc, ctx = {}) => {
@@ -938,7 +949,7 @@ export const getNpcCompletenessChecks = (npc, ctx = {}) => {
   const customCount = (npc.skills || []).filter(s => s && typeof s.id === 'string' && s.id.startsWith('custom_')).length;
   const bossCount = (npc.selectedBossSkills || []).length;
   const negCount = (npc.selectedNegativeSkills || []).length;
-  const hasRealName = Boolean(npc.name && npc.name.trim() && npc.name.trim() !== '新怪物' && npc.name.trim() !== '未知實體');
+  const hasRealName = !isPlaceholderNpcName(npc.name);
   const hasTactics = Boolean(npc.tactics && npc.tactics.trim());
 
   const reminders = [];

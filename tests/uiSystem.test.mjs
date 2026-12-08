@@ -400,7 +400,7 @@ const guarded = createIdxs.some((idx) => workshopSrc.slice(Math.max(0, idx - 400
 check('檔案庫為空時工具列不顯示建立鈕', guarded, `建立鈕位置 ${createIdxs.join('、')}`);
 
 // 空狀態區塊：不得再指路到已隱藏的按鈕，也不得有裝飾性光暈
-const emptyStart = workshopSrc.indexOf('檔案庫目前空空如也');
+const emptyStart = workshopSrc.indexOf('>還沒有 NPC</p>');
 const emptySlice = emptyStart > 0 ? workshopSrc.slice(Math.max(0, emptyStart - 600), emptyStart + 900) : '';
 check('空狀態區塊存在', emptySlice.length > 0);
 check('空狀態不再指路到「右上方按鈕」', emptySlice.length > 0 && !emptySlice.includes('點擊右上方按鈕'));

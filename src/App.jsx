@@ -65,7 +65,7 @@ const CHAPTER_METAS = {
   workshop: {
     id: 'workshop',
     title: 'NPC工坊',
-    subtitle: '管理與檢視您創建的所有自定義 NPC',
+    subtitle: '你建立的所有 NPC',
     icon: GiDragonHead,
   },
   combat: {

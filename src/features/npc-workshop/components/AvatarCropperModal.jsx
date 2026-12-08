@@ -237,7 +237,7 @@ export default function AvatarCropperModal({ isOpen, imageSrc, onClose, onConfir
             onClick={handleApply}
             className="px-5 py-2 bg-[#a63d40] hover:bg-[#8c3235] text-[#fffdf9] rounded text-xs font-bold transition shadow flex items-center gap-1.5"
           >
-            <Check size={14} /> 完成裁切並套用
+            <Check size={14} /> 套用
           </button>
         </div>
       </div>
