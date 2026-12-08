@@ -66,7 +66,8 @@ import {
   CLASS_MAX_LEVEL,
   MAX_NON_MASTERED_CLASSES,
   LEVEL_UP_NEW_CLASS_PREFIX,
-  parseLevelUpClassValue
+  parseLevelUpClassValue,
+  toCombatCharSnapshot
 } from '../utils/characterEngine';
 import rulesData from '../data/rulesData.json';
 import CharacterPreviewModal from './CharacterPreviewModal';
@@ -166,6 +167,7 @@ import {
   describeBondEdit
 } from '../utils/bondLink';
 import NumberStepper from '../../../components/ui/NumberStepper';
+import MobileVitalsBar from './MobileVitalsBar';
 import GaugeBar from './GaugeBar';
 import { useResourceDelta, ResourceDeltaBadge } from './ResourceDeltaBadge';
 // 角色檔案（2026-10-30，P5-b）：面板要能讀到「這個角色是誰」。
@@ -1574,7 +1576,7 @@ export default function CharacterPlayHUD({
           desc: `【${cl.className}】技能`,
           isRevealed: true
         }))),
-        rawCharData: character
+        rawCharData: toCombatCharSnapshot(character)
       };
 
       if (existingIdx >= 0) {
@@ -2247,6 +2249,14 @@ export default function CharacterPlayHUD({
             立繪就從 813px 塌回 459px（寬 344 × 3:4）——那違反上一輪「圖必須是主體」
             的裁定（CY 段）。所以給這一列一個下限，圖才回得去。
             這也順便給指令窗留出 sticky 的移動距離。 */}
+        <MobileVitalsBar
+          theme={theme}
+          vitals={{
+            hp: { current: curHp, max: stats.maxHp, onDelta: adjustHp },
+            mp: { current: curMp, max: stats.maxMp, onDelta: adjustMp },
+            ip: { current: curIp, max: stats.maxIp, onDelta: adjustIp }
+          }}
+        />
         <div className="grid grid-cols-1 lg:grid-cols-12 lg:auto-rows-[minmax(0,1fr)] gap-4 items-stretch lg:flex-1 lg:min-h-0">
           {/* LEFT WING（col-span-2）：DQ 指令窗
               ────────────────────────────────────────────────────────────

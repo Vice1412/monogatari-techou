@@ -1,4 +1,4 @@
-import React, { useState, lazy, Suspense } from 'react';
+import React, { useState, useEffect, useRef, useMemo, lazy, Suspense } from 'react';
 import {
   GiRollingDices,
   GiDragonHead,
@@ -16,10 +16,13 @@ import ChapterDevWarningModal from './components/book/ChapterDevWarningModal';
 import RuleCodexDrawer from './features/character-sheet/components/RuleCodexDrawer';
 import EntryRefModal from './features/character-sheet/components/EntryRefModal';
 import LoadingScreen from './components/ui/LoadingScreen';
+import SaveFailureBanner from './components/ui/SaveFailureBanner';
 import { openRuleCodex } from './features/character-sheet/utils/skillFormulaEvaluator';
 import { playPageFlipSound } from './utils/soundEffects';
 import { STORAGE_KEYS } from './data/keys';
 import { readJSON, writeJSON } from './data/store';
+import { parseLocationHash, buildLocationHash, readCurrentHash, pushLocationHash } from './utils/locationHash';
+import { pickLastUsedCharacter, summarizeForCover } from './features/character-sheet/utils/rosterOps';
 
 // ── 四個章節改為「按需下載」（2026-10-16）────────────────────
 //
@@ -81,7 +84,8 @@ const CHAPTER_METAS = {
 
 export default function App() {
   // null represents the Book Cover; string ID represents the exclusive chapter screen
-  const [activeChapter, setActiveChapter] = useState(null);
+  // 重新整理時直接回到網址記住的那一卷（不再播翻書、也不再跳開發中提醒：使用者先前已確認過）。
+  const [activeChapter, setActiveChapter] = useState(() => parseLocationHash(readCurrentHash()).chapter);
   const [transitionState, setTransitionState] = useState(null); // 'opening' | 'closing' | null
   const [targetChapterId, setTargetChapterId] = useState(null);
   const [pendingDevChapterId, setPendingDevChapterId] = useState(null);
@@ -171,6 +175,40 @@ export default function App() {
       setTransitionState(null);
       setTargetChapterId(null);
     }, 850);
+  };
+
+  // 章節一變就寫進網址。只比對「卷」這一層：角色卷內的 play/editor 細節由 CharacterSheet 自己寫，
+  // 這裡若網址已經是同一卷就不動，避免把 #/character/play/<id> 蓋回 #/character。
+  useEffect(() => {
+    if (parseLocationHash(readCurrentHash()).chapter === activeChapter) return;
+    pushLocationHash(buildLocationHash({ chapter: activeChapter }));
+  }, [activeChapter]);
+
+  // 瀏覽器「上一頁／下一頁」：網址換卷時跟著翻書。用 ref 取最新的處理函式，監聽只掛一次。
+  const popNavigateRef = useRef(null);
+  popNavigateRef.current = () => {
+    const { chapter } = parseLocationHash(readCurrentHash());
+    if (chapter === activeChapter) return;
+    if (chapter) proceedToChapter(chapter);
+    else handleExitToCover();
+  };
+  useEffect(() => {
+    const onPop = () => popNavigateRef.current?.();
+    window.addEventListener('popstate', onPop);
+    return () => window.removeEventListener('popstate', onPop);
+  }, []);
+
+  // 封面「繼續上次的角色」：每次回到封面重讀一次名冊（角色卷裡的變更此時已寫入）。
+  const lastCharacter = useMemo(
+    () => (activeChapter ? null : summarizeForCover(pickLastUsedCharacter(readJSON(STORAGE_KEYS.characterRoster, [])))),
+    [activeChapter]
+  );
+
+  // 先把目標角色與畫面寫進網址，角色卷一打開就從網址還原到那張卡（見 CharacterSheet 的初始位置）。
+  const handleContinueCharacter = () => {
+    if (!lastCharacter || transitionState) return;
+    pushLocationHash(buildLocationHash({ chapter: 'character', view: lastCharacter.view, charId: lastCharacter.id }));
+    proceedToChapter('character');
   };
 
   // 全站備份：涵蓋四個資料類權威鍵（NPC 檔案庫、角色名冊、進行中的戰鬥、命刻）。
@@ -264,6 +302,9 @@ export default function App() {
       style={activeChapter === 'character' && characterSubNav?.theme ? { backgroundColor: characterSubNav.theme.appBg } : {}}
     >
       
+      {/* 存檔失敗紅色橫條：全站只掛這一份，資料來源是 store.js 的存檔狀態。 */}
+      <SaveFailureBanner onBackup={handleFullBackup} />
+
       {/* 3D Page Flip Transition Overlay */}
       {transitionState && (
         <BookPageFlipOverlay
@@ -285,6 +326,8 @@ export default function App() {
         >
           <BookCoverHub
             onSelectChapter={handleSelectChapter}
+            continueCharacter={lastCharacter}
+            onContinueCharacter={handleContinueCharacter}
             onOpenDice={handleOpenDice}
             onBackup={handleFullBackup}
             onRestore={handleFullRestore}

@@ -646,7 +646,12 @@ check('尚可行動旗標為 false', exported.hasActed, false);
 check('技能 id 為 職業_技能', exported.skills.map((s) => s.id), ['武器大師_碎骨擊', '吟唱者_譴責']);
 check('技能名稱附帶 SL', exported.skills.map((s) => s.name), ['碎骨擊 (SL 2)', '譴責 (SL 3)']);
 check('實例 id 具 comb_ 前綴', exported.instanceId.startsWith('comb_'), true);
-check('保留原始角色資料', exported.rawCharData === expChar, true);
+// 第一階段起快照改走 toCombatCharSnapshot（去掉裁切前原圖 avatarRaw），不再是同一個物件；
+// 這條原本守的「戰鬥抽屜拿得到完整角色資料」不變：除 avatarRaw 外每個欄位都要原樣保留。
+check('保留原始角色資料（除 avatarRaw 外逐欄相同）',
+  Object.keys(expChar).filter((k) => k !== 'avatarRaw').every((k) => exported.rawCharData[k] === expChar[k])
+    && !('avatarRaw' in exported.rawCharData),
+  true);
 check('導出不會修改原角色的當前 HP', expChar.currentHp, null);
 
 // 已設定當前值時必須被尊重

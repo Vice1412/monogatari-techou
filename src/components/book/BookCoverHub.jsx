@@ -38,7 +38,7 @@ import { chapterStatusOf, chapterStatusLabelOf } from './chapterStatus';
  *
  * 另外把卡片從 `div onClick` 改成 `<button>`：原本只能用滑鼠點，鍵盤完全到不了。
  */
-export default function BookCoverHub({ onSelectChapter, onOpenDice, onBackup, onRestore, isOpening }) {
+export default function BookCoverHub({ onSelectChapter, onOpenDice, onBackup, onRestore, isOpening, continueCharacter = null, onContinueCharacter = null }) {
   const [soundOn, setSoundOn] = useState(isSoundEnabled());
 
   const handleSoundToggle = () => {
@@ -162,6 +162,21 @@ export default function BookCoverHub({ onSelectChapter, onOpenDice, onBackup, on
           </header>
 
           <div aria-hidden="true" className="my-6 h-px w-full bg-warm-line sm:my-7" />
+
+          {/* 第一階段 #19：玩家回來最想做的是「接著用我的角色」，放在四卷之前。名冊是空的就不出現。 */}
+          {continueCharacter && onContinueCharacter && (
+            <button
+              type="button"
+              data-testid="cover-continue-character"
+              onClick={onContinueCharacter}
+              className="mb-3 md:mb-4 w-full flex items-center justify-center gap-2 rounded border border-[#8c3235] bg-[#a63d40] px-4 py-3 text-t14 font-bold text-[#fffdf9] transition-colors hover:bg-[#8c3235]"
+            >
+              <GiVisoredHelm className="h-4 w-4 shrink-0" aria-hidden="true" />
+              <span className="min-w-0 truncate">
+                繼續上次的角色：【{continueCharacter.name}】{continueCharacter.level ? `Lv ${continueCharacter.level}` : ''}
+              </span>
+            </button>
+          )}
 
           {/* 章節入口：不靠邊框分格，靠底色差與留白 */}
           <div className="grid grid-cols-1 gap-3 md:grid-cols-2 md:gap-4">

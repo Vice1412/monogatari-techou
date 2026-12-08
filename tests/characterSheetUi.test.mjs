@@ -230,7 +230,10 @@ check('全站使用者可見文案不再出現「跑團卡」',
 // 它們**必須同名**——上一輪就是漏了底部那顆，三個入口兩個名字。
 // 護欄用「開窗次數 ≤ 標籤出現次數」把這件事綁住：新增入口卻忘了用同一個標籤就會斷。
 const previewOpeners = (editorCode.match(/setIsCardPreviewModalOpen\(true\)/g) || []).length;
-const previewLabelCount = (editorCode.match(/卡片預覽/g) || []).length;
+// 2026-12-08：定稿後的「下一步」引導（CreationDoneGuide）也是一個入口，它的按鈕標籤
+// 「卡片預覽與列印」寫在自己的檔案裡，所以標籤也要一起數；規則不變——入口數 ≤ 標籤數。
+const doneGuideCode = fs.readFileSync('src/features/character-sheet/components/CreationDoneGuide.jsx', 'utf8');
+const previewLabelCount = (editorCode.match(/卡片預覽/g) || []).length + (doneGuideCode.match(/卡片預覽/g) || []).length;
 check('開卡片預覽的入口不只一個（三處）', previewOpeners >= 3, true);
 check('每個入口都用同一個標籤「卡片預覽」', previewLabelCount >= previewOpeners, true);
 check('沒有殘留的舊標籤（查看當前角色卡／查看角色卡／進入跑團卡）',

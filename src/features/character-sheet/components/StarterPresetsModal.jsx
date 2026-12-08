@@ -131,7 +131,7 @@ export function StarterPresetsPanel({
         )}
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5 pt-1">
+      <div className="grid grid-cols-1 md:grid-cols-2 items-start gap-3.5 pt-1">
         {sections.map((section) => (
           <React.Fragment key={section.gid || `solo_${section.items[0].id}`}>
             {section.title && (

@@ -109,7 +109,9 @@ export const HudCommandList = ({
             {active ? '▶' : ''}
           </span>
           {Icon ? <Icon className="w-4 h-4 shrink-0" /> : null}
-          <span className="flex-1 min-w-0 font-bold text-t14 truncate">{item.label}</span>
+          {/* 不用 truncate：lg 剛起跳的寬度（1024~1279）四五個字會被切成「個人…」。
+              那段寬度改用 t12 讓大多數標籤一行放得下；仍放不下的才換行，換行也比省略好讀。 */}
+          <span className="flex-1 min-w-0 font-bold text-t12 xl:text-t14 leading-tight break-words">{item.label}</span>
           {item.count != null ? (
             <span className={`shrink-0 font-mono tabular-nums text-t12 ${active ? 'text-[#fffdf9]/85' : 'text-[#7c6a58]'}`}>
               {item.count}

@@ -42,6 +42,7 @@ import TermHint from '../../../components/ui/TermHint';
 import { TERMS } from '../data/glossary';
 import IdentityTablesModal from './IdentityTablesModal';
 import CharacterClassicPreviewCard from './CharacterClassicPreviewCard';
+import CreationDoneGuide from './CreationDoneGuide';
 import AttributeMatrixPicker from './AttributeMatrixPicker';
 import ClassSkillCard from './ClassSkillCard';
 import ClassPickerModal from './ClassPickerModal';
@@ -174,6 +175,8 @@ export default function CharacterEditor({
   const [isIdentityModalOpen, setIsIdentityModalOpen] = useState(false);
   const [isPreviewDrawerOpen, setIsPreviewDrawerOpen] = useState(Boolean(defaultPreviewOpen));
   const [isCardPreviewModalOpen, setIsCardPreviewModalOpen] = useState(false);
+  // 只在「這次剛按下完成創角」時顯示下一步引導；之後再打開編輯器不會一直跳出來。
+  const [showDoneGuide, setShowDoneGuide] = useState(false);
   // 舊譯名（負疚／職責）先正規化成官方主題名，否則舊卡的選單會落在「自訂」那一側
   const [isCustomTheme, setIsCustomTheme] = useState(() => !CANONICAL_THEMES.includes(normalizeTheme(character?.theme)) && Boolean(character?.theme));
   const [isClassPickerOpen, setIsClassPickerOpen] = useState(false);
@@ -321,12 +324,14 @@ export default function CharacterEditor({
 
   const handleLock = () => {
     onChange(lockCharacter(character));
+    setShowDoneGuide(true);
     if (showToast) showToast('已定稿——創角欄位凍結，成長仍可繼續');
   };
 
   const handleUnlock = () => {
     if (typeof window !== 'undefined' && !window.confirm('解除定稿會重新開放身世與屬性，確定嗎？')) return;
     onChange(unlockCharacter(character));
+    setShowDoneGuide(false);
     if (showToast) showToast('已解除定稿——創角欄位重新開放');
   };
 
@@ -1034,6 +1039,14 @@ export default function CharacterEditor({
               <GiPadlock className="w-3.5 h-3.5" />
               {locked ? '解鎖編輯' : '完成創角'}
             </button>
+
+            {locked && showDoneGuide && (
+              <CreationDoneGuide
+                theme={theme}
+                onEnterPlayMode={onEnterPlayMode}
+                onOpenPreview={() => setIsCardPreviewModalOpen(true)}
+              />
+            )}
           </div>
 
           {/* 創角流程縱向清單（步驟數＝TABS，不含情感羈絆） */}

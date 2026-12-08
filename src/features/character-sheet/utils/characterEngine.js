@@ -3604,6 +3604,17 @@ export const deriveCreationState = (char, rules = null) => {
 /**
  * 導出至戰鬥輪次追蹤器 (CombatTracker)
  */
+/**
+ * 放進戰鬥輪次的角色快照：去掉裁切前原圖 avatarRaw。
+ * 戰鬥畫面只用裁切後的小頭像（avatar），原圖動輒數百 KB，多存一份會更快塞滿瀏覽器的儲存上限；
+ * 戰鬥寫回名冊只寫 HP／MP／IP／物語點／狀態（syncCombatantToRoster），所以名冊裡的原圖不受影響。
+ */
+export const toCombatCharSnapshot = (char) => {
+  if (!char || typeof char !== 'object') return char;
+  const { avatarRaw, ...rest } = char;
+  return rest;
+};
+
 export const exportCharacterToCombatant = (char) => {
   const stats = calculateCharacterStats(char);
   const curHp = char.currentHp !== null && char.currentHp !== undefined ? char.currentHp : stats.maxHp;
@@ -3692,7 +3703,7 @@ export const exportCharacterToCombatant = (char) => {
       desc: `【${cl.className}】技能`,
       isRevealed: true
     }))),
-    rawCharData: char
+    rawCharData: toCombatCharSnapshot(char)
   };
 };
 

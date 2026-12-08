@@ -73,6 +73,38 @@ export const subscribe = (key, fn) => {
   return () => { listeners.get(key)?.delete(fn); };
 };
 
+// ── 存檔失敗回報 ────────────────────────────────────────────
+//
+// 為什麼（2026-12-08，第一階段 #9）：寫入失敗（最常見是瀏覽器儲存空間滿了）以前只印在主控台，
+// 畫面上卻還寫著「即時自動保存」——玩家以為存了，其實之後的變更全部沒存。
+// 收在這一層，全站每一次寫入都自動涵蓋，不必每個呼叫端各自檢查回傳值。
+// 某個鍵寫入失敗就記下來；同一個鍵之後寫入成功就除名。清單一變就通知（App 的紅色橫條在聽）。
+
+const failingKeys = new Set();
+const saveStatusListeners = new Set();
+
+const notifySaveStatus = () => {
+  const snapshot = Array.from(failingKeys);
+  Array.from(saveStatusListeners).forEach((fn) => {
+    try { fn(snapshot); } catch (e) { console.error('store 存檔狀態訂閱者發生例外:', e); }
+  });
+};
+
+const markWriteResult = (key, ok) => {
+  const had = failingKeys.has(key);
+  if (ok && had) { failingKeys.delete(key); notifySaveStatus(); }
+  if (!ok && !had) { failingKeys.add(key); notifySaveStatus(); }
+};
+
+/** 目前寫入失敗中的鍵（空陣列＝一切正常）。 */
+export const getFailingSaveKeys = () => Array.from(failingKeys);
+
+/** 訂閱存檔失敗清單的變化，回呼收到目前失敗中的鍵陣列。回傳退訂函式。 */
+export const subscribeSaveStatus = (fn) => {
+  saveStatusListeners.add(fn);
+  return () => { saveStatusListeners.delete(fn); };
+};
+
 // ── 基本讀寫 ────────────────────────────────────────────────
 
 /** 讀取原始字串。讀不到或後端拋錯時一律回傳 null。 */
@@ -100,11 +132,13 @@ export const readJSON = (key, fallback = null) => {
 export const writeJSON = (key, value) => {
   try {
     backend.setItem(key, JSON.stringify(value));
+    markWriteResult(key, true);
     emit(key, value);
     return true;
   } catch (e) {
     // 配額爆掉（QuotaExceededError）最常見，例如角色頭像存成 base64
     console.error(`store 寫入失敗（${key}）:`, e);
+    markWriteResult(key, false);
     return false;
   }
 };
@@ -119,10 +153,12 @@ export const writeJSON = (key, value) => {
 export const writeRaw = (key, value) => {
   try {
     backend.setItem(key, String(value));
+    markWriteResult(key, true);
     emit(key, value);
     return true;
   } catch (e) {
     console.error(`store 寫入失敗（${key}）:`, e);
+    markWriteResult(key, false);
     return false;
   }
 };

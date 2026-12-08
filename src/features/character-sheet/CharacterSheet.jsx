@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import {
   Plus,
@@ -41,11 +41,21 @@ import {
   convertMonogatariToFultimator
 } from './utils/fultimatorConverter.js';
 import JRPGButton from '../../components/ui/JRPGButton';
+import JRPGModal from '../../components/ui/JRPGModal';
+import {
+  removeCharacterFromRoster,
+  restoreCharacterToRoster,
+  splitImportBatch,
+  findImportConflict,
+  overwriteCharacterInRoster,
+  addImportAsNewCard
+} from './utils/rosterOps';
 import EmptyState from '../../components/ui/EmptyState';
 import JRPGBadge from '../../components/ui/JRPGBadge';
 import { STORAGE_KEYS } from '../../data/keys';
 import { readJSON, writeJSON } from '../../data/store';
-import { findDuplicateStartingHeroicSkills, normalizeCharacter, normalizeRosterCharacters, syncCharacterToActiveCombat } from './utils/characterEngine';
+import { parseLocationHash, buildLocationHash, readCurrentHash, pushLocationHash } from '../../utils/locationHash';
+import { findDuplicateStartingHeroicSkills, normalizeCharacter, normalizeRosterCharacters, syncCharacterToActiveCombat, toCombatCharSnapshot } from './utils/characterEngine';
 import { formatInitiative, isInitiativeVariant } from './data/initiativeVariant';
 import { normalizeRosterClassNames } from './data/sourcebookConfig';
 // P11（2026-11-01）：舊存檔裡「結算只寫一筆差額」的起始資金履歷，載入時一次性補成完整的一串。
@@ -64,12 +74,25 @@ export default function CharacterSheet({ onOpenDice = null, onSubNavChange = nul
       : [];
   });
 
-  const [activeCharId, setActiveCharId] = useState(null);
-  const [viewMode, setViewMode] = useState('roster'); // 'roster' | 'play' | 'editor'
+  // 重新整理時回到網址記住的角色與畫面；網址裡的角色已不在名冊（被刪或換了裝置）就退回名冊。
+  const [initialLocation] = useState(() => {
+    const loc = parseLocationHash(readCurrentHash());
+    const found = loc.chapter === 'character' && loc.charId && roster.some(c => c.id === loc.charId);
+    return found ? loc : { view: 'roster', charId: null };
+  });
+  const [activeCharId, setActiveCharId] = useState(initialLocation.charId);
+  const [viewMode, setViewMode] = useState(initialLocation.view); // 'roster' | 'play' | 'editor'
   const [isLogOpen, setIsLogOpen] = useState(false);  // 成長履歷彈窗
   const [editorTab, setEditorTab] = useState(1);      // 編輯器開啟時要停在哪個分頁
   const [toastMessage, setToastMessage] = useState(null);
   const [toastType, setToastType] = useState('info');
+  // 提示裡可帶一顆動作鈕（例如刪除後的「復原」）；計時器用 ref，新提示會取消舊計時，
+  // 不會出現「前一則的計時把後一則提前收掉」。
+  const [toastAction, setToastAction] = useState(null);
+  const toastTimerRef = useRef(null);
+  // 刪除確認：要刪的那張卡；匯入撞號：還沒決定怎麼處理的卡（一次問一張）。
+  const [pendingDelete, setPendingDelete] = useState(null);
+  const [importConflicts, setImportConflicts] = useState([]);
 
   // Gallery Search, Filter & Sort State
   const [searchQuery, setSearchQuery] = useState('');
@@ -86,11 +109,17 @@ export default function CharacterSheet({ onOpenDice = null, onSubNavChange = nul
   // 只有「那張卡自己」開了開局英雄技能，它的名額才算數。見 `CreationRulesPanel` 的說明。
   const duplicateStartingHeroic = findDuplicateStartingHeroicSkills(roster);
 
-  const showToast = (msg, type = 'info') => {
+  const showToast = (msg, type = 'info', { action = null, duration = 2500 } = {}) => {
     setToastType(type || 'info');
     setToastMessage(msg);
-    setTimeout(() => setToastMessage(null), 2500);
+    setToastAction(action);
+    clearTimeout(toastTimerRef.current);
+    toastTimerRef.current = setTimeout(() => {
+      setToastMessage(null);
+      setToastAction(null);
+    }, duration);
   };
+  useEffect(() => () => clearTimeout(toastTimerRef.current), []);
 
   const handleOpenPlayMode = (char) => {
     setActiveCharId(char.id);
@@ -118,13 +147,47 @@ export default function CharacterSheet({ onOpenDice = null, onSubNavChange = nul
     showToast('已創建新冒險者，開啟創角導引！');
   };
 
+  // 刪除分兩步：先開確認視窗（handleDeleteCharacter），確認後才真的移除（confirmDeleteCharacter），
+  // 並給 10 秒「復原」——角色卡只存在這台裝置，誤刪就是永久遺失。
   const handleDeleteCharacter = (charId) => {
-    setRoster(prev => prev.filter(c => c.id !== charId));
-    if (activeCharId === charId) {
+    const target = roster.find(c => c.id === charId);
+    if (target) setPendingDelete(target);
+  };
+
+  const confirmDeleteCharacter = () => {
+    const target = pendingDelete;
+    setPendingDelete(null);
+    if (!target) return;
+    const { roster: nextRoster, removed } = removeCharacterFromRoster(roster, target.id);
+    if (!removed) return;
+    setRoster(nextRoster);
+    if (activeCharId === target.id) {
       setActiveCharId(null);
       setViewMode('roster');
     }
-    showToast('已刪除角色卡');
+    const name = target.name || '冒險者';
+    showToast(`已刪除【${name}】`, 'info', {
+      duration: 10000,
+      action: {
+        label: '復原',
+        onClick: () => {
+          setRoster(prev => restoreCharacterToRoster(prev, removed));
+          setToastMessage(null);
+          setToastAction(null);
+          clearTimeout(toastTimerRef.current);
+        }
+      }
+    });
+  };
+
+  // 匯入撞號：玩家對眼前這一張選「覆蓋」或「另存新卡」，取消則這張不匯入；處理完換下一張。
+  const resolveImportConflict = (choice) => {
+    const [current, ...rest] = importConflicts;
+    if (current) {
+      if (choice === 'overwrite') setRoster(prev => overwriteCharacterInRoster(prev, current));
+      if (choice === 'new') setRoster(prev => addImportAsNewCard(prev, current));
+    }
+    setImportConflicts(rest);
   };
 
   const handleDuplicateCharacter = (char) => {
@@ -204,7 +267,7 @@ export default function CharacterSheet({ onOpenDice = null, onSubNavChange = nul
           desc: `【${cl.className}】技能`,
           isRevealed: true
         }))),
-        rawCharData: char
+        rawCharData: toCombatCharSnapshot(char)
       };
 
       if (existingIdx >= 0) {
@@ -272,16 +335,13 @@ export default function CharacterSheet({ onOpenDice = null, onSubNavChange = nul
             }
             return normalizeCharacter(item);
           });
-          setRoster(prev => {
-            const combined = [...convertedList];
-            prev.forEach(item => {
-              if (!combined.some(c => c.id === item.id)) combined.push(item);
-            });
-            return combined;
-          });
-          showToast(fultimatorCount > 0
-            ? `成功匯入 ${convertedList.length} 張卡片（含 ${fultimatorCount} 位 Fultimator 角色無縫轉換）！`
-            : `成功匯入 ${convertedList.length} 張角色卡！`);
+          // 名冊裡已有同 id 的卡不再直接覆蓋：先把沒撞號的加進來，撞號的逐張詢問。
+          const { fresh, conflicts } = splitImportBatch(roster, convertedList);
+          setRoster(prev => [...fresh, ...prev]);
+          if (conflicts.length > 0) setImportConflicts(prev => [...prev, ...conflicts]);
+          if (fresh.length > 0) showToast(fultimatorCount > 0
+            ? `成功匯入 ${fresh.length} 張卡片（含 ${fultimatorCount} 位 Fultimator 角色無縫轉換）！`
+            : `成功匯入 ${fresh.length} 張角色卡！`);
         } else if (parsed && typeof parsed === 'object') {
           if (isFultimatorCharacter(parsed)) {
             const converted = normalizeCharacter(convertFultimatorToMonogatari(parsed));
@@ -289,8 +349,14 @@ export default function CharacterSheet({ onOpenDice = null, onSubNavChange = nul
             showToast(`成功匯入 Fultimator 角色「${converted.name}」！已無縫轉換為《物語手帳》格式。`);
           } else {
             const normalized = normalizeCharacter(parsed);
-            setRoster(prev => [normalized, ...prev]);
-            showToast(`成功匯入「${normalized.name || '冒險者'}」！`);
+            const { fresh, conflicts } = splitImportBatch(roster, [normalized]);
+            if (conflicts.length > 0) {
+              // 同一張卡再匯入一次：以前會變成兩張同 id 的卡，現在先問要覆蓋還是另存。
+              setImportConflicts(prev => [...prev, ...conflicts]);
+            } else {
+              setRoster(prev => [...fresh, ...prev]);
+              showToast(`成功匯入「${normalized.name || '冒險者'}」！`);
+            }
           }
         }
       } catch (err) {
@@ -308,6 +374,24 @@ export default function CharacterSheet({ onOpenDice = null, onSubNavChange = nul
       setViewMode('roster');
     }
   }, [activeChar, viewMode]);
+
+  // 名冊／跑團面板／構築與成長 的切換寫進網址，讓「上一頁」能退回名冊、重新整理留在原處。
+  const locationCharId = viewMode === 'roster' ? null : activeChar?.id || null;
+  useEffect(() => {
+    pushLocationHash(buildLocationHash({ chapter: 'character', view: viewMode, charId: locationCharId }));
+  }, [viewMode, locationCharId]);
+
+  // 瀏覽器「上一頁／下一頁」停在角色卷內時，把畫面對回網址；網址已離開角色卷則交給 App 翻書。
+  useEffect(() => {
+    const onPop = () => {
+      const loc = parseLocationHash(readCurrentHash());
+      if (loc.chapter !== 'character') return;
+      setActiveCharId(loc.charId);
+      setViewMode(loc.charId ? loc.view : 'roster');
+    };
+    window.addEventListener('popstate', onPop);
+    return () => window.removeEventListener('popstate', onPop);
+  }, []);
 
   // Available classes in existing roster for filter dropdown
   const availableClasses = useMemo(() => {
@@ -1039,6 +1123,41 @@ export default function CharacterSheet({ onOpenDice = null, onSubNavChange = nul
           **容器必須常駐**：live region 要先存在於 DOM，內容變化才會被播報；
           條件渲染整個容器等於每次都插入新節點，播報不會觸發。所以無訊息時
           用 `sr-only` 收起來，而不是從 DOM 移除。 */}
+      <JRPGModal
+        isOpen={!!pendingDelete}
+        onClose={() => setPendingDelete(null)}
+        title="刪除角色卡？"
+        maxWidth="max-w-md"
+        actionButtons={(
+          <>
+            <JRPGButton variant="outline" size="sm" onClick={() => setPendingDelete(null)} data-testid="delete-cancel">取消</JRPGButton>
+            <JRPGButton variant="primary" size="sm" onClick={confirmDeleteCharacter} data-testid="delete-confirm">刪除</JRPGButton>
+          </>
+        )}
+      >
+        <p className="text-t14 text-[#2c221e]" data-testid="delete-confirm-text">
+          【{pendingDelete?.name || '冒險者'}】的角色卡會從這台裝置移除。
+        </p>
+      </JRPGModal>
+
+      <JRPGModal
+        isOpen={importConflicts.length > 0}
+        onClose={() => resolveImportConflict('cancel')}
+        title="匯入卡片"
+        maxWidth="max-w-md"
+        actionButtons={(
+          <>
+            <JRPGButton variant="outline" size="sm" onClick={() => resolveImportConflict('cancel')} data-testid="import-conflict-cancel">取消</JRPGButton>
+            <JRPGButton variant="secondary" size="sm" onClick={() => resolveImportConflict('new')} data-testid="import-conflict-new">另存新卡</JRPGButton>
+            <JRPGButton variant="primary" size="sm" onClick={() => resolveImportConflict('overwrite')} data-testid="import-conflict-overwrite">覆蓋</JRPGButton>
+          </>
+        )}
+      >
+        <p className="text-t14 text-[#2c221e]" data-testid="import-conflict-text">
+          名冊裡已經有【{(findImportConflict(roster, importConflicts[0]) || importConflicts[0])?.name || '冒險者'}】，要用匯入的檔案覆蓋它，還是另存成一張新卡？
+        </p>
+      </JRPGModal>
+
       {(() => {
         const toastEl = (
           <div
@@ -1064,6 +1183,16 @@ export default function CharacterSheet({ onOpenDice = null, onSubNavChange = nul
               )
             )}
             <span>{toastMessage || ''}</span>
+            {toastMessage && toastAction && (
+              <button
+                type="button"
+                data-testid="toast-action"
+                onClick={toastAction.onClick}
+                className="ml-1 px-2 py-0.5 rounded border border-[#3c2415] bg-[#f4ebd9] hover:bg-[#e8dcc4] text-[#2c221e] font-bold"
+              >
+                {toastAction.label}
+              </button>
+            )}
           </div>
         );
         return typeof document !== 'undefined' ? createPortal(toastEl, document.body) : toastEl;
