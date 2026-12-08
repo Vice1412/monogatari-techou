@@ -1,4 +1,4 @@
-import{c as i,hd as f,hm as d,hn as p,gU as u,gY as b,ho as g,S as y}from"./index-CczsgDqH.js";import{I as t}from"./identityPalette-UKk3Ninx.js";/**
+import{c as i,hd as f,hm as d,hn as p,gU as u,gY as b,ho as g,S as y}from"./index-0Bg6A1cA.js";import{I as t}from"./identityPalette-DlHTpbIT.js";/**
  * @license lucide-react v1.47.0 - ISC
  *
  * This source code is licensed under the ISC license.
