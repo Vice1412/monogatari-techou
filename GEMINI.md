@@ -85,4 +85,4 @@
 > **尚未裁定事項（未經使用者拍板前，請勿自行開修）**：
 > 1. **Bonus Collection 其餘 7 項**：Halloween 系列、Arcane Whispers、三隻 Additional Bosses 之實裝優先序。
 > 2. **Playtest 英雄技能修訂項**：Playtest changelog 中約 20 個修訂既有技能之條目尚未套用。
-> 3. **Playtest 其餘選用規則**：前後排、Applause Points、Surrender、休息場景、電影式造物計畫等（目前僅實裝開局英雄技能與高階起始資金）。
+> 3. **Playtest 其餘選用規則**：Applause Points、Surrender、休息場景、電影式造物計畫等（目前僅實裝開局英雄技能、高階起始資金與戰鬥輪次前後排）。
