@@ -730,7 +730,7 @@ export default function ClassSkillCard({
             className="text-t10 text-[#6b5a4b] font-bold flex items-start gap-1.5 pl-2"
           >
             <span className="shrink-0">※</span>
-            <span>此職業有 {classVariants.length} 個<TermHint entry={TERMS.playtest} />變體；本團未開放（GM 可在「此團開卡規則」開啟）</span>
+            <span>此職業有 {classVariants.length} 個<TermHint entry={TERMS.playtest} />變體；本團未開放（GM 可在「開卡規則」開啟）</span>
           </div>
         )}
       </div>

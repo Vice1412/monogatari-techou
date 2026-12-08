@@ -8,8 +8,7 @@ import {
   GiSaveArrow,
   GiOpenChest,
   GiSoundOn,
-  GiSoundOff,
-  GiSpellBook
+  GiSoundOff
 } from 'react-icons/gi';
 import appIcon from '../../assets/app-icon.png';
 import modLogo from '../../assets/Fabula Ultima Mod Logo - White Background.png';
@@ -38,7 +37,7 @@ import { chapterStatusOf, chapterStatusLabelOf } from './chapterStatus';
  *
  * 另外把卡片從 `div onClick` 改成 `<button>`：原本只能用滑鼠點，鍵盤完全到不了。
  */
-export default function BookCoverHub({ onSelectChapter, onOpenDice, onBackup, onRestore, isOpening, continueCharacter = null, onContinueCharacter = null }) {
+export default function BookCoverHub({ onSelectChapter, onOpenDice, onBackup, onRestore, isOpening, continueCharacter = null, onContinueCharacter = null, onCreateFirstCharacter = null }) {
   const [soundOn, setSoundOn] = useState(isSoundEnabled());
 
   const handleSoundToggle = () => {
@@ -54,10 +53,10 @@ export default function BookCoverHub({ onSelectChapter, onOpenDice, onBackup, on
   // 兩份判斷各說各的，於是做完四輪測試的角色卡助手在封面被標成開發中。
   // 現在狀態只有一份：`data/chapterStatus.js`。
   const CHAPTERS = [
-    { id: 'character', title: '角色卡助手', desc: '建立與管理冒險者角色卡，數值、技能、裝備一次掌握。', icon: GiVisoredHelm },
-    { id: 'workshop', title: 'NPC工坊', desc: '從物種、定位到技能，逐步建構一隻 NPC。', icon: GiDragonHead },
-    { id: 'combat', title: '戰鬥輪次', desc: '管理遭遇戰的輪次推進、參戰者狀態與先攻順序。', icon: GiSwordClash },
-    { id: 'clocks', title: '命刻記錄', desc: '管理情勢命刻、進度時鐘與場景危機。', icon: GiPocketWatch }
+    { id: 'character', title: '角色卡', desc: '建立角色、升級，跑團時記 HP／MP 和狀態。', icon: GiVisoredHelm },
+    { id: 'workshop', title: 'NPC工坊', desc: 'GM 用：照官方步驟做出敵人和 NPC。', icon: GiDragonHead },
+    { id: 'combat', title: '戰鬥輪次', desc: 'GM 用：記錄每一輪誰行動、誰受傷、誰中了狀態。', icon: GiSwordClash },
+    { id: 'clocks', title: '命刻記錄', desc: 'GM 用：記錄情勢命刻的進度。', icon: GiPocketWatch }
   ];
 
   return (
@@ -152,12 +151,13 @@ export default function BookCoverHub({ onSelectChapter, onOpenDice, onBackup, on
               aria-hidden="true"
               className="mb-3 h-11 w-11 object-contain"
             />
-            <p className="text-t12 font-medium tracking-[0.3em] text-ink-3">跑團綜合典籍</p>
             <h1 className="mt-1 font-serif text-t31 font-black tracking-[0.08em] text-ink sm:text-t39">
               物語手帳
             </h1>
+            {/* 授權 §8：作品標題不得含「Fabula」「Fabula Ultima」（見 docs/decisions.md §K8）。
+                副標緊貼書名，視同標題的一部分，所以這裡不寫遊戲名；相容聲明留在頁尾授權區。 */}
             <p className="mt-2 text-t14 text-ink-2">
-              角色卡 · NPC · 戰鬥 · 命刻，四卷合一
+              中文角色卡與跑團工具
             </p>
           </header>
 
@@ -173,9 +173,26 @@ export default function BookCoverHub({ onSelectChapter, onOpenDice, onBackup, on
             >
               <GiVisoredHelm className="h-4 w-4 shrink-0" aria-hidden="true" />
               <span className="min-w-0 truncate">
-                繼續上次的角色：【{continueCharacter.name}】{continueCharacter.level ? `Lv ${continueCharacter.level}` : ''}
+                繼續編輯：{continueCharacter.name}{continueCharacter.level ? ` · Lv ${continueCharacter.level}` : ''}
               </span>
             </button>
+          )}
+
+          {/* 新手入口：名冊是空的（沒有「繼續編輯」可接）時，才給第一次來的人一個明確起點。 */}
+          {!continueCharacter && onCreateFirstCharacter && (
+            <div data-testid="cover-first-use" className="mb-3 md:mb-4 flex flex-col items-center gap-2 rounded bg-warm-panel px-4 py-4 text-center">
+              <p className="font-serif text-t16 font-bold text-ink">第一次使用？</p>
+              <button
+                type="button"
+                data-testid="cover-create-first-character"
+                onClick={onCreateFirstCharacter}
+                className="inline-flex items-center justify-center gap-2 rounded border border-[#8c3235] bg-[#a63d40] px-5 py-2.5 text-t14 font-bold text-[#fffdf9] transition-colors hover:bg-[#8c3235]"
+              >
+                <GiVisoredHelm className="h-4 w-4 shrink-0" aria-hidden="true" />
+                <span>建立我的第一個角色</span>
+              </button>
+              <p className="text-t12 text-ink-2">跟著六個步驟填完就能上桌，手邊有核心規則書會更順。</p>
+            </div>
           )}
 
           {/* 章節入口：不靠邊框分格，靠底色差與留白 */}
@@ -212,13 +229,13 @@ export default function BookCoverHub({ onSelectChapter, onOpenDice, onBackup, on
 
                   <span className="pl-[30px] text-t14 text-ink-2">{chap.desc}</span>
 
-                  <span className="flex items-center gap-1.5 pl-[30px] text-t12 text-ink-3">
-                    <span
-                      aria-hidden="true"
-                      className={`h-1.5 w-1.5 rounded-full ${isReady ? 'bg-signal-ok' : 'bg-signal-ip'}`}
-                    />
-                    {chapterStatusLabelOf(chap.id)} · 點擊翻開
-                  </span>
+                  {/* 能正常用的卷不標狀態；只有施工中的卷才提醒一句。 */}
+                  {!isReady && (
+                    <span className="flex items-center gap-1.5 pl-[30px] text-t12 text-ink-3">
+                      <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-signal-ip" />
+                      {chapterStatusLabelOf(chap.id)}
+                    </span>
+                  )}
                 </button>
               );
             })}
@@ -226,20 +243,15 @@ export default function BookCoverHub({ onSelectChapter, onOpenDice, onBackup, on
 
           <div aria-hidden="true" className="my-6 h-px w-full bg-warm-line sm:my-7" />
 
-          {/* 底部：一句提示（三級）＋ 唯一的主要動作 */}
-          <div className="flex flex-col items-stretch gap-3 sm:flex-row sm:items-center sm:justify-between">
-            <p className="flex items-start gap-2 text-t12 text-ink-2">
-              <GiSpellBook aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0 text-ink-3" />
-              <span>點擊章節即以翻頁進入；退出後可再換卷。</span>
-            </p>
-
+          {/* 底部：擲骰器 */}
+          <div className="flex flex-col items-stretch gap-3 sm:flex-row sm:items-center sm:justify-end">
             <button
               type="button"
               onClick={onOpenDice}
               className="inline-flex items-center justify-center gap-2 rounded bg-signal-accent px-4 py-2 text-t14 font-medium text-white transition-colors duration-160 hover:bg-[#8c3235] active:bg-[#76252d]"
             >
               <GiRollingDices aria-hidden="true" className="h-4 w-4" />
-              <span>雙屬性擲骰盤</span>
+              <span>擲骰器</span>
             </button>
           </div>
         </div>
@@ -291,14 +303,14 @@ export default function BookCoverHub({ onSelectChapter, onOpenDice, onBackup, on
           </p>
           <p className="pt-1">
             <span className="font-semibold text-ink">AI 生成內容聲明：</span>
-            本工具的介面文案、規則文本整理與程式碼均由 AI 輔助產出，並經人工校對；規則數值一律逐條核對官方原書。
+            本工具在 AI 協助下製作，規則數值已逐條對照官方原書。
           </p>
           <p>
             本工具僅重製官方規則的<span className="font-semibold text-ink">機制</span>部分（數值、公式、費用、效果、表格），
             不重製官方原書的美術、世界觀敘述與畫風文字。
           </p>
         </div>
-        <p className="mt-2 text-ink-3">《物語手帳》 · 純前端零伺服器架構 · 數據即時保存於瀏覽器</p>
+        <p className="mt-2 text-ink-3">資料只存在這台電腦的瀏覽器。換電腦或清除瀏覽紀錄前，請先按右上角「備份」。</p>
       </footer>
     </div>
   );

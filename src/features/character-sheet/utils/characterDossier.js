@@ -49,7 +49,7 @@ export const DOSSIER_FIELDS = Object.freeze([
 
 /** 背景為空時的教學句。**不是**「無」——「無」只說明了現況，沒說明去哪裡補。 */
 export const BACKGROUND_HINT =
-  '尚未寫下背景。在「構築與成長」第 6 步「命名與背景」補上之後，這裡會原樣顯示。';
+  '尚未寫下背景。在「編輯」第 6 步「命名與背景」補上之後，這裡會原樣顯示。';
 
 /** 摘要句裡背景最多留幾個字。超過就截斷並補「…」。 */
 export const TEASER_BACKGROUND_MAX = 22;

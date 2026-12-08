@@ -57,7 +57,7 @@ export default function FloristGardenPreview({
           <GiFlowerPot className="w-3.5 h-3.5 text-[#245c45] shrink-0" />
           <span className="font-bold text-xs text-[#245c45] font-serif">花園與生長命刻</span>
           <span className="text-t10 text-[#245c45]/80">
-            （建角預覽；播種與推進在跑團卡操作）
+            （建角預覽；播種與推進請到跑團畫面操作）
           </span>
         </div>
 

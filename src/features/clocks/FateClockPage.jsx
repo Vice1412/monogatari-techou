@@ -49,7 +49,7 @@ export default function FateClockPage({ initialClocks, initialRoster } = {}) {
     const targetList = Array.isArray(latestRoster) ? latestRoster : [];
     const target = targetList.find((c) => c && c.id === (activeTargetChar?.id || '')) || targetList[0];
     if (!target) {
-      showToast('找不到可複製的目標角色，請先於「角色卡助手」建立角色');
+      showToast('找不到可複製的目標角色，請先於「角色卡」建立角色');
       return;
     }
     const res = copyClockToCharacter(target, clk);
@@ -98,7 +98,7 @@ export default function FateClockPage({ initialClocks, initialRoster } = {}) {
             <span>命刻已改由角色卡持有（本頁轉為唯讀查閱）</span>
           </div>
           <p className="text-t12 text-[#6b5a4b] leading-relaxed">
-            新的個人命刻請直接至「角色卡助手 → 跑團面板 → 個人命刻」建立與推進（技能【能言善辯】僅會推進角色卡內的命刻）。您可於下方將既有的舊命刻單顆複製到指定角色卡。
+            新的個人命刻請直接至「角色卡 → 開始跑團 → 個人命刻」建立與推進（技能【能言善辯】僅會推進角色卡內的命刻）。您可於下方將既有的舊命刻單顆複製到指定角色卡。
           </p>
         </div>
 
@@ -122,7 +122,7 @@ export default function FateClockPage({ initialClocks, initialRoster } = {}) {
               </label>
             ) : (
               <span className="text-t11 font-bold text-[#7c6a58]">
-                角色名冊為空，請先至「角色卡助手」建立角色
+                角色名冊為空，請先至「角色卡」建立角色
               </span>
             )}
           </div>

@@ -26,7 +26,7 @@ export const CHAPTER_STATUS = Object.freeze({
 export const CHAPTER_STATUS_LABEL = Object.freeze({
   complete: '完整功能',
   usable: '可用',
-  wip: '開發中'
+  wip: '試用中'
 });
 
 /** 沒登記的章節一律當成施工中——寧可多攔一次，也不要讓半成品看起來像完成品。 */

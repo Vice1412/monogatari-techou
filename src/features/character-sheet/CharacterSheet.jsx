@@ -63,7 +63,7 @@ import { repairRosterStartingFunds } from './utils/startingFunds';
 
 const STORAGE_KEY = STORAGE_KEYS.characterRoster;
 
-export default function CharacterSheet({ onOpenDice = null, onSubNavChange = null }) {
+export default function CharacterSheet({ onOpenDice = null, onSubNavChange = null, startWithNewCharacter = false, onStartedNewCharacter = null }) {
   const [roster, setRoster] = useState(() => {
     const parsed = readJSON(STORAGE_KEY, []);
     // 舊存檔的識別字正名與快照刷新（§BF：秘儀師【Playtest】 → 秘儀師【變體】，並同步最新規則文本）。
@@ -144,8 +144,18 @@ export default function CharacterSheet({ onOpenDice = null, onSubNavChange = nul
     setRoster(prev => [fresh, ...prev]);
     setActiveCharId(fresh.id);
     setViewMode('editor');
-    showToast('已創建新冒險者，開啟創角導引！');
+    showToast('已建立新角色');
   };
+
+  // 封面「建立我的第一個角色」：一進卷就開新卡。ref 防止開發模式的 StrictMode 重跑 effect 時建出兩張。
+  const startedNewRef = useRef(false);
+  useEffect(() => {
+    if (!startWithNewCharacter || startedNewRef.current) return;
+    startedNewRef.current = true;
+    handleCreateCharacter();
+    onStartedNewCharacter?.();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [startWithNewCharacter]);
 
   // 刪除分兩步：先開確認視窗（handleDeleteCharacter），確認後才真的移除（confirmDeleteCharacter），
   // 並給 10 秒「復原」——角色卡只存在這台裝置，誤刪就是永久遺失。
@@ -503,7 +513,7 @@ export default function CharacterSheet({ onOpenDice = null, onSubNavChange = nul
     if (viewMode === 'editor') {
       onSubNavChange({
         label: '返回角色名冊',
-        subTitle: `構築與成長：${activeChar?.name || '冒險者'}`,
+        subTitle: `編輯：${activeChar?.name || '冒險者'}`,
         onBack: () => setViewMode('roster'),
         extraRight: renderThemeCircles(activeChar),
         theme: getCharacterTheme(activeChar?.themeColor)
@@ -511,7 +521,7 @@ export default function CharacterSheet({ onOpenDice = null, onSubNavChange = nul
     } else if (viewMode === 'play') {
       onSubNavChange({
         label: '返回角色名冊',
-        subTitle: `跑團面板：${activeChar?.name || '冒險者'}`,
+        subTitle: `跑團中：${activeChar?.name || '冒險者'}`,
         onBack: () => setViewMode('roster'),
         extraRight: renderThemeCircles(activeChar),
         theme: getCharacterTheme(activeChar?.themeColor)
@@ -1031,10 +1041,10 @@ export default function CharacterSheet({ onOpenDice = null, onSubNavChange = nul
                             type="button"
                             onClick={() => handleOpenEditorMode(char)}
                             className="px-2.5 py-1 rounded border border-[#d6c7ab] bg-[#fffdf9] hover:bg-[#f4ebd9] text-t11 font-bold text-[#3c2415] transition-colors flex items-center gap-1 whitespace-nowrap shrink-0"
-                            title="進入創角與加點工作台"
+                            title="建角、升級後選技能"
                           >
                             <GiQuillInk className="w-3.5 h-3.5 shrink-0" style={{ color: charTheme.accent }} />
-                            <span>構築與成長</span>
+                            <span>編輯</span>
                           </button>
 
                           <JRPGButton
@@ -1043,9 +1053,9 @@ export default function CharacterSheet({ onOpenDice = null, onSubNavChange = nul
                             icon={Play}
                             className="whitespace-nowrap shrink-0"
                             onClick={() => handleOpenPlayMode(char)}
-                            title="跑團中用：HP／MP／狀態、攻擊與咒語、命刻"
+                            title="跑團時用：HP／MP、狀態、攻擊與咒語、命刻"
                           >
-                            跑團面板
+                            開始跑團
                           </JRPGButton>
                         </div>
                       </div>

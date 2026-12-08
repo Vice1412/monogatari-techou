@@ -263,7 +263,7 @@ function CampActivityAction({ activity, character, stats, theme, onApply, showTo
   if (!wired) {
     return (
       <p data-testid={`camp-apply-unwired-${activity.id}`} className="text-t12 leading-relaxed" style={{ color: theme.textMuted }}>
-        套用入口尚未接上（跑團面板要傳入 onApply）。
+        套用入口尚未接上（跑團畫面要傳入 onApply）。
       </p>
     );
   }

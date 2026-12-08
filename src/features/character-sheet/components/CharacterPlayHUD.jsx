@@ -2006,10 +2006,10 @@ export default function CharacterPlayHUD({
             </div>
             <p className="text-t12 text-[#6b5a4b]">
               {postLevelUpHint.reachedMastery && postLevelUpHint.hasSuboptions
-                ? '請前往「構築與成長」挑選此技能的子項目，並於第 5 步領取精通解鎖的英雄技能。'
+                ? '請到「編輯」挑選此技能的子項目，並於第 5 步領取精通解鎖的英雄技能。'
                 : postLevelUpHint.reachedMastery
-                  ? '請前往「構築與成長」第 5 步挑選新解鎖的英雄技能。'
-                  : '請前往「構築與成長」第 2 步挑選此技能的子項目（如咒語、舞步、曲風、符號等）。'}
+                  ? '請到「編輯」第 5 步挑選新解鎖的英雄技能。'
+                  : '請到「編輯」第 2 步挑選此技能的子項目（如咒語、舞步、曲風、符號等）。'}
             </p>
           </div>
           <div className="flex items-center gap-2 ml-auto">
@@ -2151,7 +2151,7 @@ export default function CharacterPlayHUD({
               title="看整張卡現在長什麼樣，也可以直接匯出 PNG／PDF"
             >
               <GiScrollUnfurled className="w-3.5 h-3.5" />
-              <span>卡片預覽</span>
+              <span>預覽與列印</span>
             </button>
 
             <button
@@ -2159,7 +2159,7 @@ export default function CharacterPlayHUD({
               className="px-3 py-1.5 rounded bg-white hover:bg-[#f4ebd9] border text-xs font-bold transition-colors flex items-center gap-1"
               style={{ borderColor: theme.border, color: theme.textDark }}
             >
-              <span>構築與成長</span>
+              <span>編輯</span>
             </button>
 
             {onOpenLog && (
@@ -2362,7 +2362,7 @@ export default function CharacterPlayHUD({
                   minHeight: '240px',
                   maxHeight: 'min(62vh, calc(100% - 240px))'
                 }}
-                title="點擊前往「構築與成長」更換或調整角色立繪"
+                title="點擊前往「編輯」更換或調整角色立繪"
               >
                 {portraitIsImage ? (
                   <div className="absolute inset-0">
@@ -6282,7 +6282,7 @@ export default function CharacterPlayHUD({
         theme={theme}
         themeId={themeId}
         showToast={showToast}
-        closeLabel="返回跑團面板"
+        closeLabel="返回"
       />
     </div>
   );

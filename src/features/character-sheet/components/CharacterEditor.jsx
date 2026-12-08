@@ -103,6 +103,7 @@ import { isTechnosphereEnabled, getTechnosphereEquipmentSpend } from '../data/te
 /** 編輯器的分頁數量。夾制 initialTab 時不能讀 TABS（宣告在下面，會踩 TDZ），所以另存常數。 */
 const TAB_COUNT = 6;
 import { applyPreset } from '../utils/presetApply';
+import { creationStepGuide } from '../utils/creationGuide';
 import {
   calculateCharacterStats,
   deriveCreationState,
@@ -155,6 +156,8 @@ export default function CharacterEditor({
   creationRules = null,
   // 開啟時要停在哪一個分頁（例如從跑團卡的升級流程連過來看「職業與技能」）
   initialTab = 1,
+  // 只供 SSR 測試直接渲染「已按過完成創角」的狀態；生產端不傳，預設 false。
+  initialCheckRequested = false,
   // 同團的其他角色（底力技的「不得有兩名以上角色擁有相同觸發／效果」需要看得到隊友）。
   // 不傳就是空陣列：此時底力技區塊完全正常，只是沒有「隊友已選」的提示。
   roster = [],
@@ -177,6 +180,8 @@ export default function CharacterEditor({
   const [isCardPreviewModalOpen, setIsCardPreviewModalOpen] = useState(false);
   // 只在「這次剛按下完成創角」時顯示下一步引導；之後再打開編輯器不會一直跳出來。
   const [showDoneGuide, setShowDoneGuide] = useState(false);
+  // 按過一次「完成創角」才顯示缺漏與紅橘點（2026-12-08 GM 裁定：新卡不要一打開就像被扣分）。
+  const [checkRequested, setCheckRequested] = useState(initialCheckRequested === true);
   // 舊譯名（負疚／職責）先正規化成官方主題名，否則舊卡的選單會落在「自訂」那一側
   const [isCustomTheme, setIsCustomTheme] = useState(() => !CANONICAL_THEMES.includes(normalizeTheme(character?.theme)) && Boolean(character?.theme));
   const [isClassPickerOpen, setIsClassPickerOpen] = useState(false);
@@ -326,6 +331,12 @@ export default function CharacterEditor({
     onChange(lockCharacter(character));
     setShowDoneGuide(true);
     if (showToast) showToast('已定稿——創角欄位凍結，成長仍可繼續');
+  };
+
+  // 還有缺漏時按「完成創角」＝請系統檢查；沒有缺漏才真的定稿。
+  const handleLockClick = () => {
+    if (canLock) handleLock();
+    else setCheckRequested(true);
   };
 
   const handleUnlock = () => {
@@ -959,31 +970,6 @@ export default function CharacterEditor({
             </div>
           </div>
 
-          {/* 經典職業搭配快捷入口 */}
-          <button
-            type="button"
-            onClick={() => setIsPresetsModalOpen(true)}
-            disabled={locked}
-            className="w-full inline-flex items-center justify-between px-3.5 py-2.5 rounded border font-bold transition-all shadow-e1 group text-left cursor-pointer hover:brightness-[0.97] disabled:opacity-50 disabled:cursor-not-allowed"
-            style={{
-              borderColor: theme.border,
-              backgroundColor: theme.subpanelBg,
-              color: theme.textDark
-            }}
-            title={locked ? '已定稿——套用官方配置會重寫屬性與職業，請先解除定稿' : '一鍵套用官方經典職業搭配（職業、技能、屬性骰、裝備配置）'}
-          >
-            <div className="flex items-center gap-2">
-              <GiSparkles className="w-4 h-4 shrink-0" style={{ color: theme.accent }} />
-              <span className="text-xs font-black">經典職業搭配</span>
-            </div>
-            <span
-              className="text-t10 font-bold px-1.5 py-0.5 rounded border shrink-0 transition-colors"
-              style={{ borderColor: theme.border, color: theme.accent, backgroundColor: theme.cardBg }}
-            >
-              一鍵套用
-            </span>
-          </button>
-
           {/* 定稿狀態卡：「還在創角」與「已經在跑」的分界 */}
           <div
             className="rounded border shadow-e1 p-3 flex flex-col gap-2 transition-colors"
@@ -1014,23 +1000,22 @@ export default function CharacterEditor({
                   // F-010：這裡以前只數「有 error 的步驟數」，跟左側自檢卡的「error 條數」
                   // 和導航列的圓點數都不一樣。現在兩個數字都講清楚自己在數什麼：
                   // 「必須修正」＝擋定稿的，「提醒」＝不擋但建議補的。
-                  : `還有 ${creation.blockerCount} 項必須修正${
-                    creation.suggestionCount > 0 ? `，另有 ${creation.suggestionCount} 項提醒` : ''
-                  }，補完後即可定稿。`}
+                  : checkRequested
+                    ? `還差 ${creation.blockerCount} 個地方才能完成，點下面的步驟去補。`
+                    : '照左邊的步驟往下填。填完按「完成創角」，會幫你檢查有沒有漏。'}
             </p>
 
             <button
               type="button"
               data-testid="lock-character"
-              onClick={locked ? handleUnlock : handleLock}
-              disabled={!locked && !canLock}
+              onClick={locked ? handleUnlock : handleLockClick}
               className={`w-full text-t11 font-bold px-2.5 py-2 rounded border transition-all flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed ${
                 locked ? 'hover:bg-[#f9f5eb]' : ''
               }`}
               style={{
                 backgroundColor: locked ? theme.cardBg : (canLock ? '#a63d40' : theme.subpanelBg),
                 borderColor: locked ? theme.border : (canLock ? '#8c3235' : theme.border),
-                color: locked ? theme.textDark : (canLock ? '#fffdf9' : theme.textMuted)
+                color: locked ? theme.textDark : (canLock ? '#fffdf9' : theme.textDark)
               }}
               // F-005：灰掉的時候要說「現在為什麼不能按」，不是「按下去會怎樣」。
               // `creation.lockHint` 會列出實際缺口（例如「尚缺：尚未選擇任何職業、起始資金尚未結算」）。
@@ -1061,6 +1046,7 @@ export default function CharacterEditor({
               {/* F-010 的另一半：新手問「5 個點但只有 2 項，那 3 個點是不用管的嗎？」
                   ——答案是「要管，但不擋定稿」。與其讓他猜，不如把圖例寫出來。
                   顏色也一併分開：原本兩種點都是深紅（#8c2d36／#a63d40），根本看不出差別。 */}
+              {checkRequested && (
               <span
                 className="text-t10 text-[#6b5a4b] flex items-center gap-1.5 shrink-0"
                 data-testid="checklist-legend"
@@ -1070,12 +1056,20 @@ export default function CharacterEditor({
                 <span className="w-1.5 h-1.5 rounded-full bg-[#9c4d16] ml-1" aria-hidden="true" />
                 <span data-testid="legend-reminder">提醒</span>
               </span>
+              )}
             </div>
 
             {TABS.map(t => {
               const step = checklistById.get(t.id) || { status: 'todo', message: '', issueCount: 0 };
               const isTabActive = activeTab === t.id;
               const isFrozen = locked && LOCKED_CREATION_TABS.includes(t.id);
+              // 還沒按過「完成創角」：未完成的步驟只說要填什麼，不亮紅橘點。
+              // 第 5 步在三個開放項目全關時永遠算「已完成」，所以完成態也要說「可以跳過」。
+              const stepFiveHasContent = !!(rules.allowQuirk || rules.zeroPowers || campAccess.enabled);
+              const guide = (step.status !== 'done' && !checkRequested) || (t.id === 5 && step.status === 'done')
+                ? creationStepGuide(t.id, rules, { stepFiveHasContent })
+                : null;
+              const quiet = step.status !== 'done' && !checkRequested;
 
               return (
                 <button
@@ -1085,7 +1079,9 @@ export default function CharacterEditor({
                   // 圓點只有 8px，塞不進「幾項」；所以把數字放進 title，
                   // 而且**每一步都說自己的數字**——這樣「5 個點」與「N 項」就不再是兩個世界的東西。
                   title={
-                    step.status === 'error'
+                    quiet
+                      ? `第 ${t.id} 步：待填`
+                      : step.status === 'error'
                       ? `第 ${t.id} 步：${step.errorCount} 項必須修正${
                         step.issueCount > step.errorCount ? `、${step.issueCount - step.errorCount} 項提醒` : ''
                       }`
@@ -1119,7 +1115,7 @@ export default function CharacterEditor({
                       <div className={`text-t10 leading-tight mt-0.5 truncate ${
                         isTabActive ? 'text-white/80' : 'text-[#6b5a4b]'
                       }`}>
-                        {step.message}
+                        {guide || step.message}
                       </div>
                     </div>
                   </div>
@@ -1127,7 +1123,9 @@ export default function CharacterEditor({
                   {/* 狀態：完成打勾、必須修正紅點、提醒琥珀點。
                       顏色必須真的不一樣——原本兩個點都是深紅（#8c2d36／#a63d40），
                       畫面上分不出來，於是「哪個點擋定稿」變成要猜的事。 */}
-                  {step.status === 'error' ? (
+                  {quiet ? (
+                    <span className={`text-t10 shrink-0 ${isTabActive ? 'text-white/80' : 'text-[#6b5a4b]'}`} data-testid={`step-pending-${t.id}`}>待填</span>
+                  ) : step.status === 'error' ? (
                     <span className="w-2 h-2 rounded-full bg-[#8c2d36] ring-2 ring-[#8c2d36]/30 shrink-0" aria-hidden="true" />
                   ) : step.status === 'todo' ? (
                     <span className="w-2 h-2 rounded-full bg-[#9c4d16] shrink-0" aria-hidden="true" />
@@ -1139,7 +1137,8 @@ export default function CharacterEditor({
             })}
           </div>
 
-          {/* 創角完整度自檢：常駐即時狀態卡 */}
+          {/* 檢查結果：按過「完成創角」才出現 */}
+          {checkRequested && (
           <button
             type="button"
             onClick={() => setIsValidationModalOpen(true)}
@@ -1162,7 +1161,7 @@ export default function CharacterEditor({
                   <GiCheckMark className="w-4 h-4 text-[#3c2415] shrink-0" />
                 )}
                 <span className={creation.blockerCount > 0 ? 'text-[#8c2d36]' : 'text-[#2c221e]'}>
-                  規則自檢
+                  檢查結果
                 </span>
               </div>
               <span
@@ -1198,6 +1197,7 @@ export default function CharacterEditor({
                   : '已符合官方標準創角規範'}
             </p>
           </button>
+          )}
 
           {/* 快捷操作區 (預覽、跑團) */}
           <div
@@ -1216,40 +1216,19 @@ export default function CharacterEditor({
                 color: isPreviewDrawerOpen ? '#fffdf9' : theme.textDark,
                 backgroundColor: isPreviewDrawerOpen ? theme.accent : theme.cardBg
               }}
-              title="在右側展開與 NPC 同款的古典雙線即時預覽卡，修改左側時同步更新"
+              title="在右側展開預覽，邊填邊看；預覽上方可以列印"
             >
               <span className="flex items-center gap-1.5 text-xs font-bold">
                 <Eye className="w-3.5 h-3.5 shrink-0" />
-                <span>{isPreviewDrawerOpen ? '隱藏預覽卡' : '即時預覽卡'}</span>
+                <span>{isPreviewDrawerOpen ? '收起預覽' : '預覽與列印'}</span>
+              </span>
+              <span className="block text-t10 leading-tight mt-0.5 font-normal" style={{ color: isPreviewDrawerOpen ? '#fffdf9' : theme.textMuted }}>
+                邊填邊看，也能列印
               </span>
             </button>
 
-            {/* 卡片預覽：唯讀。標籤說的是「你來這裡做什麼」，不是內部概念——
-                舊的「查看角色卡／進入跑團卡」對新玩家來說兩個都一樣。 */}
-            <button
-              type="button"
-              onClick={() => setIsCardPreviewModalOpen(true)}
-              className="w-full text-left px-3 py-2 rounded border transition-all shadow-e1 hover:opacity-90 cursor-pointer"
-              style={{ borderColor: theme.border, color: theme.textDark, backgroundColor: theme.cardBg }}
-              title="唯讀：看這張卡目前長什麼樣，也可以列印或截圖"
-            >
-              <span className="flex items-center gap-1.5 text-xs font-bold">
-                <GiScrollUnfurled className="w-3.5 h-3.5 shrink-0" style={{ color: theme.accent }} />
-                <span>卡片預覽</span>
-                <span
-                  className="ml-auto text-t10 font-mono px-1 py-0.5 rounded border shrink-0"
-                  style={{ borderColor: theme.border, color: theme.textMuted }}
-                >
-                  唯讀
-                </span>
-              </span>
-              <span className="block text-t10 leading-tight mt-0.5" style={{ color: theme.textMuted }}>
-                看整張卡目前填得怎樣、列印或截圖存檔
-              </span>
-            </button>
-
-            {/* 跑團面板：跑團中操作的介面 */}
-            {onEnterPlayMode && (
+            {/* 開始跑團：完成創角後才出現（2026-12-08 GM 裁定）。還沒完成時第 6 步底部仍有「先看看跑團畫面」。 */}
+            {onEnterPlayMode && locked && (
               <JRPGButton
                 variant="primary"
                 size="sm"
@@ -1258,7 +1237,7 @@ export default function CharacterEditor({
                 className="w-full justify-center"
               >
                 <span className="flex flex-col items-center leading-tight">
-                  <span>跑團面板</span>
+                  <span>開始跑團</span>
                   {/* 9px→12px 之後這行會折成兩行，而預設斷行把「咒語」切成「咒／語」。
                       `text-balance` 讓兩行長度接近，斷點落在頓號附近而不是詞中間。 */}
                   <span className="text-t12 font-normal opacity-90 text-balance">HP／MP／狀態、攻擊與咒語、命刻</span>
@@ -1283,16 +1262,7 @@ export default function CharacterEditor({
               </JRPGBadge>
             </div>
             <div className="flex items-center gap-1.5 flex-wrap justify-end">
-              <button
-                type="button"
-                onClick={() => setIsPresetsModalOpen(true)}
-                className="px-2 py-1 rounded border text-t11 font-bold flex items-center gap-1 shadow-e1 cursor-pointer"
-                style={{ borderColor: theme.border, color: theme.textDark, backgroundColor: theme.cardBg }}
-                title="經典職業搭配"
-              >
-                <GiSparkles className="w-3 h-3" style={{ color: theme.accent }} />
-                <span>職業搭配</span>
-              </button>
+              {checkRequested && (
               <button
                 type="button"
                 onClick={() => setIsValidationModalOpen(true)}
@@ -1301,7 +1271,7 @@ export default function CharacterEditor({
                     ? 'bg-[#f9f5eb] text-[#8c2d36] border-[#8c2d36]/50'
                     : 'bg-[#f9f5eb] text-[#3c2415] border-[#d6c7ab]'
                 }`}
-                title="創角規則自檢"
+                title="檢查結果"
               >
                 {creation.blockerCount > 0 ? (
                   <GiHazardSign className="w-3 h-3 text-[#8c2d36]" />
@@ -1320,22 +1290,23 @@ export default function CharacterEditor({
                       : '合規'}
                 </span>
               </button>
+              )}
               <button
                 type="button"
                 onClick={() => setIsCardPreviewModalOpen(true)}
                 className="px-2 py-1 rounded border text-t11 font-bold shadow-e1 cursor-pointer"
                 style={{ borderColor: theme.border, color: theme.textDark, backgroundColor: theme.cardBg }}
               >
-                卡片預覽
+                預覽與列印
               </button>
-              {onEnterPlayMode && (
+              {onEnterPlayMode && locked && (
                 <button
                   type="button"
                   onClick={onEnterPlayMode}
                   className="px-2 py-1 rounded text-white text-t11 font-bold cursor-pointer"
                   style={{ backgroundColor: theme.accent }}
                 >
-                  跑團面板
+                  開始跑團
                 </button>
               )}
             </div>
@@ -1351,9 +1322,10 @@ export default function CharacterEditor({
             >
               {TABS.map(t => {
                 const step = checklistById.get(t.id);
-                const mark = step?.status === 'done' ? '✓' : step?.status === 'todo' ? '△' : '✕';
+                // 與桌面步驟清單同一條規則：按過「完成創角」前，未完成的步驟不標 △／✕。
+                const mark = step?.status === 'done' ? '✓' : !checkRequested ? '' : step?.status === 'todo' ? '△' : '✕';
                 return (
-                  <option key={t.id} value={t.id}>{t.id}. {mark} {t.label}</option>
+                  <option key={t.id} value={t.id}>{t.id}. {mark ? `${mark} ` : ''}{t.label}</option>
                 );
               })}
             </select>
@@ -1387,7 +1359,7 @@ export default function CharacterEditor({
             <div className="space-y-5 animate-fade-in">
               <div className="flex items-center justify-between gap-4 flex-wrap">
                 <h4 className="font-serif font-black text-lg flex items-center gap-2" style={{ color: theme.textDark }}>
-                  <span style={{ color: theme.accent }}>1.</span> 角色核心身份
+                  <span style={{ color: theme.accent }}>1.</span> {TABS.find((t) => t.id === 1).label}
                 </h4>
                 <button
                   type="button"
@@ -1401,9 +1373,12 @@ export default function CharacterEditor({
                   title="一鍵套用官方經典職業搭配（職業、技能、屬性骰、裝備配置）"
                 >
                   <GiSparkles className="w-3.5 h-3.5 shrink-0" style={{ color: theme.accent }} />
-                  <span>套用經典職業搭配</span>
+                  <span>直接套用經典職業搭配</span>
                 </button>
               </div>
+              <p className="text-t12 -mt-3" style={{ color: theme.textMuted }}>
+                一次填好職業、技能、屬性和裝備，之後還能改
+              </p>
 
               {/* 角色肖像與頭像上傳 (參照 NPC 工坊規格) */}
               <CharacterAvatarUploader
@@ -1422,22 +1397,16 @@ export default function CharacterEditor({
               <div>
                 <div className="flex items-center justify-between mb-1">
                   <label className="text-xs font-bold" style={{ color: theme.textDark }}>
-                    角色等級
+                    起始等級
                   </label>
-                  <span
-                    className="text-t10 font-bold px-2 py-0.5 rounded border transition-colors"
-                    style={{ backgroundColor: theme.subpanelBg, borderColor: theme.border, color: theme.textDark }}
-                  >
-                    由開卡規則決定
-                  </span>
                 </div>
                 <div
                   className="w-full rounded px-3 py-2 text-xs border shadow-sm font-mono font-bold flex items-center justify-between gap-2"
                   style={{ backgroundColor: theme.subpanelBg, borderColor: theme.border, color: theme.textDark }}
                 >
-                  <span>{character.level || rules.startingLevel} 級</span>
+                  <span>{rules.startingLevel} 級</span>
                   <span className="text-t10 font-sans font-normal" style={{ color: theme.textMuted }}>
-                    升級請用跑團面板的「經驗升級」
+                    由 GM 的開卡規則決定
                   </span>
                 </div>
               </div>
@@ -1456,7 +1425,7 @@ export default function CharacterEditor({
                       title="點開查看官方 60 種身分、40 種特質與 20 種細節對照表 (d6+d20)"
                     >
                       <GiSpellBook className="w-3.5 h-3.5" style={{ color: theme.accent }} />
-                      <span>靈感對照表</span>
+                      <span>沒靈感？看範例</span>
                     </button>
                     <button
                       type="button"
@@ -1545,7 +1514,10 @@ export default function CharacterEditor({
                   <div>
                     <div className="flex items-center justify-between mb-1">
                       <label className="text-xs font-bold" style={{ color: theme.textDark }}>
-                        <TermHint entry={TERMS.startingZenit} align="end">初始持有金幣</TermHint>
+                        {/* 還沒結算起始資金時，這個數字是裝備預算（核心書 p.165），不是起始資金。 */}
+                        {character.startingFundsRolled === false
+                          ? '裝備預算'
+                          : <TermHint entry={TERMS.startingZenit} align="end">持有金幣</TermHint>}
                       </label>
                       <span className="text-t10 font-bold" style={{ color: theme.textMuted }}>
                         由開卡規則決定
@@ -1935,7 +1907,7 @@ export default function CharacterEditor({
                       // 一套已經不存在的額度。留著它，玩家會以為換裝備還免費。
                       // 金額只在上面那一格印一次（`錢包: 380z`），這裡不再重複一次——
                       // 兩行相鄰都寫 380z 只是噪音。
-                      ? '起始資金已結算。之後換裝備改由錢包扣款，與跑團面板同一條路。'
+                      ? '起始資金已結算。之後換裝備改由錢包扣款，與跑團畫面同一條路。'
                       : '剩餘預算 + 2d6 × 10 結算為開局金幣'}
                   </span>
                   {!walletSettled && (
@@ -2095,7 +2067,7 @@ export default function CharacterEditor({
                     </button>
                   ) : (
                     <span className="text-t11 text-[#6b5a4b]">
-                      此團未開放——請在第 1 步的「此團開卡規則」打開
+                      此團未開放，請在第 1 步的「開卡規則」打開
                     </span>
                   )}
                 </div>
@@ -2601,7 +2573,7 @@ export default function CharacterEditor({
                 title="唯讀：看這張卡目前長什麼樣，也可以列印、截圖或匯出成 PNG／PDF"
               >
                 <GiScrollUnfurled className="w-4 h-4" style={{ color: theme.accent }} />
-                <span>卡片預覽</span>
+                <span>預覽與列印</span>
               </button>
 
               {activeTab < TABS.length ? (
@@ -2631,11 +2603,11 @@ export default function CharacterEditor({
                     // 因此只剩左側那一顆，而那顆在 blockers > 0 時是停用的。
                     title={
                       canLock
-                        ? '規則檢查已通過。這顆只帶你去看面板，不會定稿——要凍結創角欄位請按左側「完成創角」'
-                        : `這張卡還有 ${creation.blockerCount} 項必須修正。這顆只帶你去看面板目前長什麼樣，不會定稿`
+                        ? '規則檢查已通過。這顆只帶你去看跑團畫面，不會完成創角；要完成請按左側「完成創角」'
+                        : '這顆只帶你去看跑團畫面目前長什麼樣，不會完成創角'
                     }
                   >
-                    先去看跑團面板（尚未定稿）
+                    先看看跑團畫面（還沒完成創角）
                   </JRPGButton>
                 )
               )}
@@ -2652,15 +2624,25 @@ export default function CharacterEditor({
             <div className="flex items-center justify-between px-1 text-t11 font-bold" style={{ color: theme.textMuted }}>
               <span className="flex items-center gap-1.5">
                 <Eye className="w-3.5 h-3.5" />
-                即時預覽（古典雙線風）
+                預覽
               </span>
-              <button
-                type="button"
-                onClick={() => setIsPreviewDrawerOpen(false)}
-                className="underline hover:opacity-80 cursor-pointer"
-              >
-                收合
-              </button>
+              <span className="flex items-center gap-3">
+                <button
+                  type="button"
+                  data-testid="pc-preview-drawer-print"
+                  onClick={() => setIsCardPreviewModalOpen(true)}
+                  className="underline hover:opacity-80 cursor-pointer"
+                >
+                  列印
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setIsPreviewDrawerOpen(false)}
+                  className="underline hover:opacity-80 cursor-pointer"
+                >
+                  收合
+                </button>
+              </span>
             </div>
             <CharacterClassicPreviewCard
               character={character}
@@ -2686,7 +2668,7 @@ export default function CharacterEditor({
         themeId={themeId}
         showToast={showToast}
         closeLabel="返回編輯"
-        secondaryAction={onEnterPlayMode ? { label: '進入跑團實戰', onClick: onEnterPlayMode } : null}
+        secondaryAction={onEnterPlayMode ? { label: '開始跑團', onClick: onEnterPlayMode } : null}
         onAvatarClick={() => {
           setIsCardPreviewModalOpen(false);
           setActiveTab(1);

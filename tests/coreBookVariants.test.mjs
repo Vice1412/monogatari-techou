@@ -201,7 +201,7 @@ const hintOff = renderToStaticMarkup(React.createElement(ClassSkillCard, {
   classIndex: 0, character: mkChar(['core']), theme
 }));
 check('公測關＋有變體 → 出現提示（data-testid）', hintOff.includes('playtest-hint-嵌合師'), true);
-check('提示寫出「本團未開放」與去處', hintOff.includes('本團未開放') && hintOff.includes('此團開卡規則'), true);
+check('提示寫出「本團未開放」與去處', hintOff.includes('本團未開放') && hintOff.includes('開卡規則'), true);
 
 const hintOn = renderToStaticMarkup(React.createElement(ClassSkillCard, {
   classItem: mkClassItem('嵌合師', [{ name: '咒語模仿', sl: 2, selectedOptions: [] }]),

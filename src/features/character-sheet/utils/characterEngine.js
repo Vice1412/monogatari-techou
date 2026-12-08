@@ -3098,7 +3098,7 @@ export const validateCharacter = (char, rules = null) => {
       step: 4,
       field: 'zenit',
       type: 'error',
-      message: `起始資金尚未結算（原書 p.165：剩餘預算 ＋ 2d6 × 10）——目前顯示的 ${char.zenit ?? 0}z 是裝備預算，不是起始資金`
+      message: '還沒擲起始資金：買完裝備後擲 2d6 × 10，加上剩下的預算。※ 核心書 p.165'
     });
   }
 
@@ -3521,7 +3521,7 @@ export const buildCreationChecklist = (char, rules = DEFAULT_CREATION_RULES) => 
  * 切在第一個「（／(／——／；」之前。**不切在句尾**：有些訊息本來就只有一句，
  * 硬截會截掉主詞。所以再加一道長度上限，超過才加「…」。
  */
-const ISSUE_LABEL_CUT = /[（(；;]|——/;
+const ISSUE_LABEL_CUT = /[（(；;：]|——/;
 const ISSUE_LABEL_MAX = 24;
 
 export const shortIssueLabel = (message) => {
@@ -3583,7 +3583,7 @@ export const deriveCreationState = (char, rules = null) => {
       blockerLabels.length > LOCK_HINT_MAX_ITEMS
         ? `…等 ${blockerLabels.length} 項`
         : ''
-    } —— 點左側「規則自檢」看詳情`;
+    }。點左側「檢查結果」看詳情`;
 
   return {
     validation,

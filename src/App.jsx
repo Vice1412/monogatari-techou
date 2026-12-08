@@ -58,7 +58,7 @@ const ChapterLoading = () => <LoadingScreen />;
 const CHAPTER_METAS = {
   character: {
     id: 'character',
-    title: '角色卡助手',
+    title: '角色卡',
     subtitle: '管理與檢視您創建的所有冒險者角色',
     icon: GiVisoredHelm,
   },
@@ -95,6 +95,8 @@ export default function App() {
   const [headerExtraRight, setHeaderExtraRight] = useState(null);
   const [characterSubNav, setCharacterSubNav] = useState(null);
   const [workshopSubNav, setWorkshopSubNav] = useState(null);
+  // 封面「建立我的第一個角色」：進入角色卷後由 CharacterSheet 直接開一張新卡，用完即清。
+  const [startWithNewCharacter, setStartWithNewCharacter] = useState(false);
 
   const handleOpenDice = (config = null) => {
     setDiceModalConfig(config);
@@ -208,6 +210,12 @@ export default function App() {
   const handleContinueCharacter = () => {
     if (!lastCharacter || transitionState) return;
     pushLocationHash(buildLocationHash({ chapter: 'character', view: lastCharacter.view, charId: lastCharacter.id }));
+    proceedToChapter('character');
+  };
+
+  const handleCreateFirstCharacter = () => {
+    if (transitionState) return;
+    setStartWithNewCharacter(true);
     proceedToChapter('character');
   };
 
@@ -331,6 +339,7 @@ export default function App() {
             onSelectChapter={handleSelectChapter}
             continueCharacter={lastCharacter}
             onContinueCharacter={handleContinueCharacter}
+            onCreateFirstCharacter={handleCreateFirstCharacter}
             onOpenDice={handleOpenDice}
             onBackup={handleFullBackup}
             onRestore={handleFullRestore}
@@ -384,6 +393,8 @@ export default function App() {
                   <CharacterSheet
                     onOpenDice={handleOpenDice}
                     onSubNavChange={setCharacterSubNav}
+                    startWithNewCharacter={startWithNewCharacter}
+                    onStartedNewCharacter={() => setStartWithNewCharacter(false)}
                   />
                 )}
                 {activeChapter === 'combat' && <CombatTracker />}
@@ -413,13 +424,13 @@ export default function App() {
                   className={`${footerTheme.button} font-serif font-bold underline underline-offset-2 flex items-center gap-1 text-xs`}
                   style={activeChapter === 'character' && characterSubNav?.theme ? { color: characterSubNav.theme.accentDark } : {}}
                 >
-                  <span>合上本卷並返回封面目錄</span>
+                  <span>回首頁</span>
                 </button>
                 <p
                   className={`text-t12 ${footerTheme.subtext}`}
                   style={activeChapter === 'character' && characterSubNav?.theme ? { color: characterSubNav.theme.textMuted } : {}}
                 >
-                  純前端零伺服器架構 · 數據即時自動保存
+                  已自動儲存
                 </p>
               </footer>
             </>

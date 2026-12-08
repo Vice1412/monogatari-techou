@@ -292,7 +292,7 @@ export default function CharacterAvatarUploader({
       <div className="flex items-center justify-between flex-wrap gap-2">
         <label className="text-xs font-bold flex items-center gap-1.5" style={{ color: theme.textDark }}>
           <ImageIcon size={15} style={{ color: theme.accent }} />
-          <span>角色肖像與頭像</span>
+          <span>角色圖片</span>
         </label>
         <div className="flex items-center gap-2">
           {isCustomPhoto && (
@@ -316,7 +316,7 @@ export default function CharacterAvatarUploader({
             }}
           >
             <GiSparkles size={12} style={{ color: theme.accent }} />
-            <span>{showClassIconPicker ? '隱藏符號庫' : '選用職業符號'}</span>
+            <span>{showClassIconPicker ? '隱藏符號庫' : '用職業圖示代替'}</span>
           </button>
         </div>
       </div>
@@ -474,7 +474,7 @@ export default function CharacterAvatarUploader({
             </div>
 
             <p className="text-t12 text-[#6b5a4b] leading-tight">
-              支援 JPG, PNG, GIF, WebP 檔案或網址，可自由縮放與移動裁切。將同步顯示於角色卡、跑團面板與名冊大廳。
+              可以上傳圖片或貼網址，上傳後能裁切。
             </p>
           </div>
         </div>

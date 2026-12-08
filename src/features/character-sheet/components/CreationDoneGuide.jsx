@@ -26,7 +26,7 @@ export default function CreationDoneGuide({ theme, onEnterPlayMode = null, onOpe
           style={{ backgroundColor: '#a63d40', borderColor: '#8c3235', color: '#fffdf9' }}
         >
           <GiCrossedSwords className="w-3.5 h-3.5 shrink-0" />
-          開啟跑團面板
+          開始跑團
         </button>
       )}
       {onOpenPreview && (
@@ -38,7 +38,7 @@ export default function CreationDoneGuide({ theme, onEnterPlayMode = null, onOpe
           style={{ backgroundColor: theme.cardBg, borderColor: theme.border, color: theme.textDark }}
         >
           <GiScrollUnfurled className="w-3.5 h-3.5 shrink-0" style={{ color: theme.accent }} />
-          卡片預覽與列印
+          預覽與列印
         </button>
       )}
     </div>

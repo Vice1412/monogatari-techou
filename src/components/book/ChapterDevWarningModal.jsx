@@ -117,10 +117,10 @@ export default function ChapterDevWarningModal({
           {/* 說明細節 */}
           <div className="text-xs text-[#6b5a4b] leading-relaxed pt-2 border-t border-[#d6c7ab]/60 space-y-1.5">
             <p>
-              • <strong>現狀說明</strong>：【NPC工坊】已完成，<strong>【角色卡助手】可以上桌使用</strong>（創角六步、29 個職業、金手指與跑團面板都走得完）；你正要進入的<strong>【{chapter.title}】</strong>還在施工中。
+              • <strong>現狀說明</strong>：【NPC工坊】已完成，<strong>【角色卡】可以上桌使用</strong>（創角六步、29 個職業、金手指與跑團畫面都走得完）；你正要進入的<strong>【{chapter.title}】</strong>還在施工中。
             </p>
             <p>
-              • <strong>體驗指引</strong>：若您只是想先看看目前的樣子，請點擊下方<strong>「確定進入」</strong>鍵；要正式跑團，建議先用角色卡助手或 NPC工坊。
+              • <strong>體驗指引</strong>：若您只是想先看看目前的樣子，請點擊下方<strong>「確定進入」</strong>鍵；要正式跑團，建議先用角色卡或 NPC工坊。
             </p>
           </div>
         </div>

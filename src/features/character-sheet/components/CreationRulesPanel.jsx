@@ -237,7 +237,7 @@ export default function CreationRulesPanel({
         <span className="flex items-center gap-2 min-w-0">
           <GiScrollQuill className="w-4 h-4 shrink-0" style={{ color: theme.accent }} />
           <span className="text-xs font-bold truncate" style={{ color: theme.textDark }}>
-            此團開卡規則
+            開卡規則
           </span>
           <span
             className="text-t10 px-1.5 py-0.5 rounded border font-bold shrink-0"
@@ -248,6 +248,9 @@ export default function CreationRulesPanel({
             }}
           >
             {isDefault ? '官方標準' : '自訂'}
+          </span>
+          <span className="text-t11 shrink-0" style={{ color: theme.textMuted }}>
+            GM 可調整
           </span>
         </span>
         <span className="text-t11 shrink-0" style={{ color: theme.textMuted }}>

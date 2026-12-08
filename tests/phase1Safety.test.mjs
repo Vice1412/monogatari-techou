@@ -98,7 +98,7 @@ check('沒有失敗時不出現', bannerOff === '');
 
 const guideTheme = { accent: '#a63d40', subpanelBg: '#f4ebd9', textDark: '#2c221e', cardBg: '#fffdf9', border: '#d6c7ab' };
 const guide = renderToStaticMarkup(React.createElement(CreationDoneGuide, { theme: guideTheme, onEnterPlayMode: () => {}, onOpenPreview: () => {} }));
-check('定稿引導文字與兩顆按鈕', guide.includes('創角完成！接下來可以：') && guide.includes('開啟跑團面板') && guide.includes('卡片預覽與列印'));
+check('定稿引導文字與兩顆按鈕', guide.includes('創角完成！接下來可以：') && guide.includes('開始跑團') && guide.includes('預覽與列印'));
 
 // G. 接線
 const sheetSrc = read('src/features/character-sheet/CharacterSheet.jsx');
@@ -128,7 +128,15 @@ check('App 掛存檔失敗橫條並接備份', /<SaveFailureBanner onBackup=\{ha
 check('App 不引入角色引擎（守首屏下載量）', !appSrc.includes("features/character-sheet/utils/characterEngine'"));
 check('封面接上繼續上次的角色', appSrc.includes('continueCharacter={lastCharacter}') && appSrc.includes('onContinueCharacter={handleContinueCharacter}'));
 const coverSrc = read('src/components/book/BookCoverHub.jsx');
-check('封面按鈕文字', coverSrc.includes('繼續上次的角色：【{continueCharacter.name}】'));
+check('封面按鈕文字', coverSrc.includes('繼續編輯：{continueCharacter.name}'));
+// 2026-12-08：名冊是空的時，封面給新手一個直達建角的入口；有角色時改顯示「繼續編輯」，兩者不同時出現。
+check('封面新手入口只在沒有「繼續編輯」時出現', coverSrc.includes('{!continueCharacter && onCreateFirstCharacter && ('));
+// 授權 §8：作品標題不得含「Fabula」「Fabula Ultima」（docs/decisions.md §K8）。書名區（<header>）一律不得出現；頁尾授權區的英文相容聲明不受此限。
+// 先去掉 JSX 註解：說明這條規則的註解本身就會寫到那兩個字。
+const coverHeader = (coverSrc.match(/<header[\s\S]*?<\/header>/) || [''])[0].replace(/\{\/\*[\s\S]*?\*\/\}/g, '');
+check('封面書名區不含遊戲名（授權 §8）', coverHeader.length > 0 && !/Fabula/i.test(coverHeader));
+check('封面新手入口文字', coverSrc.includes('第一次使用？') && coverSrc.includes('建立我的第一個角色'));
+check('封面新手入口接到角色卷並直接開新卡', appSrc.includes('onCreateFirstCharacter={handleCreateFirstCharacter}') && appSrc.includes('startWithNewCharacter={startWithNewCharacter}') && sheetSrc.includes('if (!startWithNewCharacter || startedNewRef.current) return;'));
 
 console.log(`phase1Safety: ${pass} passed, ${fail} failed`);
 if (fail > 0) process.exit(1);

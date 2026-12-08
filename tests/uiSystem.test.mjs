@@ -971,14 +971,16 @@ check(
 );
 
 // G5. 手機標頭不折行：<sm 用短標籤，≥sm 用長標籤。
+// 2026-12-08：退出鈕改成直白的「首頁」（GM 裁定，拿掉翻書比喻），長短兩版同字；
+// 仍鎖「短標籤存在且真的被藏／顯」，並鎖舊的長字串不得回來（它就是當初擠到兩列的元兇）。
 // 390px 實測（scratch/ui-audit/header390.mjs）：長標籤 175px 寬 → 標頭高 73px／兩列，
 // 第四顆工具鈕被擠到第二列右端變孤立圖示；改短標籤＋<sm 收窄內距後 → 標頭 34px／一列。
 // 這裡鎖「短標籤存在且真的被藏／顯」，因為折行與否在 SSR 測不到。
 const headerSrc = stripComments(read('src/components/book/ChapterHeader.jsx'));
 check(
   '手機標頭有短標籤（避免工具鈕折到第二列）',
-  count(headerSrc, 'sm:hidden') >= 1 && headerSrc.includes('返回封面') && headerSrc.includes('合上書本 · 返回封面'),
-  `sm:hidden ${count(headerSrc, 'sm:hidden')} 處／短標籤 ${headerSrc.includes('返回封面')}／長標籤 ${headerSrc.includes('合上書本 · 返回封面')}`
+  count(headerSrc, 'sm:hidden') >= 1 && headerSrc.includes("exitLabelShort = backOverride ? backOverride.label : '首頁'") && !headerSrc.includes('合上書本 · 返回封面'),
+  `sm:hidden ${count(headerSrc, 'sm:hidden')} 處／短標籤「首頁」 ${headerSrc.includes("exitLabelShort = backOverride ? backOverride.label : '首頁'")}／舊長標籤殘留 ${headerSrc.includes('合上書本 · 返回封面')}`
 );
 
 /* ────────────────────────────────────────────────────────────────

@@ -157,7 +157,7 @@ export default function ArcanistStarterBinding({ character, onChange, locked = f
 
       {!selectedId && (
         <p className="text-t12 text-[#6b5a4b]">
-          尚未選擇——這一格空著不算完成創角，規則自檢會提醒。
+          尚未選擇——這一格空著不算完成創角，檢查結果會提醒。
         </p>
       )}
     </div>

@@ -36,13 +36,10 @@ export default function ChapterHeader({
   const theme = chapterTheme;
   const ChapterIcon = chapter?.icon;
 
-  /* 2026-10-23（v5.1）：手機上的退出鈕原本寫「合上書本 · 返回封面」（10 字），
-     在 390px 下把右側第四顆工具鈕（還原全站）擠到第二列右端，變成一顆孤立的圖示。
-     書中「Layout」一節：空間不夠時**先刪字，不要刪功能**——
-     所以短標籤只砍掉情境詞（合上書本），動作本身（返回封面）一個字都沒少。
-     桌面寬度維持原本的長標籤，因為那裡沒有擁擠問題。 */
-  const exitLabelLong = backOverride ? backOverride.label : '合上書本 · 返回封面';
-  const exitLabelShort = backOverride ? backOverride.label : '返回封面';
+  /* 2026-12-08：退出鈕原本寫「合上書本 · 返回封面」，翻書比喻讓新手得先猜懂才知道這顆是「回首頁」。
+     改成直白的「首頁」後，長短兩版字數相同，手機也不再擠。 */
+  const exitLabelLong = backOverride ? backOverride.label : '首頁';
+  const exitLabelShort = backOverride ? backOverride.label : '首頁';
 
   /**
    * 把標頭**實際**高度寫進 `--chapter-header-h`（2026-11-02，P12）。
@@ -86,7 +83,7 @@ export default function ChapterHeader({
             backgroundColor: customTheme.accentDark,
             borderColor: customTheme.border
           } : {}}
-          title={backOverride ? (backOverride.title || backOverride.label) : "合上當前章節，返回典籍封面目錄以選擇其他功能"}
+          title={backOverride ? (backOverride.title || backOverride.label) : "回到首頁"}
         >
           <ArrowLeft className={`w-4 h-4 ${customTheme ? 'text-white/80' : theme.exitIcon} group-hover:-translate-x-0.5 transition-transform`} />
           <span className="flex items-center gap-1.5">

@@ -28,7 +28,8 @@ import {
   EXPERIENCE_POINT_RULES,
   SHEET_DISCIPLINES
 } from '../src/features/character-sheet/components/CharacterSheetExport.jsx';
-import { createNewCharacter, getProficiencies, calculateCharacterStats, deriveCreationState, shortIssueLabel, isHpMpChoiceBenefit, classSkillsForClass, suppressedSkillsForClass, describeQuirkChoice, resolveHeroicSkillEntry, resolveSpellEntry, resolveCharacterSpells, normalizeCharacter, normalizeRosterCharacters, syncCombatantToRoster, syncCharacterToActiveCombat } from '../src/features/character-sheet/utils/characterEngine.js';
+import { creationStepGuide } from '../src/features/character-sheet/utils/creationGuide.js';
+import { createNewCharacter, validateCharacter, getProficiencies, calculateCharacterStats, deriveCreationState, shortIssueLabel, isHpMpChoiceBenefit, classSkillsForClass, suppressedSkillsForClass, describeQuirkChoice, resolveHeroicSkillEntry, resolveSpellEntry, resolveCharacterSpells, normalizeCharacter, normalizeRosterCharacters, syncCombatantToRoster, syncCharacterToActiveCombat } from '../src/features/character-sheet/utils/characterEngine.js';
 import DiceRollerModal from '../src/features/dice-roller/DiceRollerModal.jsx';
 import { suppressedSkillsNote } from '../src/features/character-sheet/data/technospheres.js';
 import { EquipmentPickerBody } from '../src/features/character-sheet/components/EquipmentPickerModal.jsx';
@@ -213,14 +214,17 @@ section('D. 兩個入口按鈕必須說明「你來這裡做什麼」（使用�
 check('編輯器不再出現「查看角色卡」', editorCode.includes('查看角色卡'), false);
 check('編輯器不再出現「進入跑團卡」', editorCode.includes('進入跑團卡'), false);
 check('編輯器不再出現「查看卡片」', editorCode.includes('查看卡片'), false);
-check('改名為「卡片預覽」並標示唯讀',
-  [editorCode.includes('卡片預覽'), editorCode.includes('唯讀')], [true, true]);
-check('改名為「跑團面板」並附一行說明',
-  [editorCode.includes('跑團面板'), editorCode.includes('HP／MP／狀態、攻擊與咒語、命刻')], [true, true]);
-check('預覽按鈕說明它做什麼', editorCode.includes('看整張卡目前填得怎樣、列印或截圖存檔'), true);
+// 2026-12-08 GM 裁定的角色叫法：一個角色，兩個動作（編輯／開始跑團），加一個「預覽與列印」。
+// 舊的「構築與成長／跑團面板／卡片預覽」不得在使用者可見文案裡回來（三個名字指同一張卡，新手分不清）。
+check('預覽入口叫「預覽與列印」', editorCode.includes('預覽與列印'), true);
+check('跑團入口叫「開始跑團」並附一行說明',
+  [editorCode.includes('開始跑團'), editorCode.includes('HP／MP／狀態、攻擊與咒語、命刻')], [true, true]);
+check('預覽按鈕說明它做什麼', editorCode.includes('邊填邊看，也能列印'), true);
 check('名冊卡片也用同一套詞彙',
-  [sheetCode.includes('構築與成長'), sheetCode.includes('跑團面板')], [true, true]);
-check('跑團面板標頭也用同一套詞彙', hudCode.includes('構築與成長'), true);
+  [sheetCode.includes('<span>編輯</span>'), sheetCode.includes('開始跑團')], [true, true]);
+check('跑團畫面標頭也用同一套詞彙', hudCode.includes('<span>編輯</span>'), true);
+check('舊叫法不再出現在使用者可見文案（構築與成長／跑團面板／卡片預覽）',
+  ['構築與成長', '跑團面板', '卡片預覽'].filter((t) => [editorCode, hudCode, sheetCode].some((src) => src.includes(t))), []);
 check('麵包屑不再用「構建／實戰」',
   [sheetCode.includes('`構建：'), sheetCode.includes('`實戰：')], [false, false]);
 check('全站使用者可見文案不再出現「跑團卡」',
@@ -233,9 +237,9 @@ const previewOpeners = (editorCode.match(/setIsCardPreviewModalOpen\(true\)/g) |
 // 2026-12-08：定稿後的「下一步」引導（CreationDoneGuide）也是一個入口，它的按鈕標籤
 // 「卡片預覽與列印」寫在自己的檔案裡，所以標籤也要一起數；規則不變——入口數 ≤ 標籤數。
 const doneGuideCode = fs.readFileSync('src/features/character-sheet/components/CreationDoneGuide.jsx', 'utf8');
-const previewLabelCount = (editorCode.match(/卡片預覽/g) || []).length + (doneGuideCode.match(/卡片預覽/g) || []).length;
+const previewLabelCount = (editorCode.match(/預覽與列印/g) || []).length + (doneGuideCode.match(/預覽與列印/g) || []).length;
 check('開卡片預覽的入口不只一個（三處）', previewOpeners >= 3, true);
-check('每個入口都用同一個標籤「卡片預覽」', previewLabelCount >= previewOpeners, true);
+check('每個入口都用同一個標籤「預覽與列印」', previewLabelCount >= previewOpeners, true);
 check('沒有殘留的舊標籤（查看當前角色卡／查看角色卡／進入跑團卡）',
   ['查看當前角色卡', '查看角色卡', '進入跑團卡'].filter((t) => editorCode.includes(t)), []);
 
@@ -624,15 +628,15 @@ check('編輯器不再有情感羈絆分頁與其處理函式',
 section('L. 跑團面板也能預覽／匯出，且內容要完整（使用者要求）');
 
 // 「跑團面板也要有預覽的功能，才可以直接在那邊匯出圖片或 pdf」
-check('跑團面板有「卡片預覽」按鈕',
-  [hudCode.includes('卡片預覽'), hudCode.includes('setIsPreviewOpen(true)')], [true, true]);
+check('跑團畫面有「預覽與列印」按鈕',
+  [hudCode.includes('預覽與列印'), hudCode.includes('setIsPreviewOpen(true)')], [true, true]);
 check('跑團面板開的是同一個預覽彈窗元件（不是另寫一個）',
   hudCode.includes("import CharacterPreviewModal from './CharacterPreviewModal'"), true);
 check('編輯器也改用同一個元件', editorCode.includes('<CharacterPreviewModal'), true);
 check('彈窗元件同時提供卡片檢視與三頁表格',
   [previewSrc.includes('CharacterSheetExportBody'), previewSrc.includes('<CharacterCard')], [true, true]);
-check('從跑團面板開的關閉標籤是「返回跑團面板」',
-  hudCode.includes('closeLabel="返回跑團面板"'), true);
+check('從跑團畫面開的關閉標籤是「返回」',
+  hudCode.includes('closeLabel="返回"'), true);
 
 // 角色背景不進三頁匯出（版面滿載），由角色卡承載——所以卡片必須真的畫得出來
 const cardHtml = renderToStaticMarkup(React.createElement(CharacterCard, {
@@ -753,10 +757,14 @@ check('第 3 步畫的是屬性',
 // `indexOf` 會命中內容區更早的那一處，變成**假失敗**。
 // 次序本身已由 `creationRules.test.mjs` O1 對 `CREATION_STEPS` 釘住（資料層），
 // 渲染層則由上面「第 2 步／第 3 步畫的是什麼」兩條釘住。不重複第三條。
-check('未結算起始資金的卡會顯示提醒',
-  renderEditorAt(1, { startingFundsRolled: false }).includes('起始資金尚未結算'), true);
-check('已結算的卡不顯示那則提醒',
-  tab2Html.includes('起始資金尚未結算'), false);
+// 2026-12-08：缺漏訊息只在按過「完成創角」後出現（見 §BK-G），所以這裡用引擎的訊息來源驗。
+check('未結算起始資金的卡會產生提醒',
+  validateCharacter(createNewCharacter({ startingFundsRolled: false })).warnings.some((w) => w.message.includes('還沒擲起始資金')), true);
+check('已結算的卡不產生那則提醒',
+  validateCharacter(createNewCharacter({ startingFundsRolled: true })).warnings.some((w) => w.message.includes('還沒擲起始資金')), false);
+check('未結算時第 1 步的金額欄叫「裝備預算」，已結算叫「持有金幣」',
+  [renderEditorAt(1, { startingFundsRolled: false }).includes('裝備預算'), renderEditorAt(1, { startingFundsRolled: true }).includes('裝備預算')],
+  [true, false]);
 
 /**
  * 第 5 步的空狀態（第七輪）。
@@ -1056,7 +1064,7 @@ check('裝備分頁有鍛造入口', editorCode.includes('鍛造${CUSTOM_WEAPON_
 check('只有規則開放時才顯示鍛造按鈕',
   editorCode.includes('rules.allowCustomWeapon ?'), true);
 check('未開放時給出指引（不是靜靜消失）',
-  editorCode.includes('此團未開放——請在第 1 步的「此團開卡規則」打開'), true);
+  editorCode.includes('此團未開放，請在第 1 步的「開卡規則」打開'), true);
 check('裝備分頁列出已鍛造的武器（可裝備／編輯／刪除）',
   [editorCode.includes('handleEquipCustomWeapon'), editorCode.includes('handleRemoveCustomWeapon'),
     editorCode.includes('handleSaveCustomWeapons')],
@@ -1775,12 +1783,15 @@ check('亡者歸來的免疫／易傷／狀態免疫都寫出來',
 section('BK. 創角狀態單一來源：三個數字不准再各算各的（F-004／F-005／F-010）');
 
 /** 渲染整個編輯器（含頁尾的「先去看跑團面板」，所以一定要傳 `onEnterPlayMode`） */
-const renderEditorFull = (tab, over = {}, rules = null) => renderToStaticMarkup(React.createElement(CharacterEditor, {
+// 2026-12-08：缺漏數字、圖例、紅橘點只在按過「完成創角」後出現（GM 裁定）。
+// 這一節驗的是「按過之後三個數字同源」，所以預設渲染已檢查狀態；未檢查狀態另見 §BK-G。
+const renderEditorFull = (tab, over = {}, rules = null, checked = true) => renderToStaticMarkup(React.createElement(CharacterEditor, {
   character: createNewCharacter({ name: '', startingFundsRolled: false, ...over }),
   themeId: 'emerald',
   onChange: () => {},
   showToast: () => {},
   initialTab: tab,
+  initialCheckRequested: checked,
   onEnterPlayMode: () => {},
   ...(rules ? { creationRules: rules } : {})
 }));
@@ -1860,7 +1871,7 @@ const techState = deriveCreationState(
 const filledHtml = renderEditorFull(6, FILLED);
 
 const headerNumber = (html) => {
-  const m = html.match(/還有 (\d+) 項必須修正/);
+  const m = html.match(/還差 (\d+) 個地方才能完成/);
   return m ? Number(m[1]) : null;
 };
 const badgeNumber = (html, id) => {
@@ -1869,12 +1880,12 @@ const badgeNumber = (html, id) => {
   return m ? Number(m[1]) : null;
 };
 
-check('空卡：頁首說「2 項必須修正」', headerNumber(emptyHtml), emptyState.blockerCount);
+check('空卡：頁首說「還差 2 個地方」', headerNumber(emptyHtml), emptyState.blockerCount);
 check('空卡：自檢徽章與頁首同一個數字',
   badgeNumber(emptyHtml, 'validation-badge'), headerNumber(emptyHtml));
 check('空卡：快捷列的緊湊徽章也同一個數字',
   badgeNumber(emptyHtml, 'validation-badge-compact'), headerNumber(emptyHtml));
-check('空卡：頁首同時講「另有 N 項提醒」（不是只講擋定稿的那個）',
+check('空卡：檢查結果卡同時講「另有 N 項提醒」（不是只講擋定稿的那個）',
   emptyHtml.includes(`另有 ${emptyState.suggestionCount} 項提醒`), true);
 
 // 魔晶石模式是原本最容易露餡的一組：頁首 2、自檢 3（第 2 步有兩條 error）。
@@ -1890,7 +1901,7 @@ check('魔晶石卡：頁首也說 2', headerNumber(techHtml), 2);
 check('魔晶石卡：自檢徽章與頁首同一個數字（不再打架）',
   badgeNumber(techHtml, 'validation-badge'), headerNumber(techHtml));
 
-check('填完的卡：頁首不再說「還有 N 項必須修正」', headerNumber(filledHtml), null);
+check('填完的卡：頁首不再說「還差 N 個地方」', headerNumber(filledHtml), null);
 check('填完的卡：徽章寫「N 項提醒」而不是「0 項必須修正」',
   testIdText(filledHtml, 'validation-badge'), `${filledState.suggestionCount} 項提醒`);
 
@@ -1912,19 +1923,16 @@ check('只有提醒的步驟，title 明說「不擋定稿」',
 // ── D. F-004：只有一顆按鈕叫「完成創角」，而且它有閘門
 // 頁尾那顆以前叫「完成創角，進入跑團面板」——名字幾乎一樣，行為卻相反。
 // 修法不是拿掉它（先去看看面板是合理需求），是讓它改名。
-check('按鈕可見文字裡，「完成創角」只出現一次（只剩定稿那一顆）',
-  buttonTexts(emptyTab6).filter((t) => t.includes('完成創角')).length, 1);
-check('頁尾那顆改名為「先去看跑團面板（尚未定稿）」',
-  (testIdButtonText(emptyTab6, 'enter-play-preview') || '').includes('先去看跑團面板'), true);
-check('頁尾那顆的文字註明「尚未定稿」',
-  (testIdButtonText(emptyTab6, 'enter-play-preview') || '').includes('尚未定稿'), true);
-// 這一條刻意用 testid 定位，不用「文字含跑團面板」去找——
-// 快捷操作區也有一顆「跑團面板」，用文字找會抓到那一顆，護欄就永遠通過。
-check('頁尾那顆的文字不含「完成創角」',
-  (testIdButtonText(emptyTab6, 'enter-play-preview') || '').includes('完成創角'), false);
-// 閘門：有必須修正的項目時，定稿鈕必須停用
-check('有必須修正項目時，定稿鈕是停用的',
-  /disabled=""/.test(testIdTag(emptyTab6, 'lock-character') || ''), true);
+// 2026-12-08：頁尾那顆改叫「先看看跑團畫面（還沒完成創角）」（GM 審過的字）。
+// 它含「完成創角」四字但是否定句，所以不變式改成：**以「完成創角」開頭**的按鈕只有定稿那一顆。
+check('按鈕可見文字裡，以「完成創角」開頭的只有一顆（定稿那一顆）',
+  buttonTexts(emptyTab6).filter((t) => t.startsWith('完成創角')).length, 1);
+check('頁尾那顆改名為「先看看跑團畫面（還沒完成創角）」',
+  testIdButtonText(emptyTab6, 'enter-play-preview'), '先看看跑團畫面（還沒完成創角）');
+// 閘門（2026-12-08 改）：定稿鈕不再停用——有缺漏時按下去是「請系統檢查」，不會定稿。
+// 定稿本身仍只在 canLock 時發生，由 handleLockClick 守著（見 §BK-G 的原始碼斷言）。
+check('有必須修正項目時，定稿鈕仍可按（按了是檢查，不是定稿）',
+  /disabled=""/.test(testIdTag(emptyTab6, 'lock-character') || ''), false);
 check('填完的卡：定稿鈕可以按',
   /disabled=""/.test(testIdTag(filledHtml, 'lock-character') || ''), false);
 check('定稿鈕的文字是「完成創角」', testIdButtonText(emptyTab6, 'lock-character'), '完成創角');
@@ -1940,11 +1948,47 @@ check('灰掉的定稿鈕，title 說「尚缺」而不是「定稿後會怎樣�
 check('灰掉的定稿鈕，title 列出實際缺口名稱',
   (lockTitle(emptyTab6) || '').includes(emptyState.blockerLabels[0]), true);
 check('灰掉的定稿鈕，title 指出去哪裡看詳情',
-  (lockTitle(emptyTab6) || '').includes('規則自檢'), true);
+  (lockTitle(emptyTab6) || '').includes('檢查結果'), true);
 check('可以定稿時，title 不含「尚缺」',
   (lockTitle(filledHtml) || '').includes('尚缺'), false);
 check('可以定稿時，title 仍說明定稿的後果（沒有連正常態一起改掉）',
   (lockTitle(filledHtml) || '').includes('凍結'), true);
+
+// ── G. 2026-12-08 GM 裁定：新卡不要一打開就像被扣分
+//   ① 還沒按過「完成創角」：不顯示缺漏數字、圖例、紅橘點、檢查結果卡；每一步只說要填什麼
+//   ② 創角期間不出現「開始跑團」（第 6 步底部的「先看看跑團畫面」仍在）
+//   ③ 經典職業搭配只留第 1 步一個入口
+const quietHtml = renderEditorFull(1, {}, null, false);
+const quietTab6 = renderEditorFull(6, {}, null, false);
+check('未檢查：沒有圖例', testIdAnyTag(quietHtml, 'checklist-legend'), null);
+check('未檢查：沒有檢查結果卡與緊湊徽章',
+  [testIdAnyTag(quietHtml, 'validation-badge'), testIdAnyTag(quietHtml, 'validation-badge-compact')], [null, null]);
+check('未檢查：畫面上不出現「必須修正」', quietHtml.includes('必須修正'), false);
+check('未檢查：沒有紅點也沒有琥珀點',
+  [quietHtml.includes('bg-[#8c2d36] ring-2'), quietHtml.includes('w-2 h-2 rounded-full bg-[#9c4d16]')], [false, false]);
+check('未檢查：狀態卡教下一步', quietHtml.includes('照左邊的步驟往下填。填完按「完成創角」，會幫你檢查有沒有漏。'), true);
+check('未檢查：未完成的步驟標「待填」，已完成的不標',
+  [1, 2, 3, 4, 5, 6].map((id) => testIdAnyTag(quietHtml, `step-pending-${id}`) !== null),
+  [1, 2, 3, 4, 5, 6].map((id) => emptyState.checklistById.get(id).status !== 'done'));
+check('未檢查：手機步驟選單不標 △／✕', [/<option[^>]*>[^<]*△/.test(quietHtml), /<option[^>]*>[^<]*✕/.test(quietHtml)], [false, false]);
+check('已檢查：手機步驟選單標出有問題的步驟', /<option[^>]*>[^<]*(△|✕)/.test(emptyHtml), true);
+check('未檢查：第 2 步的導引跟著開卡規則走', quietHtml.includes('選 2~3 個職業，分配 5 級'), true);
+check('已檢查：狀態卡說還差幾個地方', emptyHtml.includes(`還差 ${emptyState.blockerCount} 個地方才能完成，點下面的步驟去補。`), true);
+check('已檢查：未完成步驟不再標「待填」', testIdAnyTag(emptyHtml, 'step-pending-2'), null);
+check('按「完成創角」：可定稿才定稿，否則只是打開檢查',
+  /const handleLockClick = \(\) => \{\s*if \(canLock\) handleLock\(\);\s*else setCheckRequested\(true\);\s*\};/.test(editorCode), true);
+check('定稿鈕接的是 handleLockClick（不是直接 handleLock）',
+  editorCode.includes('onClick={locked ? handleUnlock : handleLockClick}'), true);
+check('創角中：側欄與手機列都沒有「開始跑團」', [quietHtml.includes('開始跑團'), quietTab6.includes('開始跑團')], [false, false]);
+check('創角中：第 6 步底部仍可先看看跑團畫面', testIdAnyTag(quietTab6, 'enter-play-preview') !== null, true);
+check('定稿後：出現「開始跑團」', renderEditorFull(1, { ...FILLED, locked: true }, null, false).includes('開始跑團'), true);
+check('經典職業搭配只有一個入口（第 1 步）',
+  (editorCode.match(/setIsPresetsModalOpen\(true\)/g) || []).length, 1);
+check('creationStepGuide：魔晶石制寫「選 3 個職業」', creationStepGuide(2, { technospheres: 'full' }).startsWith('選 3 個職業'), true);
+check('creationStepGuide：第 5 步有開放項目時交回原訊息（null）', creationStepGuide(5, {}, { stepFiveHasContent: true }), null);
+check('creationStepGuide：第 5 步全關時說可以跳過', creationStepGuide(5, {}), '本團沒有開放，可以跳過');
+check('官方標準規則下，第 5 步在步驟清單上寫「可以跳過」（不論是否按過完成創角）',
+  [quietHtml.includes('本團沒有開放，可以跳過'), emptyHtml.includes('本團沒有開放，可以跳過')], [true, true]);
 
 // ── F. shortIssueLabel：把長訊息壓成一行（title 塞不下括號補充與破折號解釋）
 check('切在括號前', shortIssueLabel('尚未選擇任何職業 (起始 5 級需配置 2~3 個職業)'), '尚未選擇任何職業');
@@ -3570,9 +3614,10 @@ check('（DB-3）CharacterSheet Toast 依 toastType 區分圖示並貼高於 foo
 {
   const cpRaw = fs.readFileSync(
     new URL('../src/features/character-sheet/components/ClassPickerModal.jsx', import.meta.url), 'utf8');
-  check('（DB-4）ClassPickerModal 取消鈕與 CharacterSheet 構築與成長按鈕具備 whitespace-nowrap 防拆行',
+  // 2026-12-08：名冊按鈕「構築與成長」改名「編輯」（GM 裁定的角色叫法），防拆行的不變式不變。
+  check('（DB-4）ClassPickerModal 取消鈕與 CharacterSheet 編輯按鈕具備 whitespace-nowrap 防拆行',
     /whitespace-nowrap shrink-0[\s\S]{0,60}>[\s\S]{0,30}取消/.test(cpRaw) &&
-    /whitespace-nowrap shrink-0[\s\S]{0,240}構築與成長/.test(sheetSrc),
+    /whitespace-nowrap shrink-0[\s\S]{0,240}<span>編輯<\/span>/.test(sheetSrc),
     true);
 
   const rsRaw = fs.readFileSync(

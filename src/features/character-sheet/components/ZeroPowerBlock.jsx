@@ -365,7 +365,7 @@ export default function ZeroPowerBlock({
         </span>
         <p className="text-t14 leading-relaxed" style={{ color: theme.textMuted }}>
           角色在衝突中 HP 歸零（取代投降或犧牲），或面對重大轉折時覺醒。覺醒時回復等同危機值的 HP，並當場選定一個與事件相符的觸發。
-          {mode === 'edit' ? '（HP 回復由跑團面板自動計算；在這裡覺醒只記錄狀態。）' : ''}
+          {mode === 'edit' ? '（HP 回復會在跑團畫面自動計算；在這裡覺醒只記錄狀態。）' : ''}
         </p>
         <div className="flex flex-wrap gap-1">
           {ZERO_TRIGGERS.map((t) => (

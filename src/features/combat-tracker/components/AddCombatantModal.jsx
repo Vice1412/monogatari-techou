@@ -418,7 +418,7 @@ export default function AddCombatantModal({
                   kind="combat-add-char"
                   icon={GiVisoredHelm}
                   title="名冊內找不到角色"
-                  teach="請先在【角色卡助手】建立冒險者角色。"
+                  teach="請先在【角色卡】建立冒險者角色。"
                 />
               ) : (
                 filteredChars.map((char) => (
