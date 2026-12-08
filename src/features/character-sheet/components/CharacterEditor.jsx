@@ -330,7 +330,7 @@ export default function CharacterEditor({
   const handleLock = () => {
     onChange(lockCharacter(character));
     setShowDoneGuide(true);
-    if (showToast) showToast('已定稿——創角欄位凍結，成長仍可繼續');
+    if (showToast) showToast('已完成創角');
   };
 
   // 還有缺漏時按「完成創角」＝請系統檢查；沒有缺漏才真的定稿。
@@ -340,10 +340,10 @@ export default function CharacterEditor({
   };
 
   const handleUnlock = () => {
-    if (typeof window !== 'undefined' && !window.confirm('解除定稿會重新開放身世與屬性，確定嗎？')) return;
+    if (typeof window !== 'undefined' && !window.confirm('改回創角中，會重新開放身世、屬性和名字。確定嗎？')) return;
     onChange(unlockCharacter(character));
     setShowDoneGuide(false);
-    if (showToast) showToast('已解除定稿——創角欄位重新開放');
+    if (showToast) showToast('已改回創角中');
   };
 
   /**
@@ -982,7 +982,7 @@ export default function CharacterEditor({
               <div className="flex items-center gap-1.5 min-w-0">
                 <GameIcon name="GiPadlock" size={13} style={{ color: locked ? theme.accent : theme.textMuted }} />
                 <span className="text-t11 font-black" style={{ color: theme.textDark }}>
-                  {locked ? '已定稿' : '創角中'}
+                  {locked ? '已完成創角' : '創角中'}
                 </span>
               </div>
               {locked && character.lockedAt && (
@@ -994,9 +994,9 @@ export default function CharacterEditor({
 
             <p className="text-t12 leading-relaxed" style={{ color: theme.textMuted }}>
               {locked
-                ? '身世與屬性已凍結；等級、技能、裝備仍可隨時調整。'
+                ? '身世、屬性和名字已鎖住；技能和裝備還能改。'
                 : canLock
-                  ? `${TABS.length} 個步驟都通過規則檢查，可以定稿了。定稿後創角欄位會凍結。`
+                  ? `${TABS.length} 個步驟都填好了，可以按「完成創角」。`
                   // F-010：這裡以前只數「有 error 的步驟數」，跟左側自檢卡的「error 條數」
                   // 和導航列的圓點數都不一樣。現在兩個數字都講清楚自己在數什麼：
                   // 「必須修正」＝擋定稿的，「提醒」＝不擋但建議補的。
@@ -1019,10 +1019,10 @@ export default function CharacterEditor({
               }}
               // F-005：灰掉的時候要說「現在為什麼不能按」，不是「按下去會怎樣」。
               // `creation.lockHint` 會列出實際缺口（例如「尚缺：尚未選擇任何職業、起始資金尚未結算」）。
-              title={locked ? '解除定稿會重新開放身世與屬性' : creation.lockHint}
+              title={locked ? '改回創角中，會重新開放身世、屬性和名字' : creation.lockHint}
             >
               <GiPadlock className="w-3.5 h-3.5" />
-              {locked ? '解鎖編輯' : '完成創角'}
+              {locked ? '改回創角中' : '完成創角'}
             </button>
 
             {locked && showDoneGuide && (
@@ -1086,7 +1086,7 @@ export default function CharacterEditor({
                         step.issueCount > step.errorCount ? `、${step.issueCount - step.errorCount} 項提醒` : ''
                       }`
                       : step.status === 'todo'
-                        ? `第 ${t.id} 步：${step.issueCount} 項提醒（不擋定稿）`
+                        ? `第 ${t.id} 步：${step.issueCount} 項提醒（不影響完成創角）`
                         : `第 ${t.id} 步：已完成`
                   }
                   className={`w-full text-left px-2.5 py-2 rounded text-xs font-bold transition-all flex items-center justify-between group cursor-pointer ${
@@ -1180,7 +1180,7 @@ export default function CharacterEditor({
                   ? `${creation.blockerCount} 項必須修正`
                   : creation.suggestionCount > 0
                     ? `${creation.suggestionCount} 項提醒`
-                    : '100% 合規'}
+                    : '全部完成'}
               </span>
             </div>
             <p className={`text-t11 leading-tight ${
@@ -1193,8 +1193,8 @@ export default function CharacterEditor({
               {creation.blockerCount > 0
                 ? `${creation.suggestionCount > 0 ? `另有 ${creation.suggestionCount} 項提醒 · ` : ''}點擊查看詳情`
                 : creation.suggestionCount > 0
-                  ? '基本合規，有可優化提醒'
-                  : '已符合官方標準創角規範'}
+                  ? '可以完成，還有幾項建議'
+                  : '都填好了'}
             </p>
           </button>
           )}
@@ -1287,7 +1287,7 @@ export default function CharacterEditor({
                     ? `${creation.blockerCount} 必須修正`
                     : creation.suggestionCount > 0
                       ? `${creation.suggestionCount} 提醒`
-                      : '合規'}
+                      : '全部完成'}
                 </span>
               </button>
               )}
@@ -1577,10 +1577,10 @@ export default function CharacterEditor({
             <div className="space-y-5 animate-fade-in">
               <div>
                 <h4 className="font-serif font-black text-lg flex items-center gap-2" style={{ color: theme.textDark }}>
-                  <span style={{ color: theme.accent }}>2.</span> 職業組合與技能加點
+                  <span style={{ color: theme.accent }}>2.</span> {TABS.find((t) => t.id === 2).label}
                 </h4>
                 <p className="text-xs text-[#6b5a4b] mt-0.5">
-                  起始 {rules.startingLevel} 級必須分配在 {classCountRange(rules)} 個不同職業中，每級獲得 1 點技能。
+                  把 {rules.startingLevel} 級分給 {classCountRange(rules)} 個職業，每 1 級換 1 點技能。
                 </p>
               </div>
 
@@ -1591,7 +1591,7 @@ export default function CharacterEditor({
               >
                 <span className="text-xs font-bold flex items-center gap-1.5" style={{ color: theme.textDark }}>
                   <GiSpellBook className="w-3.5 h-3.5" style={{ color: theme.accent }} />
-                  官方拓展職業:
+                  要用哪些書的職業：
                 </span>
                 <div className="flex items-center gap-2 flex-wrap">
                   {/* 公測修訂不在這裡——它是開卡規則的【開放公測修訂內容】開關（§BE） */}
@@ -1631,13 +1631,13 @@ export default function CharacterEditor({
                 }
               >
                 <span>
-                  已分配技能: <strong>{stats.totalSkillLevels}</strong> / {getCharacterLevel(character)} 級
+                  技能點：<strong>{stats.totalSkillLevels}</strong> / {getCharacterLevel(character)}
                 </span>
                 <span className="flex items-center gap-1">
                   {stats.isLevelMatched ? (
                     <>
                       <GiCheckMark className="w-3.5 h-3.5" style={{ color: theme.accent }} />
-                      <span>分配完整</span>
+                      <span>剛好用完</span>
                     </>
                   ) : (
                     <>
@@ -1659,8 +1659,8 @@ export default function CharacterEditor({
               >
                 <div className="flex items-center gap-2">
                   <span className="text-xs font-bold text-[#3c2415]">
-                    目前已選擇 <strong className="font-mono text-sm" style={{ color: theme.accent }}>{(character.classes || []).length}</strong> 個職業
-                    {character.level <= rules.startingLevel && <span className="text-t11 text-[#6b5a4b] ml-1">（創角規定：{classCountPhrase(rules)} 個職業）</span>}
+                    已選 <strong className="font-mono text-sm" style={{ color: theme.accent }}>{(character.classes || []).length}</strong> 個職業
+                    {character.level <= rules.startingLevel && <span className="text-t11 text-[#6b5a4b] ml-1">（需要 {classCountPhrase(rules)} 個）</span>}
                   </span>
                 </div>
 
@@ -1670,7 +1670,7 @@ export default function CharacterEditor({
                   icon={Plus}
                   onClick={() => setIsClassPickerOpen(true)}
                   disabled={locked || ((character.classes || []).length >= rules.classCountMax && (character.level || rules.startingLevel) <= rules.startingLevel)}
-                  title={locked ? '已定稿——新增職業屬創角決定，請先解除定稿' : undefined}
+                  title={locked ? '已完成創角。要加職業，請先按「改回創角中」' : undefined}
                 >
                   選擇職業
                 </JRPGButton>
@@ -1692,7 +1692,7 @@ export default function CharacterEditor({
                     <div className="space-y-1">
                       <h4 className="font-serif font-black text-sm text-[#3c2415]">尚未選擇任何職業</h4>
                       <p className="text-xs text-[#6b5a4b] max-w-md mx-auto leading-relaxed">
-                        《Fabula Ultima》開局角色需要在 {classCountRange(rules)} 個職業中探索分配起始 {rules.startingLevel} 級。
+                        開局要把 {rules.startingLevel} 級分給 {classCountRange(rules)} 個職業。
                       </p>
                     </div>
                     <JRPGButton
@@ -1701,7 +1701,7 @@ export default function CharacterEditor({
                       icon={Plus}
                       onClick={() => setIsClassPickerOpen(true)}
                       disabled={locked}
-                      title={locked ? '已定稿——新增職業屬創角決定，請先解除定稿' : undefined}
+                      title={locked ? '已完成創角。要加職業，請先按「改回創角中」' : undefined}
                     >
                       選擇職業
                     </JRPGButton>
@@ -1764,7 +1764,7 @@ export default function CharacterEditor({
                   <span style={{ color: theme.accent }}>4.</span> 裝備配置
                 </h4>
                 <p className="text-xs text-[#6b5a4b] mt-0.5">
-                  以目前的屬性骰即時換算期望命中、期望傷害與防禦結果；不能裝備的原因直接標在選項上。
+                  命中、傷害和防禦會照你的屬性骰算好；不能裝備的會寫出原因。
                 </p>
               </div>
 
@@ -1843,7 +1843,7 @@ export default function CharacterEditor({
                 className="p-3 rounded border flex items-center justify-between text-xs flex-wrap gap-2"
                 style={{ backgroundColor: theme.panelBg, borderColor: theme.border }}
               >
-                <span className="font-bold" style={{ color: theme.textDark }}>職業裝備熟練度:</span>
+                <span className="font-bold" style={{ color: theme.textDark }}>可以用的職業裝備：</span>
                 <div className="flex items-center gap-2">
                   <span
                     className="px-2 py-0.5 rounded text-t11 font-bold border"
@@ -1907,8 +1907,8 @@ export default function CharacterEditor({
                       // 一套已經不存在的額度。留著它，玩家會以為換裝備還免費。
                       // 金額只在上面那一格印一次（`錢包: 380z`），這裡不再重複一次——
                       // 兩行相鄰都寫 380z 只是噪音。
-                      ? '起始資金已結算。之後換裝備改由錢包扣款，與跑團畫面同一條路。'
-                      : '剩餘預算 + 2d6 × 10 結算為開局金幣'}
+                      ? '起始資金已擲完。之後買裝備會從錢包扣錢。'
+                      : '剩下的預算加上 2d6 × 10，就是開局的錢'}
                   </span>
                   {!walletSettled && (
                     <button
@@ -1918,7 +1918,7 @@ export default function CharacterEditor({
                       style={{ backgroundColor: theme.cardBg, borderColor: theme.border, color: theme.textDark }}
                     >
                       <GiRollingDices className="w-3.5 h-3.5" style={{ color: theme.accent }} />
-                      <span>擲 2d6 × 10 結算</span>
+                      <span>擲 2d6 × 10</span>
                     </button>
                   )}
                 </div>
@@ -2039,7 +2039,7 @@ export default function CharacterEditor({
                     itemMissing={accessoryMissing}
                     badges={accessory ? [{ label: '稀有物品', variant: 'zinc' }] : []}
                     metrics={[]}
-                    note={accessory?.desc || '飾品在原書中一律屬稀有物品，需與團員討論後取得。'}
+                    note={accessory?.desc || '飾品都算稀有物品，要跟大家討論過才能取得。'}
                     onOpen={() => openSlot('accessory')}
                   />
                 </div>
@@ -2196,7 +2196,7 @@ export default function CharacterEditor({
                     changes
                   }));
                   if (clearedOffHand && showToast) {
-                    showToast(`已卸下副手「${clearedOffHand}」——雙手武器佔滿兩個手部欄位`);
+                    showToast(`雙手武器要用兩隻手，已卸下副手「${clearedOffHand}」`);
                   }
                 }}
               />
@@ -2258,10 +2258,10 @@ export default function CharacterEditor({
                   </div>
                   <div className="space-y-1">
                     <h4 className="font-serif font-black text-sm text-[#3c2415]">
-                      這一步目前沒有可設定的項目
+                      本團沒有開放這一步
                     </h4>
                     <p className="text-t12 text-[#6b5a4b] max-w-md mx-auto leading-relaxed">
-                      金手指、底力技與營地活動都由開卡規則決定。到第 1 步換一組規則集，可設定的項目就會出現在這裡。
+                      金手指、底力技和營地活動，要 GM 在第 1 步的「開卡規則」打開才會出現。
                     </p>
                   </div>
                 </div>
@@ -2323,7 +2323,7 @@ export default function CharacterEditor({
                     </div>
                   ) : (
                     <p className="text-t12" style={{ color: theme.textMuted }}>
-                      尚未選擇。金手指是選用規則（三大奇幻手冊才推出）——不選也完全可以。
+                      還沒選。金手指是選用規則，不選也可以。
                     </p>
                   )}
                 </div>
@@ -2375,7 +2375,7 @@ export default function CharacterEditor({
                   <span className="flex items-center gap-2 flex-wrap">
                     {stats.masteredClasses.length > 0 ? (
                       <span className="text-xs font-bold font-mono" style={{ color: theme.textDark }}>
-                        已精通職業: {stats.masteredClasses.join('、')} 【具備英雄技能資格】
+                        已精通：{stats.masteredClasses.join('、')}，可以選英雄技能
                       </span>
                     ) : (
                       <span className="text-t11 font-bold" style={{ color: '#a63d40' }}>
@@ -2395,9 +2395,8 @@ export default function CharacterEditor({
 
                 {rules.startingHeroicSkill && (
                   <p className="text-t12 leading-relaxed" style={{ color: theme.textMuted }}>
-                    此團使用官方選用規則「開局贈送一個英雄技能」（Playtest Materials 2026-10-01）：
-                    開局可多拿一個，但第一次因精通職業而該拿到英雄技能時改為不拿。
-                    標著 ◈ 的技能靠這個名額取得（需要該職業，但不必精通）。
+                    本團開放「開局送一個英雄技能」：開局可以先拿一個，之後第一次精通職業時就不再拿。
+                    標 ◈ 的技能可以用這個名額（要有該職業，不必精通）。
                   </p>
                 )}
 
@@ -2484,7 +2483,7 @@ export default function CharacterEditor({
                   <span style={{ color: theme.accent }}>6.</span> 命名與背景
                 </h4>
                 <p className="text-xs text-[#6b5a4b] mt-0.5">
-                  最後一步。看過職業、屬性與裝備之後再取名字，通常比一開始就想容易得多。
+                  最後一步：取名字、寫背景。
                 </p>
               </div>
 
@@ -2570,7 +2569,7 @@ export default function CharacterEditor({
                 onClick={() => setIsCardPreviewModalOpen(true)}
  className="px-4 py-2 rounded border bg-white hover:bg-[#fbf7ee] text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer"
                 style={{ borderColor: theme.border, color: theme.textDark }}
-                title="唯讀：看這張卡目前長什麼樣，也可以列印、截圖或匯出成 PNG／PDF"
+                title="看整張卡，可以列印或存成 PNG／PDF"
               >
                 <GiScrollUnfurled className="w-4 h-4" style={{ color: theme.accent }} />
                 <span>預覽與列印</span>
@@ -2688,7 +2687,7 @@ export default function CharacterEditor({
       <JRPGModal
         isOpen={isValidationModalOpen}
         onClose={() => setIsValidationModalOpen(false)}
-        title="創角完整度自檢清單"
+        title="檢查結果"
         maxWidth="max-w-lg"
         theme={theme}
         actionButtons={
@@ -2697,14 +2696,13 @@ export default function CharacterEditor({
             size="sm"
             onClick={() => setIsValidationModalOpen(false)}
           >
-            我知道了，關閉
+            關閉
           </JRPGButton>
         }
       >
         <div className="space-y-4">
           <p className="text-xs text-[#6b5a4b] leading-relaxed -mt-1">
-            <strong>必須修正</strong>的項目會擋住定稿；<strong>提醒</strong>只是建議，
-            不影響儲存或跑團。兩者都會列在這裡，是因為導航列的圓點也分成這兩種。
+            「<strong>必須修正</strong>」要補完才能完成創角；「<strong>提醒</strong>」只是建議，不補也能玩。
           </p>
 
           <div className="space-y-2">
@@ -2740,7 +2738,7 @@ export default function CharacterEditor({
                   </span>
                   <span>{w.message}</span>
                 </div>
-                <span className="font-bold underline shrink-0 text-t11">跳轉至步驟 {w.step} ➔</span>
+                <span className="font-bold underline shrink-0 text-t11">去第 {w.step} 步 ➔</span>
               </div>
             ))}
 
@@ -2750,7 +2748,7 @@ export default function CharacterEditor({
                 style={{ backgroundColor: theme.panelBg, borderColor: theme.border, color: theme.textDark }}
               >
                 <GiCheckMark className="w-5 h-5" style={{ color: theme.accent }} />
-                <span>恭喜！角色卡所有核心規則與內容完全合規！</span>
+                <span>都填好了，可以完成創角。</span>
               </div>
             )}
           </div>

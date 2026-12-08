@@ -53,7 +53,7 @@ export const LOG_KINDS = Object.freeze({
   exp: { label: 'EXP', icon: 'GiProgression', coalesce: 120000 },
   zenit: { label: '資金', icon: 'GiTwoCoins', coalesce: 120000 },
   reward: { label: '團務獎勵', icon: 'GiTrophyCup', coalesce: 0 },
-  lock: { label: '定稿', icon: 'GiPadlock', coalesce: 0 },
+  lock: { label: '完成創角', icon: 'GiPadlock', coalesce: 0 },
   note: { label: '記事', icon: 'GiQuillInk', coalesce: 0 },
   // ── 2026-10-30 新增：這四種是「長期跑團卡」的核心敘事事件 ──
   // 它們原本完全不在履歷裡（羈絆調整甚至傳了一個不存在的 kind，被靜默拒收）。

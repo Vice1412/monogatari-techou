@@ -262,14 +262,15 @@ section('I. 名額未滿的提示要指向真實存在的介面（原本寫「�
 const engineSrc = fs.readFileSync('src/features/character-sheet/utils/characterEngine.js', 'utf8');
 check('不再指引玩家去不存在的「特技分頁」（只檢查 message 內容，註解提及不算）',
   /message:[^\n]*特技分頁/.test(engineSrc), false);
-check('改為指向第 2 步的職業技能卡', engineSrc.includes('請回到第 2 步「職業與技能」'), true);
+// 2026-12-09：提醒文字縮短為「到第 2 步的技能卡上選」（GM 審過的字），仍須指向第 2 步的技能卡。
+check('改為指向第 2 步的職業技能卡', engineSrc.includes('到第 2 步的技能卡上選'), true);
 const quotaChar = {
   ...mkChar({ className: '元素師', skills: [] }),
   classes: [{ className: '元素師', level: 10, skills: [{ name: '元素魔法', sl: 4, selectedOptions: [] }] }]
 };
-const quotaWarning = validateCharacter(quotaChar).warnings.find((w) => String(w.message || '').includes('名額未滿'));
+const quotaWarning = validateCharacter(quotaChar).warnings.find((w) => /還能再選 \d+ 個/.test(String(w.message || '')));
 check('名額未滿仍會提醒（沒有把護欄改壞）', !!quotaWarning, true);
-check('提醒文字裡有真實的按鈕名稱線索', /配置|調整/.test(String(quotaWarning?.message || '')), true);
+check('提醒文字指出去哪裡選（第 2 步的技能卡）', String(quotaWarning?.message || '').includes('到第 2 步的技能卡上選'), true);
 
 // ─────────────────────────────────────────────────────────────
 section('J. 效果要看得見（挑開局契約不能只靠名字下注）');

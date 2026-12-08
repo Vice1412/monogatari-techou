@@ -518,19 +518,19 @@ export default function AttributeMatrixPicker({
               onClick={handleAutoFill}
               className="text-t12 font-bold px-2.5 py-1 rounded transition-colors flex items-center gap-1"
               style={{ backgroundColor: theme.subpanelBg, color: theme.textDark, borderColor: theme.border }}
-              title="按預設順序一鍵填入四個屬性"
+              title="照預設順序填入四個屬性"
             >
               <Check className="w-3.5 h-3.5" style={{ color: theme.accent }} />
-              <span>一鍵填入</span>
+              <span>照順序填入</span>
             </button>
             <button
               type="button"
               onClick={handleClearToTray}
               className="text-t12 font-bold px-2.5 py-1 rounded bg-[#fbf7ee] hover:bg-[#f4ebd9] text-[#3c2415] border border-[#d6c7ab] transition-colors flex items-center gap-1"
-              title="將所有已放出的骰子收回黑色托盤"
+              title="把骰子全部收回"
             >
               <RotateCcw className="w-3 h-3 text-[#6b5a4b]" />
-              <span>清空回盤</span>
+              <span>全部收回</span>
             </button>
           </div>
         </div>
@@ -631,7 +631,7 @@ export default function AttributeMatrixPicker({
       {/* ==================== 狀態指示列 ==================== */}
       <div className="flex items-center justify-between flex-wrap gap-2 text-xs px-1">
         <span className="text-xs text-[#6b5a4b]">
-          點擊或拖曳骰子分配至屬性（支援拖回收回）
+          點一下骰子再點屬性，也可以直接拖
         </span>
 
         <div className="flex items-center gap-2 font-mono text-xs">
@@ -796,7 +796,7 @@ export default function AttributeMatrixPicker({
                         setInfoModalKey(statKey);
                       }}
                       className="w-5 h-5 rounded hover:bg-[#f4ebd9] text-[#6b5a4b] hover:text-[#2c221e] transition-colors inline-flex items-center justify-center ml-0.5"
-                      title="查看特質機制說明"
+                      title="這個屬性影響什麼"
                     >
                       <Info className="w-3.5 h-3.5" />
                     </button>
@@ -844,10 +844,7 @@ export default function AttributeMatrixPicker({
                       }`}
                     >
                       <span className="text-t12 font-black">
-                        {floatingDieId ? '點擊放入' : '空置'}
-                      </span>
-                      <span className="text-t12 font-mono opacity-70 mt-0.5">
-                        {floatingDieId ? 'Click to Slot' : '拖入 / 點入'}
+                        {floatingDieId ? '點擊放入' : '放這裡'}
                       </span>
                     </div>
                   )}
@@ -870,7 +867,7 @@ export default function AttributeMatrixPicker({
                 <span className="font-serif font-black text-xl text-[#2c221e]">
                   {ATTRIBUTE_DETAILS[infoModalKey].name}
                 </span>
-                <span className="text-xs text-[#6b5a4b] font-medium ml-1">特質機制解讀</span>
+                <span className="text-xs text-[#6b5a4b] font-medium ml-1">這個屬性影響什麼</span>
               </div>
               <button
                 type="button"
@@ -887,9 +884,6 @@ export default function AttributeMatrixPicker({
               </p>
 
               <div className="space-y-2 pt-1">
-                <span className="font-bold text-[#3c2415] text-t12 block">
-                  該屬性在遊戲中主導的連動機制：
-                </span>
                 <div className="grid grid-cols-1 gap-2">
                   {ATTRIBUTE_DETAILS[infoModalKey].mechanics.map((item, mIdx) => (
                     <div key={mIdx} className="p-2 rounded bg-[#f4ebd9] border border-[#d6c7ab] flex items-start gap-2">

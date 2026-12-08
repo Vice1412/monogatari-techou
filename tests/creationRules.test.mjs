@@ -282,7 +282,7 @@ const withClasses = (names) => base({
 check('0 個職業 → 1 筆 error（訊息引用規則的 5 級與 2~3）',
   errs(withClasses([]), {}), ['尚未選擇任何職業 (起始 5 級需配置 2~3 個職業)']);
 check('1 個職業 → 1 筆 error',
-  errs(withClasses(['守護者']), {}), ['起始需至少 2 個職業，目前只有 1 個 (不可純單職)']);
+  errs(withClasses(['守護者']), {}), ['開局至少要 2 個職業，目前只有 1 個']);
 check('2 個職業 → 無職業數 error', errs(withClasses(['守護者', '元素師']), []), []);
 check('3 個職業 → 無職業數 error', errs(withClasses(['守護者', '元素師', '靈師']), []), []);
 check('4 個職業 → 1 筆 error',
@@ -292,7 +292,7 @@ check('GM 放寬成 1~4 個職業後，單職不再報錯',
   errs(withClasses(['守護者']), { classCountMin: 1, classCountMax: 4 }), []);
 check('GM 收窄成 3~3 個職業後，2 個職業會報錯',
   errs(withClasses(['守護者', '元素師']), { classCountMin: 3, classCountMax: 3 }),
-  ['起始需至少 3 個職業，目前只有 2 個 (不可純單職)']);
+  ['開局至少要 3 個職業，目前只有 2 個']);
 // F-012（2026-10-27）：上下限相同時不能寫成「3~3」。
 // 「3 到 3」讀起來像還要挑，實際上是「剛好 3 個」——而這句話出現在最需要明確的位置。
 check('上下限相同時，訊息寫「恰好 3 個職業」而不是「3~3」',
@@ -340,7 +340,7 @@ const lockedChar = lockCharacter(unlocked, { at: T0 });
 check('定稿後 locked 為 true', lockedChar.locked, true);
 check('定稿時間寫入 lockedAt', lockedChar.lockedAt, T0);
 check('定稿留下一筆履歷', getLog(lockedChar).map((e) => e.kind), ['creation', 'lock']);
-check('履歷標題', getLog(lockedChar)[1].title, '角色定稿');
+check('履歷標題', getLog(lockedChar)[1].title, '完成創角');
 check('定稿不就地修改原角色', unlocked.locked, false);
 check('不傳時間也能定稿', Number.isFinite(Date.parse(lockCharacter(unlocked).lockedAt)), true);
 
@@ -349,7 +349,7 @@ check('解鎖後 locked 為 false', unlockedAgain.locked, false);
 check('解鎖後 lockedAt 清空', unlockedAgain.lockedAt, null);
 check('解鎖也留下一筆履歷（查得到什麼時候解鎖過）',
   getLog(unlockedAgain).map((e) => e.kind), ['creation', 'lock', 'lock']);
-check('解鎖的標題說明原因', getLog(unlockedAgain)[2].title, '解除定稿（重新開放創角欄位）');
+check('解鎖的標題說明原因', getLog(unlockedAgain)[2].title, '改回創角中');
 
 check('凍結的分頁是身世、四維與命名（姓名在最後一步，也是創角決定）', [...LOCKED_CREATION_TABS], [1, 3, 6]);
 

@@ -208,7 +208,7 @@ export default function CharacterSheet({ onOpenDice = null, onSubNavChange = nul
       updatedAt: new Date().toISOString()
     };
     setRoster(prev => [cloned, ...prev]);
-    showToast('已複製角色副本！');
+    showToast('已複製角色');
   };
 
   const handleUpdateActiveCharacter = (updatedChar) => {
@@ -288,17 +288,17 @@ export default function CharacterSheet({ onOpenDice = null, onSubNavChange = nul
 
       activeCombat.combatants = combatants;
       writeJSON(STORAGE_KEYS.activeCombat, activeCombat);
-      showToast(`已將【${char.name}】推入戰鬥房間！`);
+      showToast(`已把 ${char.name} 加入戰鬥輪次`);
     } catch (e) {
       console.error(e);
-      showToast('入戰失敗，請確認角色數據完整。');
+      showToast('加入失敗，這個角色的資料可能不完整。');
     }
   };
 
   // Full Roster Export
   const handleExportJSON = () => {
     if (roster.length === 0) {
-      showToast('目前名冊尚無任何角色，無法匯出');
+      showToast('名冊是空的，沒有可以匯出的角色');
       return;
     }
     const blob = new Blob([JSON.stringify(roster, null, 2)], { type: 'application/json' });
@@ -308,7 +308,7 @@ export default function CharacterSheet({ onOpenDice = null, onSubNavChange = nul
     a.download = `fu_characters_backup_${new Date().toISOString().split('T')[0]}.json`;
     a.click();
     URL.revokeObjectURL(url);
-    showToast('角色名冊已匯出為 JSON！');
+    showToast('已下載名冊備份檔');
   };
 
   // Single Character Export (Native or Fultimator format)
@@ -325,7 +325,7 @@ export default function CharacterSheet({ onOpenDice = null, onSubNavChange = nul
     a.download = filename;
     a.click();
     URL.revokeObjectURL(url);
-    showToast(isFult ? `已匯出【${char.name}】為 Fultimator 相容格式！` : `已匯出【${char.name}】單卡 JSON！`);
+    showToast(isFult ? `已下載 ${char.name}（Fultimator 格式）` : `已下載 ${char.name} 的角色檔`);
   };
 
   // Import JSON with automatic Fultimator schema detection
@@ -350,13 +350,13 @@ export default function CharacterSheet({ onOpenDice = null, onSubNavChange = nul
           setRoster(prev => [...fresh, ...prev]);
           if (conflicts.length > 0) setImportConflicts(prev => [...prev, ...conflicts]);
           if (fresh.length > 0) showToast(fultimatorCount > 0
-            ? `成功匯入 ${fresh.length} 張卡片（含 ${fultimatorCount} 位 Fultimator 角色無縫轉換）！`
-            : `成功匯入 ${fresh.length} 張角色卡！`);
+            ? `已匯入 ${fresh.length} 個角色（其中 ${fultimatorCount} 個從 Fultimator 轉換）`
+            : `已匯入 ${fresh.length} 個角色`);
         } else if (parsed && typeof parsed === 'object') {
           if (isFultimatorCharacter(parsed)) {
             const converted = normalizeCharacter(convertFultimatorToMonogatari(parsed));
             setRoster(prev => [converted, ...prev]);
-            showToast(`成功匯入 Fultimator 角色「${converted.name}」！已無縫轉換為《物語手帳》格式。`);
+            showToast(`已匯入 ${converted.name}（從 Fultimator 轉換）`);
           } else {
             const normalized = normalizeCharacter(parsed);
             const { fresh, conflicts } = splitImportBatch(roster, [normalized]);
@@ -365,12 +365,12 @@ export default function CharacterSheet({ onOpenDice = null, onSubNavChange = nul
               setImportConflicts(prev => [...prev, ...conflicts]);
             } else {
               setRoster(prev => [...fresh, ...prev]);
-              showToast(`成功匯入「${normalized.name || '冒險者'}」！`);
+              showToast(`已匯入 ${normalized.name || '冒險者'}`);
             }
           }
         }
       } catch (err) {
-        showToast('JSON 解析失敗，請確認檔案格式是否正確');
+        showToast('讀不懂這個檔案。請確認它是《物語手帳》或 Fultimator 匯出的角色檔。');
       }
     };
     reader.readAsText(file);
@@ -611,10 +611,10 @@ export default function CharacterSheet({ onOpenDice = null, onSubNavChange = nul
                 />
                 <span
                   className="bg-white hover:bg-[#f4ebd9] text-[#2c221e] border border-[#d6c7ab] px-3.5 py-2 rounded font-bold flex items-center gap-1.5 transition-all justify-center text-xs cursor-pointer"
-                  title="支援匯入《物語手帳》備份或 Fultimator 導出之角色 JSON"
+                  title="可匯入《物語手帳》或 Fultimator 匯出的角色檔"
                 >
                   <Upload className="w-3.5 h-3.5 text-[#6b5a4b]" />
-                  <span>匯入卡片</span>
+                  <span>匯入角色</span>
                 </span>
               </label>
 
@@ -623,7 +623,7 @@ export default function CharacterSheet({ onOpenDice = null, onSubNavChange = nul
                 onClick={handleExportJSON}
                 disabled={roster.length === 0}
                 className="bg-white hover:bg-[#f4ebd9] text-[#2c221e] border border-[#d6c7ab] px-3.5 py-2 rounded font-bold flex items-center gap-1.5 transition-all justify-center text-xs disabled:opacity-40 disabled:pointer-events-none"
-                title="匯出全站冒險者名冊 JSON 備份"
+                title="下載所有角色的備份檔"
               >
                 <Download className="w-3.5 h-3.5 text-[#6b5a4b]" />
                 <span>備份名冊</span>
@@ -646,8 +646,8 @@ export default function CharacterSheet({ onOpenDice = null, onSubNavChange = nul
             <div className="mt-4 rounded border-2 border-[#d6c7ab] bg-[#f9f5eb] px-4 py-3 flex items-start gap-2.5">
               <GiLaurelCrown className="w-4 h-4 text-[#6b5a4b] shrink-0 mt-0.5" />
               <div className="text-xs leading-relaxed text-[#2c221e]">
-                <strong>開局名額撞了</strong>
-                ：官方選用規則明文「同一團不得有兩個角色用這個名額拿到同一個英雄技能」。
+                <strong>開局英雄技能重複</strong>
+                ：同一團不能有兩個角色用開局名額拿同一個英雄技能。
                 <ul className="mt-1 list-disc list-inside">
                   {duplicateStartingHeroic.map((d) => (
                     <li key={d.name}>
@@ -664,7 +664,7 @@ export default function CharacterSheet({ onOpenDice = null, onSubNavChange = nul
             <EmptyState
               kind="roster"
               icon={GiScrollUnfurled}
-              title="名冊目前空空如也"
+              title="還沒有角色"
               teach="名冊只存在這台裝置上，記得定期備份。"
               action={{ label: '建立第一位角色', onClick: handleCreateCharacter, icon: Plus }}
               minHeight="320px"
@@ -881,7 +881,7 @@ export default function CharacterSheet({ onOpenDice = null, onSubNavChange = nul
                             </span>
                           ))
                         ) : (
-                          <span className="text-[#7c6a58]">【未配置職業】</span>
+                          <span className="text-[#7c6a58]">尚未選職業</span>
                         )}
                       </div>
 
@@ -990,7 +990,7 @@ export default function CharacterSheet({ onOpenDice = null, onSubNavChange = nul
                             type="button"
                             onClick={() => handleDuplicateCharacter(char)}
                             className="p-1.5 rounded text-[#6b5a4b] hover:text-[#3c2415] hover:bg-[#f4ebd9] transition-colors"
-                            title="複製卡片"
+                            title="複製角色"
                           >
                             <Copy className="w-3.5 h-3.5" />
                           </button>
@@ -998,7 +998,7 @@ export default function CharacterSheet({ onOpenDice = null, onSubNavChange = nul
                             type="button"
                             onClick={() => handleSendToCombatDirect(char)}
                             className="p-1.5 rounded text-[#6b5a4b] hover:text-[#76252d] hover:bg-[#f9f5eb] transition-colors"
-                            title="推入戰鬥房間"
+                            title="加入戰鬥輪次"
                           >
                             <GiCrossedSwords className="w-3.5 h-3.5 text-[#8c2d36]" />
                           </button>
@@ -1006,7 +1006,7 @@ export default function CharacterSheet({ onOpenDice = null, onSubNavChange = nul
                             type="button"
                             onClick={() => handleExportSingleCharacter(char, 'native')}
                             className="p-1.5 rounded text-[#6b5a4b] hover:text-[#2c221e] hover:bg-[#f4ebd9] transition-colors"
-                            title="匯出單卡 JSON"
+                            title="下載角色檔"
                           >
                             <Download className="w-3.5 h-3.5" />
                           </button>
@@ -1014,7 +1014,7 @@ export default function CharacterSheet({ onOpenDice = null, onSubNavChange = nul
                             type="button"
                             onClick={() => handleExportSingleCharacter(char, 'fultimator')}
                             className="p-1.5 rounded text-[#6b5a4b] hover:text-[#2c221e] hover:bg-[#f4ebd9] transition-colors font-mono text-t10 font-bold"
-                            title="匯出為 Fultimator 相容格式"
+                            title="下載 Fultimator 格式"
                           >
                             <FileCode className="w-3.5 h-3.5" />
                           </button>
@@ -1153,7 +1153,7 @@ export default function CharacterSheet({ onOpenDice = null, onSubNavChange = nul
       <JRPGModal
         isOpen={importConflicts.length > 0}
         onClose={() => resolveImportConflict('cancel')}
-        title="匯入卡片"
+        title="匯入角色"
         maxWidth="max-w-md"
         actionButtons={(
           <>

@@ -518,7 +518,7 @@ eq('H10 walletSettled 的來源是 startingFundsRolled',
 eq('H11 已結算時不再顯示「擲 2d6 × 10 結算」按鈕',
   editorSrc.includes('{!walletSettled && ('), true);
 eq('H12 已結算時那一段改口說明「換裝備改由錢包扣款」',
-  editorSrc.includes('之後換裝備改由錢包扣款'), true);
+  editorSrc.includes('之後買裝備會從錢包扣錢'), true);
 // 文案改口了，但上面那兩個數字還在算「預算」——於是同一張卡上出現兩個錢：
 // 「剩餘 250z」與「錢包 380z」，而其中一個是假的（P9-c 實機量測抓到的）。
 eq('H14 已結算時「剩餘: Nz」那一格換成錢包（同一張卡不能有兩個錢）',

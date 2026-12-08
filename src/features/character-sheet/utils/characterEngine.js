@@ -2804,7 +2804,7 @@ export const validateCharacter = (char, rules = null) => {
         step: 2,
         field: 'classes',
         type: 'error',
-        message: `起始需至少 ${creation.classCountMin} 個職業，目前只有 ${classCount} 個 (不可純單職)`
+        message: `開局至少要 ${creation.classCountMin} 個職業，目前只有 ${classCount} 個`
       });
       classCountReported = true;
     } else if (classCount > creation.classCountMax) {
@@ -2929,7 +2929,7 @@ export const validateCharacter = (char, rules = null) => {
         step: 2,
         field: 'skills',
         type: 'warning',
-        message: `技能點數總和 (${stats.totalSkillLevels}) 超過角色等級 (${char.level})`
+        message: `技能點用了 ${stats.totalSkillLevels} 點，應該剛好 ${char.level} 點`
       });
     }
   } else if (stats.totalSkillLevels !== char.level) {
@@ -2937,7 +2937,7 @@ export const validateCharacter = (char, rules = null) => {
       step: 2,
       field: 'skills',
       type: 'warning',
-      message: `技能點數總和 (${stats.totalSkillLevels}) 與角色等級 (${char.level}) 不符`
+      message: `技能點用了 ${stats.totalSkillLevels} 點，應該剛好 ${char.level} 點`
     });
   }
 
@@ -2962,7 +2962,7 @@ export const validateCharacter = (char, rules = null) => {
               // 這句原本把玩家指向一個不存在的「技能分頁」——子選項的介面其實就在第 2 步
               // 「職業與技能」的技能卡上（`ClassSkillCard` 的技能列 → 右側按鈕開彈窗），
               // 全站沒有那個分頁。實際操作時照著提示去找，找不到。
-              message: `【${cl.className}】的【${sk.name}】名額未滿：目前已配置 ${currentCount} 個，尚有 ${maxQuota - currentCount} 個名額可供選擇。請回到第 2 步「職業與技能」，在【${sk.name}】那一列點右側的「配置…／調整…」按鈕完成構築。`
+              message: `【${cl.className}】的【${sk.name}】還能再選 ${maxQuota - currentCount} 個，到第 2 步的技能卡上選`
             });
           } else if (currentCount > maxQuota) {
             warnings.push({
@@ -3392,7 +3392,7 @@ export const lockCharacter = (char, { at, note = '' } = {}) => {
   const ts = at || new Date().toISOString();
   return appendLog(
     { ...char, locked: true, lockedAt: ts },
-    createLogEntry({ kind: 'lock', title: '角色定稿', note, at: ts })
+    createLogEntry({ kind: 'lock', title: '完成創角', note, at: ts })
   );
 };
 
@@ -3401,7 +3401,7 @@ export const unlockCharacter = (char, { at, note = '' } = {}) => {
   const ts = at || new Date().toISOString();
   return appendLog(
     { ...char, locked: false, lockedAt: null },
-    createLogEntry({ kind: 'lock', title: '解除定稿（重新開放創角欄位）', note, at: ts })
+    createLogEntry({ kind: 'lock', title: '改回創角中', note, at: ts })
   );
 };
 
@@ -3578,7 +3578,7 @@ export const deriveCreationState = (char, rules = null) => {
   // F-005：灰掉的按鈕原本只說「定稿後會怎樣」，沒說「現在為什麼不能按」。
   // 這裡把缺口直接寫進 title——想定稿的人不必自己去左側翻詳情。
   const lockHint = canLock
-    ? '定稿後創角欄位凍結，只留成長相關欄位'
+    ? '按下就完成創角；身世、屬性和名字會鎖住'
     : `尚缺：${blockerLabels.slice(0, LOCK_HINT_MAX_ITEMS).join('、')}${
       blockerLabels.length > LOCK_HINT_MAX_ITEMS
         ? `…等 ${blockerLabels.length} 項`

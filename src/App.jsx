@@ -59,7 +59,7 @@ const CHAPTER_METAS = {
   character: {
     id: 'character',
     title: '角色卡',
-    subtitle: '管理與檢視您創建的所有冒險者角色',
+    subtitle: '你建立的所有角色',
     icon: GiVisoredHelm,
   },
   workshop: {

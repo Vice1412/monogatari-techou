@@ -748,9 +748,9 @@ const tab2Html = renderEditorAt(2);
 const tab3Html = renderEditorAt(3);
 
 check('第 2 步畫的是職業與技能',
-  [tab2Html.includes('職業組合與技能加點'), tab2Html.includes('基礎屬性骰配置')], [true, false]);
+  [tab2Html.includes('把 5 級分給'), tab2Html.includes('基礎屬性骰配置')], [true, false]);
 check('第 3 步畫的是屬性',
-  [tab3Html.includes('基礎屬性骰配置'), tab3Html.includes('職業組合與技能加點')], [true, false]);
+  [tab3Html.includes('基礎屬性骰配置'), tab3Html.includes('把 5 級分給')], [true, false]);
 // 2026-11-03：這裡原本還有一條「導航列的順序也是職業在四維之前」，
 // 用 `indexOf('職業與技能') < indexOf('四維屬性')` 比位置。術語正名（§CP）之後
 // 「四維屬性」不再存在、只剩「屬性」——而「屬性」在整份 HTML 裡出現幾十次，
@@ -775,9 +775,9 @@ check('未結算時第 1 步的金額欄叫「裝備預算」，已結算叫「�
  */
 const tab5Default = renderEditorAt(5);
 check('第 5 步在規則全關時顯示空狀態',
-  tab5Default.includes('這一步目前沒有可設定的項目'), true);
+  tab5Default.includes('本團沒有開放這一步'), true);
 check('第 5 步空狀態說明「去哪裡開啟」',
-  tab5Default.includes('到第 1 步換一組規則集'), true);
+  tab5Default.includes('要 GM 在第 1 步的「開卡規則」打開'), true);
 // 空狀態不放 CTA：換規則集的入口在第 1 步，左側步驟列本來就走得到（同一動作不在同屏喊兩次）
 check('第 5 步空狀態不放 CTA',
   tab5Default.includes('回到第 1 步'), false);
@@ -827,7 +827,7 @@ const masterHtml = renderEditorAt(5, {
   heroicSkills: []
 });
 const noMasterHtml = renderEditorAt(5, { classes: [], heroicSkills: [] });
-check('已精通職業時顯示資格', masterHtml.includes('已精通職業'), true);
+check('已精通職業時顯示資格', masterHtml.includes('可以選英雄技能'), true);
 // 2026-10-06：沒開「開局英雄技能」又還沒精通任何職業時，英雄技能**整塊收掉**
 // （使用者要求：「開卡規則沒有允許金手指或開局英雄技能，就直接把第 5 頁的按鈕都隱藏」）。
 // 5 級開卡到不了精通（原書 p.232 要 10 級），所以那個入口在那個狀態下永遠按不動。
@@ -909,7 +909,7 @@ check('（對照）規則關閉時，同一張卡的【背水】是「不可選�
   isPickDisabled(renderHeroicPicker({ classes: [{ className: '暗黑之刃', level: 3, skills: [] }] }),
     '背水'), true);
 check('規則開啟時說明這是哪一條規則',
-  startRuleHtml.includes('開局贈送一個英雄技能'), true);
+  startRuleHtml.includes('開局送一個英雄技能'), true);
 check('規則開啟時顯示名額狀態', startRuleHtml.includes('開局名額：'), true);
 check('規則關閉時不會出現開局名額的標示',
   renderEditorAt(5, { classes: [{ className: '暗黑之刃', level: 3, skills: [] }] })
@@ -981,7 +981,7 @@ check('確定會關掉彈窗（回到顯示已選技能的畫面）',
 // 名冊頁：開局名額的同團重複警告（Playtest p.4）
 const sheetSrcAj = read('../src/features/character-sheet/CharacterSheet.jsx');
 check('名冊頁有開局名額的同團重複警告',
-  [sheetSrcAj.includes('findDuplicateStartingHeroicSkills'), sheetSrcAj.includes('開局名額撞了')],
+  [sheetSrcAj.includes('findDuplicateStartingHeroicSkills'), sheetSrcAj.includes('開局英雄技能重複')],
   [true, true]);
 
 // 開卡規則搬進編輯器、存在角色身上（使用者指出：規則要在開卡界面調整，
@@ -1917,8 +1917,8 @@ check('六個步驟每一步的 title 都寫「第 N 步：」',
   (emptyHtml.match(/第 \d+ 步：/g) || []).length, 6);
 check('有必須修正項目的那一步，title 說出它有幾項',
   emptyHtml.includes('第 2 步：1 項必須修正') || emptyHtml.includes('第 4 步：1 項必須修正'), true);
-check('只有提醒的步驟，title 明說「不擋定稿」',
-  emptyHtml.includes('不擋定稿'), true);
+check('只有提醒的步驟，title 明說「不影響完成創角」',
+  emptyHtml.includes('不影響完成創角'), true);
 
 // ── D. F-004：只有一顆按鈕叫「完成創角」，而且它有閘門
 // 頁尾那顆以前叫「完成創角，進入跑團面板」——名字幾乎一樣，行為卻相反。
@@ -1952,7 +1952,7 @@ check('灰掉的定稿鈕，title 指出去哪裡看詳情',
 check('可以定稿時，title 不含「尚缺」',
   (lockTitle(filledHtml) || '').includes('尚缺'), false);
 check('可以定稿時，title 仍說明定稿的後果（沒有連正常態一起改掉）',
-  (lockTitle(filledHtml) || '').includes('凍結'), true);
+  (lockTitle(filledHtml) || '').includes('鎖住'), true);
 
 // ── G. 2026-12-08 GM 裁定：新卡不要一打開就像被扣分
 //   ① 還沒按過「完成創角」：不顯示缺漏數字、圖例、紅橘點、檢查結果卡；每一步只說要填什麼
@@ -1982,6 +1982,17 @@ check('定稿鈕接的是 handleLockClick（不是直接 handleLock）',
 check('創角中：側欄與手機列都沒有「開始跑團」', [quietHtml.includes('開始跑團'), quietTab6.includes('開始跑團')], [false, false]);
 check('創角中：第 6 步底部仍可先看看跑團畫面', testIdAnyTag(quietTab6, 'enter-play-preview') !== null, true);
 check('定稿後：出現「開始跑團」', renderEditorFull(1, { ...FILLED, locked: true }, null, false).includes('開始跑團'), true);
+// 2026-12-09 GM 裁定：「完成創角」與「定稿」是同一件事，只留「完成創角」一個叫法（含成長履歷的分類名）。
+{
+  const logSrc = stripComments(read('../src/features/character-sheet/utils/characterLog.js'));
+  // 引擎只看字串字面值（訊息、履歷標題、按鈕提示都是字串），識別字與註解不算。
+  const engineVisible = (stripComments(read('../src/features/character-sheet/utils/characterEngine.js'))
+    .match(/(['"`])[^'"`\n]*\1/g) || []).join('\n');
+  const doneGuideSrc = stripComments(read('../src/features/character-sheet/components/CreationDoneGuide.jsx'));
+  check('畫面文字不再出現「定稿」（編輯器／名冊／完成引導／履歷分類／引擎訊息）',
+    [editorCode, sheetCode, doneGuideSrc, logSrc, engineVisible].map((src) => src.includes('定稿')),
+    [false, false, false, false, false]);
+}
 check('經典職業搭配只有一個入口（第 1 步）',
   (editorCode.match(/setIsPresetsModalOpen\(true\)/g) || []).length, 1);
 check('creationStepGuide：魔晶石制寫「選 3 個職業」', creationStepGuide(2, { technospheres: 'full' }).startsWith('選 3 個職業'), true);

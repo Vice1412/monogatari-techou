@@ -98,7 +98,7 @@ check('沒有失敗時不出現', bannerOff === '');
 
 const guideTheme = { accent: '#a63d40', subpanelBg: '#f4ebd9', textDark: '#2c221e', cardBg: '#fffdf9', border: '#d6c7ab' };
 const guide = renderToStaticMarkup(React.createElement(CreationDoneGuide, { theme: guideTheme, onEnterPlayMode: () => {}, onOpenPreview: () => {} }));
-check('定稿引導文字與兩顆按鈕', guide.includes('創角完成！接下來可以：') && guide.includes('開始跑團') && guide.includes('預覽與列印'));
+check('定稿引導文字與兩顆按鈕', guide.includes('創角完成。接下來可以：') && guide.includes('開始跑團') && guide.includes('預覽與列印'));
 
 // G. 接線
 const sheetSrc = read('src/features/character-sheet/CharacterSheet.jsx');

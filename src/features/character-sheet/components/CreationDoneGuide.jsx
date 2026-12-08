@@ -16,7 +16,7 @@ export default function CreationDoneGuide({ theme, onEnterPlayMode = null, onOpe
       className="rounded border p-2.5 space-y-2"
       style={{ borderColor: theme.accent, backgroundColor: theme.subpanelBg }}
     >
-      <p className="text-t12 font-black" style={{ color: theme.textDark }}>創角完成！接下來可以：</p>
+      <p className="text-t12 font-black" style={{ color: theme.textDark }}>創角完成。接下來可以：</p>
       {onEnterPlayMode && (
         <button
           type="button"
