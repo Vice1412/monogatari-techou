@@ -21,6 +21,7 @@ import { openRuleCodex } from './features/character-sheet/utils/skillFormulaEval
 import { playPageFlipSound } from './utils/soundEffects';
 import { STORAGE_KEYS } from './data/keys';
 import { readJSON, writeJSON } from './data/store';
+import { downloadFullBackup } from './utils/backupFiles';
 import { parseLocationHash, buildLocationHash, readCurrentHash, pushLocationHash } from './utils/locationHash';
 import { pickLastUsedCharacter, summarizeForCover } from './features/character-sheet/utils/rosterOps';
 
@@ -221,25 +222,8 @@ export default function App() {
 
   // 全站備份：涵蓋四個資料類權威鍵（NPC 檔案庫、角色名冊、進行中的戰鬥、命刻）。
   // 不含偏好設定類的鍵（音效、配色）—— 那些不隨備份搬移。
-  const handleFullBackup = () => {
-    const backupData = {
-      version: '1.0.0',
-      exportedAt: new Date().toISOString(),
-      npcLibrary: readJSON(STORAGE_KEYS.npcLibrary, []),
-      characterRoster: readJSON(STORAGE_KEYS.characterRoster, []),
-      activeCombat: readJSON(STORAGE_KEYS.activeCombat, {}),
-      fateClocks: readJSON(STORAGE_KEYS.fateClocks, []),
-      encounterGroups: readJSON(STORAGE_KEYS.encounterGroups, [])
-    };
-
-    const blob = new Blob([JSON.stringify(backupData, null, 2)], { type: 'application/json' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `monogatari_techou_full_backup_${new Date().toISOString().split('T')[0]}.json`;
-    a.click();
-    URL.revokeObjectURL(url);
-  };
+  // 內容與檔名集中在 `utils/backupFiles.js`（存檔選單、存檔失敗橫幅共用同一份）。
+  const handleFullBackup = () => downloadFullBackup();
 
   // Full site restore
   const RESTORE_LABELS = {

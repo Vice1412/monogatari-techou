@@ -2,11 +2,10 @@ import React, { useEffect, useRef } from 'react';
 import { ArrowLeft } from 'lucide-react';
 import {
   GiSpellBook,
-  GiRollingDices,
-  GiSaveArrow,
-  GiOpenChest
+  GiRollingDices
 } from 'react-icons/gi';
 import appIcon from '../../assets/app-icon.png';
+import SaveMenu from './SaveMenu';
 import { playBookCloseSound } from '../../utils/soundEffects';
 import { chapterTheme as chapterThemeOf } from './chapterChrome';
 
@@ -190,35 +189,16 @@ export default function ChapterHeader({
           <span className="hidden sm:inline">擲骰器</span>
         </button>
 
-        {/* Backup（次要） */}
-        <button
-          onClick={onBackup}
-          className={`inline-flex items-center gap-1.5 px-1.5 sm:px-2 py-1.5 rounded border text-t12 font-medium transition-colors duration-160 cursor-pointer ${customTheme ? 'shadow-sm' : theme.toolBtn}`}
-          style={customTheme ? { backgroundColor: customTheme.cardBg, borderColor: customTheme.border, color: customTheme.textDark } : {}}
-          title="下載全站完整 JSON 備份檔"
-        >
-          <GiSaveArrow className="w-4 h-4" style={customTheme ? { color: customTheme.accent } : {}} />
-          <span className="hidden lg:inline">備份</span>
-        </button>
-
-        {/* Restore（第三級，破壞性）
-            這顆和 NPC 工坊的「匯入 NPC」都吃 .json，而且在同一條水平線上。
-            誤觸的代價是用一個單卡檔案覆蓋全站資料，所以標題要寫清楚「全站」，
-            並且在視覺上**低於**備份：無邊框、三級墨、hover 才浮出。 */}
-        <label
-          className="inline-flex cursor-pointer items-center gap-1.5 rounded px-1.5 sm:px-2 py-1.5 text-t12 text-ink-3 transition-colors duration-160 hover:bg-warm-panel hover:text-[#a63d40]"
-          title="還原全站備份（會覆蓋目前的全部資料）"
-        >
-          <input
-            type="file"
-            accept=".json"
-            onChange={onRestore}
-            className="hidden"
-            aria-label="還原全站備份"
-          />
-          <GiOpenChest className="w-4 h-4" />
-          <span className="hidden sm:inline">還原全站</span>
-        </label>
+        {/* 2026-12-09：備份與還原收進「存檔 ▾」。還原放在選單最底、分隔線之後、淡紅字，
+            仍然比備份低一級；選了檔案之後 App 還會先列出「會被覆蓋什麼」再請玩家確認。 */}
+        <SaveMenu
+          onRestore={onRestore}
+          onBackupAll={onBackup}
+          hideLabelBelow="sm"
+          buttonClassName={`inline-flex items-center gap-1.5 px-1.5 sm:px-2.5 py-1.5 rounded border text-t12 font-bold transition-colors duration-160 cursor-pointer ${customTheme ? 'shadow-sm' : theme.toolBtn}`}
+          buttonStyle={customTheme ? { backgroundColor: customTheme.cardBg, borderColor: customTheme.border, color: customTheme.textDark } : undefined}
+          iconStyle={customTheme ? { color: customTheme.accent } : undefined}
+        />
       </div>
     </header>
   );

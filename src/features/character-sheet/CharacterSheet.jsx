@@ -296,21 +296,6 @@ export default function CharacterSheet({ onOpenDice = null, onSubNavChange = nul
   };
 
   // Full Roster Export
-  const handleExportJSON = () => {
-    if (roster.length === 0) {
-      showToast('名冊是空的，沒有可以匯出的角色');
-      return;
-    }
-    const blob = new Blob([JSON.stringify(roster, null, 2)], { type: 'application/json' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `fu_characters_backup_${new Date().toISOString().split('T')[0]}.json`;
-    a.click();
-    URL.revokeObjectURL(url);
-    showToast('已下載名冊備份檔');
-  };
-
   // Single Character Export (Native or Fultimator format)
   const handleExportSingleCharacter = (char, format = 'native') => {
     const isFult = format === 'fultimator';
@@ -594,7 +579,7 @@ export default function CharacterSheet({ onOpenDice = null, onSubNavChange = nul
               )}
             </div>
 
-            {/* Actions: Import, Backup, Create */}
+            {/* Actions: Import, Create（名冊備份已移到右上角「存檔」選單，2026-12-09） */}
             <div className="flex items-center gap-2 justify-end shrink-0 flex-wrap">
               {roster.length > 0 && (
                 <span className="text-xs font-mono font-medium text-[#6b5a4b] mr-1 hidden md:inline">
@@ -617,17 +602,6 @@ export default function CharacterSheet({ onOpenDice = null, onSubNavChange = nul
                   <span>匯入角色</span>
                 </span>
               </label>
-
-              <button
-                type="button"
-                onClick={handleExportJSON}
-                disabled={roster.length === 0}
-                className="bg-white hover:bg-[#f4ebd9] text-[#2c221e] border border-[#d6c7ab] px-3.5 py-2 rounded font-bold flex items-center gap-1.5 transition-all justify-center text-xs disabled:opacity-40 disabled:pointer-events-none"
-                title="下載所有角色的備份檔"
-              >
-                <Download className="w-3.5 h-3.5 text-[#6b5a4b]" />
-                <span>備份名冊</span>
-              </button>
 
               <button
                 type="button"

@@ -210,7 +210,9 @@ const quick = {
   const engine = read('src/features/npc-workshop/utils/npcEngine.js');
   check('F7 匯出 NPC 用存下的終結點', /current: resolveStoredUltima\(npc, villainTier, maxUltima\)/.test(engine));
   const app = read('src/App.jsx');
-  check('F8 全站備份與還原含遭遇組', /encounterGroups: readJSON\(STORAGE_KEYS\.encounterGroups/.test(app) && /writeJSON\(STORAGE_KEYS\.encounterGroups/.test(app));
+  // 2026-12-09：備份內容組裝搬到 `src/utils/backupFiles.js`（存檔選單共用）；還原仍在 App。守的不變式不變。
+  const backupSrc = read('src/utils/backupFiles.js');
+  check('F8 全站備份與還原含遭遇組', /encounterGroups: read\(STORAGE_KEYS\.encounterGroups/.test(backupSrc) && /writeJSON\(STORAGE_KEYS\.encounterGroups/.test(app));
 }
 
 console.log(`combatPhase2Ui: ${pass} passed, ${fail} failed`);

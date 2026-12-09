@@ -15,7 +15,6 @@ import {
   GiSparkles,
   GiCoins,
   GiUpgrade,
-  GiScrollQuill,
   GiScrollUnfurled,
   GiRollingDices,
   GiHazardSign,
@@ -168,6 +167,8 @@ import {
 } from '../utils/bondLink';
 import NumberStepper from '../../../components/ui/NumberStepper';
 import QuickVitalAdjust from './QuickVitalAdjust';
+import MenuButton from '../../../components/ui/MenuButton';
+import { buildEndScopeItems, buildMoreItems } from '../utils/playToolbarMenus';
 import MobileVitalsBar from './MobileVitalsBar';
 import GaugeBar from './GaugeBar';
 import { useResourceDelta, ResourceDeltaBadge } from './ResourceDeltaBadge';
@@ -409,7 +410,9 @@ export default function CharacterPlayHUD({
   initialEditingBondId = null,
   // 角色檔案（P5-b）：收合是預設，展開只能靠點擊，所以 SSR 看不到展開後的內容。
   // 生產端永不傳入，不傳時就是原本的 `false`。
-  initialDossierOpen = false
+  initialDossierOpen = false,
+  // 「結束…」選單（2026-12-09）：三種結束收進下拉後，SSR 看不到那三顆。生產端永不傳入。
+  initialEndMenuOpen = false
 }) {
   // 七個分頁（P13，2026-11-02）：原本是六個，`notes` 從「行囊日誌」擴成
   // 「行囊與道具」（左翼的消耗品捷徑搬進來），另外新增 `money`——
@@ -2103,38 +2106,17 @@ export default function CharacterPlayHUD({
               <span>營地休整</span>
             </button>
 
-            <div className="flex items-center gap-1 border-l border-[#d6c7ab]/60 pl-2">
-              <button
-                type="button"
-                data-testid="reset-scope-scene"
-                onClick={() => handleResetScope('scene')}
-                className="px-2 py-1 rounded bg-[#fffdf9] hover:bg-[#f4ebd9] border text-t10 font-bold transition-colors"
-                style={{ borderColor: theme.border, color: theme.textDark }}
-                title="這個時間點結束，清掉只持續到這時候的效果"
-              >
-                場景結束
-              </button>
-              <button
-                type="button"
-                data-testid="reset-scope-rest"
-                onClick={() => handleResetScope('rest')}
-                className="px-2 py-1 rounded bg-[#fffdf9] hover:bg-[#f4ebd9] border text-t10 font-bold transition-colors"
-                style={{ borderColor: theme.border, color: theme.textDark }}
-                title="這個時間點結束，清掉只持續到這時候的效果"
-              >
-                休息結束
-              </button>
-              <button
-                type="button"
-                data-testid="reset-scope-chapter"
-                onClick={() => handleResetScope('chapter')}
-                className="px-2 py-1 rounded bg-[#fffdf9] hover:bg-[#f4ebd9] border text-t10 font-bold transition-colors"
-                style={{ borderColor: theme.border, color: theme.textDark }}
-                title="這個時間點結束，清掉只持續到這時候的效果"
-              >
-                章節結束
-              </button>
-            </div>
+            {/* 2026-12-09（使用者確認用字）：原本一排八顆同級按鈕。
+                跑團節奏（三種「結束」）收進「結束…」；管理動作（編輯／履歷／列印）收進「更多」。
+                項目清單在 `utils/playToolbarMenus.js`，這裡只接上處理函式。 */}
+            <MenuButton
+              testId="hud-end-menu"
+              label="結束…"
+              items={buildEndScopeItems((scope) => handleResetScope(scope))}
+              defaultOpen={initialEndMenuOpen}
+              buttonClassName="px-3 py-1.5 rounded bg-[#fffdf9] hover:bg-[#f4ebd9] border text-xs font-bold transition-colors flex items-center gap-1.5"
+              buttonStyle={{ borderColor: theme.border, color: theme.textDark }}
+            />
 
             <button
               onClick={handleSendToCombat}
@@ -2145,35 +2127,17 @@ export default function CharacterPlayHUD({
               <span>加入戰鬥輪次</span>
             </button>
 
-            <button
-              onClick={() => setIsPreviewOpen(true)}
-              className="px-3 py-1.5 rounded bg-white hover:bg-[#f4ebd9] border text-xs font-bold transition-colors flex items-center gap-1"
-              style={{ borderColor: theme.border, color: theme.textDark }}
-              title="看整張卡現在長什麼樣，也可以直接匯出 PNG／PDF"
-            >
-              <GiScrollUnfurled className="w-3.5 h-3.5" />
-              <span>預覽與列印</span>
-            </button>
-
-            <button
-              onClick={() => onOpenEditor()}
-              className="px-3 py-1.5 rounded bg-white hover:bg-[#f4ebd9] border text-xs font-bold transition-colors flex items-center gap-1"
-              style={{ borderColor: theme.border, color: theme.textDark }}
-            >
-              <span>編輯</span>
-            </button>
-
-            {onOpenLog && (
-              <button
-                onClick={onOpenLog}
-                className="px-3 py-1.5 rounded bg-white hover:bg-[#f4ebd9] border text-xs font-bold transition-colors flex items-center gap-1"
-                style={{ borderColor: theme.border, color: theme.textDark }}
-                title="成長履歷：HP／MP／EXP／資金／升級／換裝的完整記錄"
-              >
-                <GiScrollQuill className="w-3.5 h-3.5" />
-                <span>履歷</span>
-              </button>
-            )}
+            <MenuButton
+              testId="hud-more-menu"
+              label="更多"
+              items={buildMoreItems({
+                onEdit: () => onOpenEditor(),
+                onOpenLog,
+                onPreview: () => setIsPreviewOpen(true)
+              })}
+              buttonClassName="px-3 py-1.5 rounded bg-white hover:bg-[#f4ebd9] border text-xs font-bold transition-colors flex items-center gap-1.5"
+              buttonStyle={{ borderColor: theme.border, color: theme.textDark }}
+            />
           </div>
         </div>
 

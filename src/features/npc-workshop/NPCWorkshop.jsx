@@ -705,22 +705,6 @@ export default function App({
   }, []);
 
   // --- Task 3.2: Backup All NPCs ---
-  const handleBackupAllNPCs = () => {
-    if (!library || library.length === 0) {
-      showToast("還沒有 NPC，不用備份", "warning");
-      return;
-    }
-    const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(library, null, 2));
-    const downloadAnchor = document.createElement('a');
-    const dateStr = new Date().toISOString().split('T')[0];
-    downloadAnchor.setAttribute("href", dataStr);
-    downloadAnchor.setAttribute("download", `monogatari_techou_npc_library_backup_${dateStr}.json`);
-    document.body.appendChild(downloadAnchor);
-    downloadAnchor.click();
-    downloadAnchor.remove();
-    showToast(`已下載備份（${library.length} 個 NPC）`, "success");
-  };
-
   // --- Task 3.3: Reverse Card Inspector Click Handler ---
   const handleInspectorClick = (skillId, subTabHint = 'skills') => {
     if (!skillId) return;
@@ -4952,14 +4936,6 @@ export default function App({
                     <span>匯入單張 NPC</span>
                   </span>
                 </label>
-
-                <button
-                  onClick={handleBackupAllNPCs}
-                  className="bg-white hover:bg-[#f4ebd9] text-[#3c2415] border border-[#d6c7ab] px-3.5 py-2 rounded font-bold flex items-center gap-1.5 transition-all justify-center text-xs"
-                >
-                  <Download className="w-3.5 h-3.5 text-[#3c2415]" />
-                  <span>備份全庫</span>
-                </button>
 
                 {/* 2026-10-23（v5.1）：檔案庫為空時**不**顯示這顆主要按鈕。
                     空狀態裡已經有一顆「建立第一位 NPC」，兩顆同時出現等於同一個動作

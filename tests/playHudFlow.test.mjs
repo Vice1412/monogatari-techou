@@ -139,8 +139,9 @@ check('F3 空白角色沒有「效果加成」區塊（不畫空框）',
 /* ────────────────────────────────────────────────────────────────
    G. W0 接線契約：重置範圍三按鈕、函式載入解析、營地整合與章節彈窗
    ──────────────────────────────────────────────────────────────── */
-const hudHtml = render(blank, { initialTab: 'skills' });
-check('G1 HUD 工具列有三顆重置按鈕（場景／休息／章節）',
+// 2026-12-09：三顆重置鈕收進工具列的「結束…」選單，打開選單才渲染；守的不變式不變（三種範圍都有入口）。
+const hudHtml = render(blank, { initialTab: 'skills', initialEndMenuOpen: true });
+check('G1 HUD 工具列「結束…」選單有三顆重置按鈕（場景／休息／章節）',
   countOf(hudHtml, 'data-testid="reset-scope-scene"') >= 1 &&
   countOf(hudHtml, 'data-testid="reset-scope-rest"') >= 1 &&
   countOf(hudHtml, 'data-testid="reset-scope-chapter"') >= 1,

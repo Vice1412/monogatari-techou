@@ -5,8 +5,6 @@ import {
   GiSwordClash,
   GiPocketWatch,
   GiRollingDices,
-  GiSaveArrow,
-  GiOpenChest,
   GiSoundOn,
   GiSoundOff
 } from 'react-icons/gi';
@@ -14,6 +12,7 @@ import appIcon from '../../assets/app-icon.png';
 import modLogo from '../../assets/Fabula Ultima Mod Logo - White Background.png';
 import { isSoundEnabled, toggleSoundEnabled } from '../../utils/soundEffects';
 import { chapterStatusOf, chapterStatusLabelOf } from './chapterStatus';
+import SaveMenu from './SaveMenu';
 
 /**
  * 封面：書本物件 ＋ 四個章節入口
@@ -97,30 +96,12 @@ export default function BookCoverHub({ onSelectChapter, onOpenDice, onBackup, on
             {soundOn ? <GiSoundOn className="h-4 w-4" /> : <GiSoundOff className="h-4 w-4" />}
           </button>
 
-          <label
-            className="flex cursor-pointer items-center gap-1.5 rounded px-2 py-1.5 text-t12 text-ink-3 transition-colors duration-160 hover:bg-warm-panel hover:text-ink"
-            title="還原全站備份（會覆蓋目前的全部資料）"
-          >
-            <input
-              type="file"
-              accept=".json"
-              onChange={onRestore}
-              className="hidden"
-              aria-label="還原全站備份"
-            />
-            <GiOpenChest className="h-4 w-4" />
-            <span className="hidden sm:inline">還原</span>
-          </label>
-
-          <button
-            type="button"
-            onClick={onBackup}
-            className="flex items-center gap-1.5 rounded px-2 py-1.5 text-t12 text-ink-3 transition-colors duration-160 hover:bg-warm-panel hover:text-ink"
-            title="下載全站完整備份"
-          >
-            <GiSaveArrow className="h-4 w-4" />
-            <span className="hidden sm:inline">備份</span>
-          </button>
+          <SaveMenu
+            onRestore={onRestore}
+            onBackupAll={onBackup}
+            hideLabelBelow="sm"
+            buttonClassName="flex items-center gap-1.5 rounded px-2 py-1.5 text-t12 text-ink-3 transition-colors duration-160 hover:bg-warm-panel hover:text-ink"
+          />
         </div>
       </div>
 
@@ -310,7 +291,7 @@ export default function BookCoverHub({ onSelectChapter, onOpenDice, onBackup, on
             不重製官方原書的美術、世界觀敘述與畫風文字。
           </p>
         </div>
-        <p className="mt-2 text-ink-3">資料只存在這台電腦的瀏覽器。換電腦或清除瀏覽紀錄前，請先按右上角「備份」。</p>
+        <p className="mt-2 text-ink-3">資料只存在這台電腦的瀏覽器。換電腦或清除瀏覽紀錄前，請先按右上角「存檔」備份。</p>
       </footer>
     </div>
   );

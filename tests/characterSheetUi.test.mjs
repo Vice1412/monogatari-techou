@@ -107,6 +107,7 @@ const sheet = read('../src/features/character-sheet/CharacterSheet.jsx');
 const editorCode = stripComments(editor);
 const hudCode = stripComments(hud);
 const sheetCode = stripComments(sheet);
+const toolbarMenusCode = stripComments(read('../src/features/character-sheet/utils/playToolbarMenus.js'));
 
 // ─────────────────────────────────────────────────────────── A
 section('A. 數值步進器：可自己填寫、也可用 ± 增減');
@@ -222,7 +223,9 @@ check('跑團入口叫「開始跑團」並附一行說明',
 check('預覽按鈕說明它做什麼', editorCode.includes('邊填邊看，也能列印'), true);
 check('名冊卡片也用同一套詞彙',
   [sheetCode.includes('<span>編輯</span>'), sheetCode.includes('開始跑團')], [true, true]);
-check('跑團畫面標頭也用同一套詞彙', hudCode.includes('<span>編輯</span>'), true);
+// 2026-12-09：跑團頂部的「編輯／履歷／預覽與列印」收進「更多」選單，用字搬到 playToolbarMenus.js；守的仍是同一套詞彙。
+check('跑團畫面標頭也用同一套詞彙',
+  [hudCode.includes('buildMoreItems('), toolbarMenusCode.includes("label: '編輯'")], [true, true]);
 check('舊叫法不再出現在使用者可見文案（構築與成長／跑團面板／卡片預覽）',
   ['構築與成長', '跑團面板', '卡片預覽'].filter((t) => [editorCode, hudCode, sheetCode].some((src) => src.includes(t))), []);
 check('麵包屑不再用「構建／實戰」',
@@ -583,7 +586,8 @@ check('合法的分頁編號照舊生效',
 check('跑團面板不再把點擊事件當成參數傳給 onOpenEditor',
   hudCode.includes('onClick={onOpenEditor}'), false);
 check('跑團面板的兩個入口都改成箭頭函式',
-  (hudCode.match(/onClick=\{\(\) => onOpenEditor\(\)\}/g) || []).length, 2);
+  // 2026-12-09：其中一個入口改由「更多」選單的 onEdit 發出；不變式不變：兩個入口都用箭頭函式、不把事件傳進去。
+  (hudCode.match(/\(\) => onOpenEditor\(\)/g) || []).length, 2);
 check('CharacterSheet 會驗型別才把分頁編號存進 state',
   sheetCode.includes("typeof tab === 'number'"), true);
 check('編輯器對 initialTab 做夾制（最後一道防線）',
@@ -629,7 +633,8 @@ section('L. 跑團面板也能預覽／匯出，且內容要完整（使用者�
 
 // 「跑團面板也要有預覽的功能，才可以直接在那邊匯出圖片或 pdf」
 check('跑團畫面有「預覽與列印」按鈕',
-  [hudCode.includes('預覽與列印'), hudCode.includes('setIsPreviewOpen(true)')], [true, true]);
+  // 2026-12-09：按鈕收進「更多」選單，用字在 playToolbarMenus.js。
+  [toolbarMenusCode.includes("label: '預覽與列印'"), hudCode.includes('onPreview: () => setIsPreviewOpen(true)')], [true, true]);
 check('跑團面板開的是同一個預覽彈窗元件（不是另寫一個）',
   hudCode.includes("import CharacterPreviewModal from './CharacterPreviewModal'"), true);
 check('編輯器也改用同一個元件', editorCode.includes('<CharacterPreviewModal'), true);
