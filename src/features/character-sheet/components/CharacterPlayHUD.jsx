@@ -167,6 +167,7 @@ import {
   describeBondEdit
 } from '../utils/bondLink';
 import NumberStepper from '../../../components/ui/NumberStepper';
+import QuickVitalAdjust from './QuickVitalAdjust';
 import MobileVitalsBar from './MobileVitalsBar';
 import GaugeBar from './GaugeBar';
 import { useResourceDelta, ResourceDeltaBadge } from './ResourceDeltaBadge';
@@ -2675,6 +2676,14 @@ export default function CharacterPlayHUD({
                       </button>
                     </div>
                   </div>
+                  <QuickVitalAdjust
+                    onDelta={adjustHp}
+                    downLabel="受傷"
+                    ariaLabel="生命值"
+                    testId="hp-quick"
+                    accentClassName="text-[#8c3235]"
+                    disabled={statsUnset}
+                  />
                   <StatFormulaPanel
                     isOpen={openFormula === 'hp'}
                     title="最大生命值"
@@ -2723,6 +2732,13 @@ export default function CharacterPlayHUD({
                       全滿
                     </button>
                   </div>
+                  <QuickVitalAdjust
+                    onDelta={adjustMp}
+                    downLabel="消耗"
+                    ariaLabel="魔力值"
+                    testId="mp-quick"
+                    disabled={statsUnset}
+                  />
                   <StatFormulaPanel
                     isOpen={openFormula === 'mp'}
                     title="最大魔力值"
@@ -2810,6 +2826,11 @@ export default function CharacterPlayHUD({
                     自訂檢定
                   </button>
                 </div>
+                {/* 2026-12-09：點兩張就擲骰早已做好，但卡片看起來像純數值格，玩家不知道能點。
+                    這一行常駐，不隨選取狀態消失——它是入口說明，不是操作回饋。 */}
+                <p data-testid="attr-roll-hint" className="text-t12 text-[#6b5a4b] leading-snug">
+                  ※ 點兩個屬性就能擲骰；同一個點兩次＝單屬性檢定
+                </p>
 
               {/* 屬性橫排（P14）＋「點兩張就擲骰」（2026-11-03）
                   ─────────────────────────────────────────────────────────────
@@ -2841,7 +2862,7 @@ export default function CharacterPlayHUD({
                           onClick={() => handleAttributeRoll(attr)}
                           aria-pressed={isFirstSelected}
                           data-testid={`attr-roll-${attr.key}`}
-                          className={`w-full rounded p-2 border flex flex-col items-center justify-center transition-all text-center ${
+                          className={`relative w-full rounded p-2 border flex flex-col items-center justify-center transition-all text-center ${
                             isFirstSelected
                               ? 'bg-[#a63d40] border-[#8c3235]'
                               : comboFirstAttr
@@ -2856,6 +2877,11 @@ export default function CharacterPlayHUD({
                                 : `點擊選 ${attr.enName} 為第一顆骰`
                           }
                         >
+                          <GiRollingDices
+                            aria-hidden="true"
+                            data-testid={`attr-roll-${attr.key}-icon`}
+                            className={`absolute top-1 right-1 w-3.5 h-3.5 ${isFirstSelected ? 'text-[#fffdf9]/85' : 'text-[#a63d40]'}`}
+                          />
                           <div className="flex items-baseline gap-1">
                             <span className={`text-xs font-black tracking-wider font-mono ${isFirstSelected ? 'text-[#fffdf9]' : 'text-[#2c221e]'}`}>
                               {attr.enName}
