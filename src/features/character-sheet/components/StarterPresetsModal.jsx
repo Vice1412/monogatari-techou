@@ -151,7 +151,10 @@ export function StarterPresetsPanel({
               return (
               <div
                 key={preset.id}
-                className="rounded border transition-all shadow-e1 hover:shadow-md overflow-hidden"
+                data-testid={`preset-card-${preset.id}`}
+                /* 2026-12-09（使用者裁定）：展開的那張佔滿整排。兩欄格線以前讓同排另一張留下一大塊空白；
+                   整排寬之後旁邊沒有東西，收起後回到兩欄。 */
+                className={`rounded border transition-all shadow-e1 hover:shadow-md overflow-hidden ${isOpen ? 'md:col-span-2' : ''}`}
                 style={{ backgroundColor: theme.panelBg, borderColor: theme.border }}
               >
                 {/* 標頭：**永遠可見**，只放名字與來源。
@@ -162,8 +165,9 @@ export function StarterPresetsPanel({
                   type="button"
                   onClick={() => toggleExpanded(preset.id)}
                   aria-expanded={isOpen}
-                  className="w-full flex items-center justify-between gap-2 p-3 text-left cursor-pointer"
+                  className="w-full flex flex-col gap-1 p-3 text-left cursor-pointer"
                 >
+                  <span className="w-full flex items-center justify-between gap-2">
                   <span className="flex items-center gap-2 min-w-0">
                     <span
                       className="font-serif font-black text-base truncate"
@@ -187,6 +191,24 @@ export function StarterPresetsPanel({
                       {isOpen ? '▼' : '▽'}
                     </span>
                   </span>
+                  </span>
+                  {/* 2026-12-09（使用者裁定，推翻「收合只留名字」）：收合時多一行職業與等級，
+                      不用一張張點開才知道是什麼搭配。展開後下方已有完整職業徽章，這行就收起來不重複。 */}
+                  {!isOpen && (
+                    <span
+                      data-testid={`preset-classes-${preset.id}`}
+                      className="flex items-center gap-x-1.5 gap-y-0.5 flex-wrap text-t12"
+                      style={{ color: theme.textMuted }}
+                    >
+                      {preset.classes.map((c, i) => (
+                        <span key={i} className="inline-flex items-center gap-1">
+                          {i > 0 && <span aria-hidden="true">・</span>}
+                          <GameIcon name={c.className} size={12} style={{ color: theme.accent }} />
+                          <span>{c.className} {c.level}</span>
+                        </span>
+                      ))}
+                    </span>
+                  )}
                 </button>
 
                 {isOpen && (

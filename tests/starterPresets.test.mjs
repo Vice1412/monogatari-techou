@@ -309,6 +309,30 @@ check('預設收合：配置內容不出現在預設 HTML 裡',
   [false, false, false]);
 // 收合指示用的是規則一允許的封閉詞彙（△ ▽ ▼ ◆ 那一組）。
 check('預設收合：每張卡都有收合指示', html.includes('▽'), true);
+// 2026-12-09（使用者裁定，推翻上面「收合只留名字」的一部分）：收合時多一行職業與等級。
+// 不再是「配置內容全藏起來」——技能、裝備、套用鈕仍只在展開後出現（上一條仍守著），只多了職業這一行。
+const classLine = (h, id) => {
+  // 用 indexOf 切片，不用 RegExp 字串：樣板字串裡的 `\s` 會被吃掉反斜線（變成 `s`），切不到東西。
+  const start = h.indexOf(`data-testid="preset-classes-${id}"`);
+  if (start < 0) return '';
+  const tagEnd = h.indexOf('>', start);
+  return h.slice(tagEnd + 1, h.indexOf('</button>', start)).replace(/<[^>]+>/g, '');
+};
+check('收合時每張卡都有職業一行（數量＝搭配數）',
+  (html.match(/data-testid="preset-classes-/g) || []).length, ALL_STARTER_PRESETS.length);
+check('職業一行逐張列出每個職業與等級（例如「舞者 2」），以「・」分隔',
+  ALL_STARTER_PRESETS.filter((p) => {
+    const line = classLine(html, p.id);
+    return !p.classes.every((c) => line.includes(`${c.className} ${c.level}`))
+      || (line.match(/・/g) || []).length !== p.classes.length - 1;
+  }).map((p) => p.id), []);
+check('展開後不再重複顯示職業一行（下方已有職業徽章）',
+  htmlAll.includes('data-testid="preset-classes-'), false);
+// 展開的那張佔滿整排（md:col-span-2），收起就回兩欄——否則同排另一張旁邊留一大塊空白。
+const cardSpan = (h) => (h.match(/data-testid="preset-card-[^"]+"[^>]*>/g) || []).map((t) => t.includes('md:col-span-2'));
+check('收合時沒有任何一張卡佔滿整排', cardSpan(html).filter(Boolean).length, 0);
+check('展開時每一張展開的卡都佔滿整排',
+  [cardSpan(htmlAll).length, cardSpan(htmlAll).every(Boolean)], [ALL_STARTER_PRESETS.length, true]);
 // 讀元件原始碼：SSR 沒辦法「點開」折疊區，所以展開後才會出現的內容只能用原始碼確認。
 const panelSrc = readFileSync(
   new URL('../src/features/character-sheet/components/StarterPresetsModal.jsx', import.meta.url), 'utf8');
