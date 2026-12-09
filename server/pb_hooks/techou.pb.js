@@ -131,6 +131,54 @@ routerAdd('POST', '/api/techou/reclaim', (e) => {
   return e.json(200, { id: ch.id, char_id: ch.getString('char_id'), rev: ch.getInt('rev') });
 }, $apis.requireAuth('devices'));
 
+// ── 玩家更新「自己的角色」在戰鬥中的數值（2026-12-09，GM 裁定：玩家可改自己角色的數值） ──
+// 只換那一位參戰者；回合與站位等 GM 掌控的欄位一律沿用伺服器上的值（清單見 utils.js）。
+// 在伺服器上合併：GM 同時在改別的參戰者也不會被蓋掉，所以不需要 rev。
+routerAdd('POST', '/api/techou/combat/self', (e) => {
+  const u = require(`${__hooks}/utils.js`);
+  const body = e.requestInfo().body || {};
+  const campaignId = String(body.campaign || '');
+  const incoming = body.combatant;
+  if (!campaignId || !incoming || typeof incoming !== 'object' || Array.isArray(incoming)) {
+    throw new BadRequestError('缺少團或參戰者資料');
+  }
+  const charId = String(incoming.sourceId || '');
+  if (!charId) throw new BadRequestError('參戰者缺少角色 id');
+  if (!u.isMember(e.app, campaignId, e.auth.id)) throw new ForbiddenError('不是這個團的成員');
+
+  let ch;
+  try {
+    ch = e.app.findFirstRecordByFilter('characters', 'campaign = {:c} && char_id = {:k}', { c: campaignId, k: charId });
+  } catch (err) {
+    throw new ForbiddenError('團裡沒有這張角色卡');
+  }
+  const camp = e.app.findRecordById('campaigns', campaignId);
+  if (ch.getString('owner') !== e.auth.id && camp.getString('gm') !== e.auth.id) {
+    throw new ForbiddenError('只能改自己的角色');
+  }
+
+  let result = null;
+  e.app.runInTransaction((tx) => {
+    let doc;
+    try {
+      doc = tx.findFirstRecordByFilter('campaign_docs', 'campaign = {:c} && kind = "activeCombat"', { c: campaignId });
+    } catch (err) {
+      throw new NotFoundError('目前沒有進行中的戰鬥');
+    }
+    const data = JSON.parse(doc.getString('data') || '{}');
+    const list = Array.isArray(data.combatants) ? data.combatants : [];
+    const idx = list.findIndex((c) => c && c.sourceType === 'character' && c.sourceId === charId);
+    if (idx < 0) throw new NotFoundError('這個角色不在戰鬥輪次裡');
+    list[idx] = u.mergeOwnCombatant(list[idx], incoming);
+    data.combatants = list;
+    doc.set('data', data);
+    doc.set('rev', doc.getInt('rev') + 1);
+    tx.save(doc);
+    result = { rev: doc.getInt('rev') };
+  });
+  return e.json(200, result);
+}, $apis.requireAuth('devices'));
+
 // ── 建立時：rev 歸零；角色卡產生認領碼 ──
 onRecordCreateRequest((e) => {
   const u = require(`${__hooks}/utils.js`);

@@ -10,7 +10,7 @@
 | 誰 | 能做什麼 |
 |---|---|
 | GM（建團的人） | 改團內全部資料；看/重設邀請碼；踢人；改派角色卡擁有者 |
-| 玩家 | 看團內全部資料；**只能改自己認領的角色卡**；認領無主卡；退團 |
+| 玩家 | 看團內全部資料；**只能改自己認領的角色卡**，以及**自己角色在戰鬥中的數值**（回合、站位、別人的角色仍歸 GM）；認領無主卡；退團 |
 | 路人（沒加入） | 什麼都看不到 |
 
 - **身份**：沒有帳號密碼。每台裝置第一次打開時自動建立一個隨機帳號（`devices`），存在瀏覽器裡。
@@ -41,6 +41,7 @@
 | `POST /api/techou/characters/{id}/claim` | 認領無主卡 | 成員 |
 | `GET /api/techou/characters/{id}/claim-code` | 查認領碼 | 擁有者、GM |
 | `POST /api/techou/reclaim` `{campaign, claim_code}` | 新裝置取回卡 | 已加入的成員 |
+| `POST /api/techou/combat/self` `{campaign, combatant}` | 換掉自己角色在戰鬥中的數值；回合與站位等欄位沿用伺服器值（清單在 `pb_hooks/utils.js`，與前端 `src/data/combatSelfEdit.js` 須一致） | 該角色的擁有者、GM |
 
 一般讀寫走 PocketBase 標準 API（`/api/collections/<集合>/records`），即時更新走 `/api/realtime`（SSE），兩者都受同一套權限規則約束。
 
@@ -64,5 +65,7 @@ docker compose up -d --build
 TECHOU_URL=http://127.0.0.1:8097 TECHOU_GM_KEY=<金鑰> node server/tests/permissions.test.mjs
 ```
 
-47 項，涵蓋：建團/加入/可見範圍/建卡/改卡/版本衝突/即時推送範圍/認領/換裝置/團共用資料/退團踢人/限流。
+58 項，涵蓋：建團/加入/可見範圍/建卡/改卡/版本衝突/即時推送範圍/認領/換裝置/團共用資料/退團踢人/限流/玩家改自己戰鬥數值。
+
+`sync-e2e.mjs`：前端同步引擎對真實後端的端到端驗證（GM 與玩家兩台裝置、真正的即時推送），20 項。需 `node --experimental-eventsource`（Node 22）。
 曾做刻意破壞驗證（放寬改卡規則、拿掉 rev 檢查）確認測試會變紅。

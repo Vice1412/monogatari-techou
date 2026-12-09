@@ -94,6 +94,8 @@ export const createTransport = (pb) => {
     deleteCharacter: (id) => chars().delete(id),
     createDoc: (body) => docs().create(body),
     updateDoc: (id, body) => docs().update(id, body),
+    /** 玩家換掉自己在戰鬥中的那位參戰者（伺服器合併，GM 欄位沿用伺服器值）。 */
+    patchOwnCombatant: (c, combatant) => pb.send('/api/techou/combat/self', { method: 'POST', body: { campaign: c, combatant } }),
     subscribe: async (c, onEvent, onReconnect) => {
       // 先登記 PB_CONNECT：第一次連上不算，之後每次重連都要整團重拉，補回斷線期間錯過的推送
       let connectedOnce = false;

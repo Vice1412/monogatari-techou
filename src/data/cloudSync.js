@@ -17,6 +17,8 @@
  */
 
 import { STORAGE_KEYS } from './keys.js';
+import { planCombatEdit } from './combatSelfEdit.js';
+import { stableStringify, fingerprint } from './fingerprint.js';
 
 export const ROSTER_KEY = STORAGE_KEYS.characterRoster;
 
@@ -37,30 +39,8 @@ export const SYNCED_KEYS = Object.freeze([ROSTER_KEY, ...Object.values(SYNC_DOCS
 
 export const isSyncedKey = (key) => SYNCED_KEYS.includes(key);
 
-// ── 內容指紋 ────────────────────────────────────────────────
-
-/** 鍵排序後的 JSON：同樣內容不管欄位順序都得到同一字串（伺服器回傳的欄位順序不保證不變）。 */
-export const stableStringify = (v) => {
-  if (v === null || typeof v !== 'object') return JSON.stringify(v ?? null);
-  if (Array.isArray(v)) return `[${v.map(stableStringify).join(',')}]`;
-  return `{${Object.keys(v).sort().filter((k) => v[k] !== undefined)
-    .map((k) => `${JSON.stringify(k)}:${stableStringify(v[k])}`).join(',')}}`;
-};
-
-/** cyrb53：53 位元字串雜湊，碰撞機率對這個用途可忽略。 */
-export const fingerprint = (v) => {
-  const str = stableStringify(v);
-  let h1 = 0xdeadbeef;
-  let h2 = 0x41c6ce57;
-  for (let i = 0; i < str.length; i += 1) {
-    const ch = str.charCodeAt(i);
-    h1 = Math.imul(h1 ^ ch, 2654435761);
-    h2 = Math.imul(h2 ^ ch, 1597334677);
-  }
-  h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909);
-  h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
-  return (4294967296 * (2097151 & h2) + (h1 >>> 0)).toString(36);
-};
+// 內容指紋見 fingerprint.js（另成模組，避免與 combatSelfEdit.js 互相引用）
+export { stableStringify, fingerprint };
 
 export const emptyShadow = () => ({ characters: {}, docs: {} });
 
@@ -263,6 +243,32 @@ export function createCloudSync({ transport, store, session, loadShadow, saveSha
     persist();
   };
 
+  /**
+   * 玩家改了戰鬥資料：只把「自己角色的數值」送到 /combat/self（伺服器合併），
+   * 再拉回伺服器版本蓋掉本機——其餘改動（別人的角色、回合數、GM 欄位）因此自然退回。
+   */
+  const playerCombatEdit = async (op) => {
+    const s = shadow.docs.activeCombat;
+    const server = await transport.getDoc(s.id);
+    const plan = planCombatEdit({
+      serverData: server.data,
+      localData: op.data,
+      isMine: (cid) => shadow.characters[cid]?.owner === session.deviceId,
+    });
+    let refused = false;
+    for (const patch of plan.patches) {
+      try {
+        await transport.patchOwnCombatant(session.campaignId, patch);
+      } catch (err) {
+        const st = statusOf(err);
+        if (st === 403 || st === 404 || st === 400) refused = true; else throw err;
+      }
+    }
+    applyDoc(plan.patches.length ? await transport.getDoc(s.id) : server, { force: true });
+    persist();
+    if (plan.hasDisallowed || refused) emit('rejected', { key: SYNC_DOCS.activeCombat, partial: plan.patches.length > 0 && !refused });
+  };
+
   const eventPayload = (op) => (op.kind ? { key: SYNC_DOCS[op.kind] } : { key: ROSTER_KEY, charId: op.cid });
 
   const flushOnce = async () => {
@@ -272,6 +278,10 @@ export function createCloudSync({ transport, store, session, loadShadow, saveSha
     setStatus('syncing');
     for (const op of ops) {
       if (!running) return;
+      if (!isGm() && op.type === 'putDoc' && op.kind === 'activeCombat' && shadow.docs.activeCombat) {
+        await playerCombatEdit(op);
+        continue;
+      }
       if (!allowed(op)) {
         emit('rejected', eventPayload(op));
         await revert(op);

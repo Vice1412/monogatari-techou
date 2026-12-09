@@ -204,6 +204,40 @@ const main = async () => {
   const oDocs = await api('GET', '/api/collections/campaign_docs/records', { token: outsider.token });
   check('路人看不到團共用資料', oDocs.data?.totalItems === 0, `total=${oDocs.data?.totalItems}`);
 
+  // ── 玩家改自己角色在戰鬥中的數值（/api/techou/combat/self） ──
+  const combatData = {
+    round: 1,
+    combatants: [
+      { instanceId: 'i1', sourceType: 'character', sourceId: 'char_p1', hp: { current: 30, max: 40 }, hasActed: false, row: 'front' },
+      { instanceId: 'i2', sourceType: 'character', sourceId: 'char_free', hp: { current: 20, max: 20 } },
+      { instanceId: 'n1', sourceType: 'npc', sourceId: 'npc_x', hp: { current: 50, max: 50 } },
+    ],
+  };
+  const setCombat = await api('PATCH', `/api/collections/campaign_docs/records/${d1.data.id}`, { token: gm.token, body: { rev: 0, data: combatData } });
+  check('GM 開戰（寫入參戰者）', setCombat.status === 200, `status=${setCombat.status}`);
+  const selfOk = await api('POST', '/api/techou/combat/self', {
+    token: p1b.token,
+    body: { campaign: camp, combatant: { sourceId: 'char_p1', sourceType: 'character', instanceId: 'hack', hp: { current: 12, max: 40 }, hasActed: true, row: 'back' } },
+  });
+  check('玩家改自己角色在戰鬥中的數值成功', selfOk.status === 200, `status=${selfOk.status} ${JSON.stringify(selfOk.data)}`);
+  const afterSelf = (await api('GET', `/api/collections/campaign_docs/records/${d1.data.id}`, { token: gm.token })).data;
+  const me1 = afterSelf.data.combatants[0];
+  check('數值換成玩家送的（HP 30 -> 12）', me1.hp.current === 12);
+  check('回合與站位仍是 GM 的（未行動、前排、原 instanceId）', me1.hasActed === false && me1.row === 'front' && me1.instanceId === 'i1', JSON.stringify(me1));
+  check('其他參戰者與回合數沒被動到', afterSelf.data.round === 1 && afterSelf.data.combatants[1].hp.current === 20 && afterSelf.data.combatants[2].hp.current === 50);
+  check('戰鬥資料版本號 +1', afterSelf.rev === 2 && selfOk.data.rev === 2, `rev=${afterSelf.rev}`);
+  const selfOther = await api('POST', '/api/techou/combat/self', { token: p1b.token, body: { campaign: camp, combatant: { sourceId: 'char_free', hp: { current: 1 } } } });
+  check('玩家不能改別人角色在戰鬥中的數值', selfOther.status === 403, `status=${selfOther.status}`);
+  const selfNpc = await api('POST', '/api/techou/combat/self', { token: p1b.token, body: { campaign: camp, combatant: { sourceId: 'npc_x', hp: { current: 1 } } } });
+  check('玩家不能改 NPC', selfNpc.status === 403, `status=${selfNpc.status}`);
+  const selfOut = await api('POST', '/api/techou/combat/self', { token: outsider.token, body: { campaign: camp, combatant: { sourceId: 'char_p1', hp: { current: 1 } } } });
+  check('路人不能改戰鬥', selfOut.status === 403, `status=${selfOut.status}`);
+  await api('POST', '/api/collections/characters/records', { token: p1b.token, body: { campaign: camp, char_id: 'char_p1_second', owner: p1b.id, data: {} } });
+  const selfAbsent = await api('POST', '/api/techou/combat/self', { token: p1b.token, body: { campaign: camp, combatant: { sourceId: 'char_p1_second', hp: { current: 1 } } } });
+  check('自己的角色不在戰鬥中就不能加進去（加入仍由 GM 做）', selfAbsent.status === 404, `status=${selfAbsent.status}`);
+  const finalCombat = (await api('GET', `/api/collections/campaign_docs/records/${d1.data.id}`, { token: gm.token })).data;
+  check('被拒的請求都沒有改到戰鬥資料', finalCombat.rev === 2 && finalCombat.data.combatants.length === 3);
+
   // ── 退團與踢人 ──
   const gmMember = mList.data.items.find((m) => m.role === 'gm');
   const kickGm = await api('DELETE', `/api/collections/members/records/${gmMember.id}`, { token: p2.token });

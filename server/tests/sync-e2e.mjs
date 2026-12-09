@@ -102,9 +102,19 @@ const main = async () => {
   check('玩家寫戰鬥資料被退回', p.store.readJSON(COMBAT, null) === null);
 
   // GM 寫戰鬥 → 玩家即時看到
-  gm.store.writeJSON(COMBAT, { round: 1, combatants: [] });
+  gm.store.writeJSON(COMBAT, { round: 1, combatants: [{ instanceId: 'i1', sourceType: 'character', sourceId: 'char_p', hp: { current: 11 }, hasActed: false }] });
   await gm.engine.flush();
   check('GM 開戰，玩家即時看到', await until(() => p.store.readJSON(COMBAT, null)?.round === 1));
+
+  // 玩家改自己角色在戰鬥中的 HP → GM 即時看到；改回合數 → 退回
+  const pc = () => p.store.readJSON(COMBAT, null);
+  p.store.writeJSON(COMBAT, { ...pc(), combatants: pc().combatants.map((c) => ({ ...c, hp: { current: 4 }, hasActed: true })) });
+  await p.engine.flush();
+  check('玩家在戰鬥中改自己的 HP，GM 即時看到', await until(() => gm.store.readJSON(COMBAT, null)?.combatants?.[0]?.hp?.current === 4));
+  check('玩家改的「已行動」被退回成 GM 的值', pc().combatants[0].hasActed === false);
+  p.store.writeJSON(COMBAT, { ...pc(), round: 9 });
+  await p.engine.flush();
+  check('玩家改回合數被退回', pc().round === 1 && gm.store.readJSON(COMBAT, null).round === 1);
 
   // GM 改玩家的卡 → 玩家即時看到
   edit(gm, 'char_p', { hp: 7 });

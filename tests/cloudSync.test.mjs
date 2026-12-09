@@ -9,6 +9,8 @@ import {
 } from '../src/data/store.js';
 import { STORAGE_KEYS } from '../src/data/keys.js';
 import { createCloudSync, emptyShadow, fingerprint, stableStringify } from '../src/data/cloudSync.js';
+import { GM_CONTROLLED_FIELDS, mergeOwnCombatant, planCombatEdit } from '../src/data/combatSelfEdit.js';
+import { readFileSync } from 'node:fs';
 
 let pass = 0;
 let fail = 0;
@@ -78,6 +80,17 @@ const makeServer = ({ maxBytes = 1e9 } = {}) => {
         if (!rec || !isGm) throw err(404);
         if (rev !== rec.rev) throw err(409);
         rec.data = clone(data); rec.rev += 1; notify('campaign_docs', 'update', rec); return clone(rec);
+      },
+      async patchOwnCombatant(campaign, combatant) {
+        guard('patchOwnCombatant');
+        const ch = [...chars.values()].find((c) => c.char_id === combatant.sourceId);
+        if (!ch || (!isGm && ch.owner !== deviceId)) throw err(403);
+        const doc = [...docs.values()].find((d) => d.kind === 'activeCombat');
+        if (!doc) throw err(404);
+        const idx = (doc.data.combatants || []).findIndex((c) => c.sourceType === 'character' && c.sourceId === combatant.sourceId);
+        if (idx < 0) throw err(404);
+        doc.data.combatants[idx] = mergeOwnCombatant(doc.data.combatants[idx], clone(combatant));
+        doc.rev += 1; notify('campaign_docs', 'update', doc); return { rev: doc.rev };
       },
       async subscribe(campaignId, onEvent) { guard('subscribe'); subs.add(onEvent); return () => subs.delete(onEvent); },
     };
@@ -296,6 +309,54 @@ const main = async () => {
   setWriteInterceptor(null);
   gm.stop();
   check('O3 停止後 shadow 結構完整', JSON.stringify(Object.keys(emptyShadow())) === JSON.stringify(Object.keys(gmShadow.v)));
+
+  // ── P. 玩家改自己角色在戰鬥中的數值（GM 裁定 B） ──
+  const ps = makeServer();
+  const gStore = makeMiniStore();
+  const qStore = makeMiniStore();
+  const g = makeEngine({ server: ps, deviceId: GM_ID, role: 'gm', store: gStore });
+  await g.start('create');
+  const q = makeEngine({ server: ps, deviceId: P_ID, role: 'player', store: qStore });
+  const qRej = [];
+  q.on('rejected', (e) => qRej.push(e));
+  await q.start('join');
+  qStore.writeJSON(R, [char('char_me')]);
+  await q.flush();
+  gStore.writeJSON(COMBAT, {
+    round: 1,
+    combatants: [
+      { instanceId: 'i1', sourceType: 'character', sourceId: 'char_me', hp: { current: 30 }, hasActed: false, row: 'front' },
+      { instanceId: 'n1', sourceType: 'npc', sourceId: 'npc1', hp: { current: 50 } },
+    ],
+  });
+  await g.flush();
+  const qc = () => qStore.readJSON(COMBAT, null);
+  const gc = () => gStore.readJSON(COMBAT, null);
+  check('P1 玩家收到 GM 開的戰鬥', qc()?.combatants?.length === 2);
+  const setMine = (patch) => qStore.writeJSON(COMBAT, { ...qc(), combatants: qc().combatants.map((c) => (c.sourceId === 'char_me' ? { ...c, ...patch } : c)) });
+  setMine({ hp: { current: 12 } });
+  await q.flush();
+  check('P2 玩家改自己的 HP：伺服器與 GM 都變 12', gc().combatants[0].hp.current === 12 && [...ps.docs.values()][0].data.combatants[0].hp.current === 12);
+  check('P3 只改允許的部分時不發出 rejected', qRej.length === 0, JSON.stringify(qRej));
+  setMine({ hp: { current: 10 }, hasActed: true, row: 'back' });
+  await q.flush();
+  check('P4 數值生效（10），回合與站位退回 GM 的值', qc().combatants[0].hp.current === 10 && qc().combatants[0].hasActed === false && qc().combatants[0].row === 'front', JSON.stringify(qc().combatants[0]));
+  check('P5 部分退回時發出 rejected（partial）', qRej.some((e) => e.key === COMBAT && e.partial === true));
+  const n = qRej.length;
+  qStore.writeJSON(COMBAT, { ...qc(), combatants: qc().combatants.map((c) => (c.sourceId === 'npc1' ? { ...c, hp: { current: 1 } } : c)) });
+  await q.flush();
+  check('P6 玩家改 NPC：退回且沒送請求', qc().combatants[1].hp.current === 50 && ps.count('patchOwnCombatant', P_ID) === 2 && qRej.length === n + 1);
+  qStore.writeJSON(COMBAT, { ...qc(), round: 5 });
+  await q.flush();
+  check('P7 玩家改回合數：退回', qc().round === 1 && gc().round === 1);
+  check('P8 純函式：沒改任何東西時沒有要送的', planCombatEdit({ serverData: gc(), localData: gc(), isMine: () => true }).patches.length === 0);
+  g.stop(); q.stop();
+
+  // ── Q. 前端與伺服器的「GM 掌控欄位」清單一致 ──
+  const serverUtils = readFileSync(new URL('../server/pb_hooks/utils.js', import.meta.url), 'utf8');
+  const m = /GM_CONTROLLED_FIELDS = \[([\s\S]*?)\]/.exec(serverUtils);
+  const serverFields = m ? [...m[1].matchAll(/'([A-Za-z]+)'/g)].map((x) => x[1]) : [];
+  check('Q1 GM 掌控欄位：前端與伺服器清單完全一致', serverFields.length > 0 && JSON.stringify(serverFields) === JSON.stringify([...GM_CONTROLLED_FIELDS]), JSON.stringify(serverFields));
 
   console.log(`\ncloudSync: ${pass}/${pass + fail} passed`);
   process.exit(fail === 0 ? 0 : 1);
