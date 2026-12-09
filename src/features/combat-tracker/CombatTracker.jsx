@@ -49,7 +49,7 @@ import { migrateNpcState, exportNpcToCombatant } from '../npc-workshop/utils/npc
 import { syncCombatantToRoster } from '../character-sheet/utils/characterEngine';
 import { VILLAIN_TIERS } from '../npc-workshop/data/constants';
 import { STORAGE_KEYS } from '../../data/keys';
-import { readJSON, writeJSON } from '../../data/store';
+import { readJSON, writeJSON, subscribeRemote } from '../../data/store';
 import { clampResource } from '../../../shared/schema';
 import {
   SUPERIORITY_MAX,
@@ -144,6 +144,17 @@ export default function CombatTracker({
   const [encounterGroups, setEncounterGroups] = useState(
     () => normalizeEncounterGroups(readJSON(STORAGE_KEYS.encounterGroups, [])),
   );
+
+  // 聯機：GM 或其他人改了戰鬥、名冊、NPC 庫、遭遇組，畫面跟著換。
+  useEffect(() => {
+    const offs = [
+      subscribeRemote(COMBAT_STORAGE_KEY, (next) => setCombatState(normalizeCombatState(next))),
+      subscribeRemote(STORAGE_KEYS.characterRoster, (next) => setCharacterRoster(Array.isArray(next) ? next : [])),
+      subscribeRemote(STORAGE_KEYS.npcLibrary, (next) => setNpcLibrary(Array.isArray(next) ? next.map(migrateNpcState) : [])),
+      subscribeRemote(STORAGE_KEYS.encounterGroups, (next) => setEncounterGroups(normalizeEncounterGroups(next || []))),
+    ];
+    return () => offs.forEach((off) => off());
+  }, []);
 
   useEffect(() => {
     const savedNpcs = readJSON(STORAGE_KEYS.npcLibrary, []);

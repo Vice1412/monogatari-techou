@@ -66,6 +66,16 @@ export const STORAGE_KEYS = Object.freeze({
    * ※ 與 npcDraft 一樣**沒有舊鍵**：全新寫入端，不在 MIGRATION_PLAN 內。
    */
   encounterGroups: 'monogatari_techou_encounter_groups',
+  /**
+   * 聯機（2026-12-09 新增，見 `src/data/cloudSync.js`）。三個鍵都**沒有舊鍵**，不在 MIGRATION_PLAN 內。
+   *   - cloudSession：連到哪個伺服器、哪個團、這台裝置的身份（裝置帳號與登入憑證）
+   *   - cloudShadow ：最後一次確認過的雲端版本（各筆資料的 id／rev／內容）。離線時改的東西，
+   *                   重新連線後拿本機和它比，就知道哪些是離線期間改的、該補傳
+   *   - cloudStash  ：加入別人的團之前，本機原有的個人資料先收在這裡，退團時放回來，不會弄丟
+   */
+  cloudSession: 'monogatari_techou_cloud_session',
+  cloudShadow: 'monogatari_techou_cloud_shadow',
+  cloudStash: 'monogatari_techou_cloud_stash',
 });
 
 /**

@@ -128,12 +128,57 @@ export const readJSON = (key, fallback = null) => {
   }
 };
 
+// ── 雲端同步掛鉤 ────────────────────────────────────────────
+//
+// 為什麼（2026-12-09，聯機後端）：全站寫入只經過這一層，所以雲端同步只要在這裡掛兩個口：
+//   1. 本機寫入攔截：writeJSON 成功後通知同步引擎（`src/data/cloudSync.js`）算差異、上傳。
+//   2. 遠端套用：別人改的資料進來時，用 applyRemoteJSON 寫入——**不觸發**攔截（否則會回傳上傳形成迴圈），
+//      並另外通知 subscribeRemote 的頁面重新讀取。頁面平常是「開頁讀一次、之後整份寫回」，
+//      不通知的話，畫面上的舊狀態下一次寫入就會把別人剛改的內容蓋回去。
+
+let writeInterceptor = null;
+const remoteListeners = new Map(); // key -> Set<listener>
+
+/** 同步引擎專用：設定本機寫入攔截器（傳 null 解除）。 */
+export const setWriteInterceptor = (fn) => { writeInterceptor = typeof fn === 'function' ? fn : null; };
+
+/**
+ * 訂閱「遠端資料套用到本機」事件。回傳退訂函式。
+ * 回呼收到新值；值為 null 代表雲端沒有這份資料，頁面應退回自己的空狀態。
+ */
+export const subscribeRemote = (key, fn) => {
+  if (!remoteListeners.has(key)) remoteListeners.set(key, new Set());
+  remoteListeners.get(key).add(fn);
+  return () => { remoteListeners.get(key)?.delete(fn); };
+};
+
+/** 同步引擎專用：把遠端資料寫進本機（null ＝ 移除），不觸發攔截器，並通知 subscribeRemote。 */
+export const applyRemoteJSON = (key, value) => {
+  try {
+    if (value === null || value === undefined) backend.removeItem(key);
+    else backend.setItem(key, JSON.stringify(value));
+    markWriteResult(key, true);
+  } catch (e) {
+    console.error(`store 套用遠端資料失敗（${key}）:`, e);
+    markWriteResult(key, false);
+    return false;
+  }
+  emit(key, value ?? null);
+  Array.from(remoteListeners.get(key) || []).forEach((fn) => {
+    try { fn(value ?? null, key); } catch (e) { console.error(`store 遠端訂閱者發生例外（${key}）:`, e); }
+  });
+  return true;
+};
+
 /** 寫入 JSON 並通知訂閱者。回傳是否成功。 */
 export const writeJSON = (key, value) => {
   try {
     backend.setItem(key, JSON.stringify(value));
     markWriteResult(key, true);
     emit(key, value);
+    if (writeInterceptor) {
+      try { writeInterceptor(key, value); } catch (e) { console.error(`store 寫入攔截器發生例外（${key}）:`, e); }
+    }
     return true;
   } catch (e) {
     // 配額爆掉（QuotaExceededError）最常見，例如角色頭像存成 base64

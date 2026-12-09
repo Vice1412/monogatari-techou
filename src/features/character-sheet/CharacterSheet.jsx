@@ -53,7 +53,7 @@ import {
 import EmptyState from '../../components/ui/EmptyState';
 import JRPGBadge from '../../components/ui/JRPGBadge';
 import { STORAGE_KEYS } from '../../data/keys';
-import { readJSON, writeJSON } from '../../data/store';
+import { readJSON, writeJSON, subscribeRemote } from '../../data/store';
 import { parseLocationHash, buildLocationHash, readCurrentHash, pushLocationHash } from '../../utils/locationHash';
 import { findDuplicateStartingHeroicSkills, normalizeCharacter, normalizeRosterCharacters, syncCharacterToActiveCombat, toCombatCharSnapshot } from './utils/characterEngine';
 import { formatInitiative, isInitiativeVariant } from './data/initiativeVariant';
@@ -63,16 +63,16 @@ import { repairRosterStartingFunds } from './utils/startingFunds';
 
 const STORAGE_KEY = STORAGE_KEYS.characterRoster;
 
+// 名冊載入的唯一入口：開頁讀取與聯機收到別人的修改都走這裡。
+// 舊存檔的識別字正名與快照刷新（§BF：秘儀師【Playtest】 → 秘儀師【變體】，並同步最新規則文本）。
+// 不刪任何資料，只是把舊鍵與過期快照對齊現行權威資料；元件的 writeJSON 會自然寫回。
+// 最後一道是 P11 的履歷修補：只動「整份履歷剛好一筆 zenit」的角色，動不了的原樣放回。
+const loadRoster = (parsed) => (Array.isArray(parsed)
+  ? repairRosterStartingFunds(normalizeRosterCharacters(normalizeRosterClassNames(parsed)))
+  : []);
+
 export default function CharacterSheet({ onOpenDice = null, onSubNavChange = null, startWithNewCharacter = false, onStartedNewCharacter = null }) {
-  const [roster, setRoster] = useState(() => {
-    const parsed = readJSON(STORAGE_KEY, []);
-    // 舊存檔的識別字正名與快照刷新（§BF：秘儀師【Playtest】 → 秘儀師【變體】，並同步最新規則文本）。
-    // 不刪任何資料，只是把舊鍵與過期快照對齊現行權威資料；下面的 writeJSON 會自然寫回。
-    // 最後一道是 P11 的履歷修補：只動「整份履歷剛好一筆 zenit」的角色，動不了的原樣放回。
-    return Array.isArray(parsed)
-      ? repairRosterStartingFunds(normalizeRosterCharacters(normalizeRosterClassNames(parsed)))
-      : [];
-  });
+  const [roster, setRoster] = useState(() => loadRoster(readJSON(STORAGE_KEY, [])));
 
   // 重新整理時回到網址記住的角色與畫面；網址裡的角色已不在名冊（被刪或換了裝置）就退回名冊。
   const [initialLocation] = useState(() => {
@@ -102,6 +102,9 @@ export default function CharacterSheet({ onOpenDice = null, onSubNavChange = nul
   useEffect(() => {
     writeJSON(STORAGE_KEY, roster);
   }, [roster]);
+
+  // 聯機：別人改了團裡的角色卡，畫面跟著換（不然畫面上的舊名冊下一次寫入會把別人的修改蓋回去）。
+  useEffect(() => subscribeRemote(STORAGE_KEY, (next) => setRoster(loadRoster(next))), []);
 
   // 開局名額的同團重複檢查（Playtest Materials 2026-10-01 p.4）——只有這一頁看得到整份名冊。
   //

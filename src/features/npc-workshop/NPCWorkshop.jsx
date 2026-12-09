@@ -107,7 +107,7 @@ import { SPECIES_THEMES } from './data/speciesThemes';
 import { buildNpcText } from './utils/npcTextExport';
 import { STORAGE_KEYS, LEGACY_KEYS } from '../../data/keys';
 import { ATTRIBUTE_COLORS } from '../character-sheet/data/sourcebookConfig';
-import { readJSON, writeJSON, readRaw, writeRaw, removeKey } from '../../data/store';
+import { readJSON, writeJSON, readRaw, writeRaw, removeKey, subscribeRemote } from '../../data/store';
 
 // 以下 8 個元件與 1 份卡片配色表已抽到獨立檔案（2026-10-16 拆檔第一批）。
 import CopyButton from './components/CopyButton';
@@ -173,6 +173,11 @@ export default function App({
   });
 
   useEffect(() => { writeJSON(STORAGE_KEYS.npcLibrary, library); }, [library]);
+
+  // 聯機：GM 在別台裝置改了 NPC 名冊，這裡跟著換。
+  useEffect(() => subscribeRemote(STORAGE_KEYS.npcLibrary, (next) => {
+    setLibrary(Array.isArray(next) ? next.filter((n) => n && typeof n === 'object' && !Array.isArray(n)).map(migrateNpcState) : []);
+  }), []);
 
   const [isMobile, setIsMobile] = useState(window.innerWidth < 768);
   useEffect(() => {

@@ -133,7 +133,8 @@ section('A. 鍵註冊表完整性');
   //   - `npcCardTheme`：舊鍵是 `fabula-npc-card-theme`（世代 1）
   //   - `npcDraft`（2026-10-22 新增）：全新寫入端，沒有任何前身
   //   - `encounterGroups`（2026-12-08 新增）：全新寫入端，沒有任何前身
-  check('世代 2 舊鍵與權威鍵一對一對應', GEN2_LEGACY.length, values.length - 3);
+  //   - `cloudSession`／`cloudShadow`／`cloudStash`（2026-12-09 聯機新增）：全新寫入端，沒有任何前身
+  check('世代 2 舊鍵與權威鍵一對一對應', GEN2_LEGACY.length, values.length - 6);
 
   // 每一個「由舊鍵更名而來」的權威鍵都必須有對應的舊鍵可遷移（否則更名等於直接刪資料）。
   // `npcDraft` 不在此列：它是 2026-10-22 新增的鍵，不是任何舊鍵的新名字。
@@ -146,8 +147,9 @@ section('A. 鍵註冊表完整性');
     STORAGE_KEYS.characterTheme,
     STORAGE_KEYS.npcCardTheme,
   ];
-  // 扣掉兩個全新寫入端：npcDraft、encounterGroups（2026-12-08）。
-  check('7 個由更名而來的權威鍵全部列入遷移計畫', CANONICAL_WITH_LEGACY.length, values.length - 2);
+  // 扣掉五個全新寫入端：npcDraft、encounterGroups（2026-12-08）、cloudSession／cloudShadow／cloudStash（2026-12-09）。
+  check('7 個由更名而來的權威鍵全部列入遷移計畫', CANONICAL_WITH_LEGACY.length, values.length - 5);
+  check('聯機三鍵都沒有舊鍵（全新寫入端）', [STORAGE_KEYS.cloudSession, STORAGE_KEYS.cloudShadow, STORAGE_KEYS.cloudStash].some((k) => CANONICAL_WITH_LEGACY.includes(k)), false);
   check('npcDraft 沒有任何舊鍵（全新寫入端）', CANONICAL_WITH_LEGACY.includes(STORAGE_KEYS.npcDraft), false);
   check('NPC 卡片配色舊鍵（世代 2）', LEGACY_KEYS.npcCardThemeLegacy, 'fabula-npc-card-theme');
   check('NPC 卡片配色舊鍵（世代 1）', LEGACY_KEYS.npcCardThemeV1, 'fabula-npc-theme');
