@@ -3,7 +3,6 @@ import {
   GiDragonHead,
   GiVisoredHelm,
   GiSwordClash,
-  GiPocketWatch,
   GiRollingDices,
   GiSoundOn,
   GiSoundOff
@@ -54,8 +53,9 @@ export default function BookCoverHub({ onSelectChapter, onOpenDice, onBackup, on
   const CHAPTERS = [
     { id: 'character', title: '角色卡', desc: '建立角色、升級，跑團時記 HP／MP 和狀態。', icon: GiVisoredHelm },
     { id: 'workshop', title: 'NPC工坊', desc: 'GM 用：照官方步驟做出敵人和 NPC。', icon: GiDragonHead },
-    { id: 'combat', title: '戰鬥輪次', desc: 'GM 用：記錄每一輪誰行動、誰受傷、誰中了狀態。', icon: GiSwordClash },
-    { id: 'clocks', title: '命刻記錄', desc: 'GM 用：記錄情勢命刻的進度。', icon: GiPocketWatch }
+    { id: 'combat', title: '戰鬥輪次', desc: 'GM 用：記錄每一輪誰行動、誰受傷、誰中了狀態。', icon: GiSwordClash }
+    // 2026-12-09：「命刻記錄」整章下架（使用者裁定）。新命刻在角色卡「個人命刻」與戰鬥輪次「場景命刻」；
+    // 舊命刻資料仍留在瀏覽器並隨「備份全部」匯出，不刪。
   ];
 
   return (
@@ -177,7 +177,8 @@ export default function BookCoverHub({ onSelectChapter, onOpenDice, onBackup, on
           )}
 
           {/* 章節入口：不靠邊框分格，靠底色差與留白 */}
-          <div className="grid grid-cols-1 gap-3 md:grid-cols-2 md:gap-4">
+          {/* 2026-12-09：命刻記錄下架後剩三章，2×2 會在右下留一格空位；寬螢幕改三欄一排。 */}
+          <div className="grid grid-cols-1 gap-3 md:grid-cols-3 md:gap-4">
             {CHAPTERS.map((chap) => {
               const Icon = chap.icon;
               // F-008：綠點＝「可以放心用」（完整功能／可用），橘點＝「施工中」。

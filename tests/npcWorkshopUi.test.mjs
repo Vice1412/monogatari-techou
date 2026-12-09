@@ -357,7 +357,8 @@ const renderPlain = (props = {}) => renderToStaticMarkup(React.createElement(NPC
   ...props,
 }));
 
-const DRAFT_BANNER = '上次有一份沒存進檔案庫的草稿';
+// 2026-12-09：NPC 清單統一叫「NPC 名冊」（使用者裁定）。
+const DRAFT_BANNER = '上次有一份沒存進 NPC 名冊的草稿';
 const draftNpc = { ...createNewNPC(), name: '草稿測試體' };
 const draftKey = STORAGE_KEYS.npcDraft;
 

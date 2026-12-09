@@ -54,7 +54,7 @@
  */
 
 /** 章節 id（順序＝封面上由左至右，測試也用它當迴圈來源） */
-export const CHAPTER_IDS = ['workshop', 'character', 'combat', 'clocks'];
+export const CHAPTER_IDS = ['workshop', 'character', 'combat'];
 
 /**
  * 紙與墨。全部取自既有 hex（`scratch/ui-audit/hex_inventory.mjs` 可查），

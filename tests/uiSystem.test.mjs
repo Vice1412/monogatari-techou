@@ -295,8 +295,9 @@ for (const rel of SHELL_FILES) {
 console.log('\n[C2] 章節外框：一本書只有一種裝訂');
 
 check(
-  '四個章節共用同一張外框表',
-  CHAPTER_IDS.length === 4 && Object.keys(CHAPTER_THEMES).length === 4,
+  // 2026-12-09：「命刻記錄」章下架，章節從 4 個變 3 個；守的仍是「每章共用同一張外框」。
+  '三個章節共用同一張外框表',
+  CHAPTER_IDS.length === 3 && Object.keys(CHAPTER_THEMES).length === 3,
   '章節 ' + CHAPTER_IDS.length + ' 個、外框表 ' + Object.keys(CHAPTER_THEMES).length + ' 筆'
 );
 
@@ -360,15 +361,17 @@ check(
   `實際 ${count(coverSrc, 'data-chapter-card={chap.id}')} 處`
 );
 
-for (const id of ['character', 'workshop', 'combat', 'clocks']) {
+for (const id of ['character', 'workshop', 'combat']) {
   check(`章節資料存在：${id}`, coverSrc.includes(`id: '${id}'`));
 }
+// 2026-12-09：命刻記錄章下架（使用者裁定），封面不該再有那張卡。
+check('封面不再有命刻記錄卡', !coverSrc.includes("id: 'clocks'"));
 
 // 每張卡都要有說明文字：只有標題的卡片等於叫使用者猜裡面有什麼
 const descs = [...coverSrc.matchAll(/desc:\s*'([^']+)'/g)].map((m) => m[1]);
 check(
-  '四張卡都有說明文字（每則 ≥ 8 字）',
-  descs.length === 4 && descs.every((d) => d.length >= 8),
+  '三張卡都有說明文字（每則 ≥ 8 字）',
+  descs.length === 3 && descs.every((d) => d.length >= 8),
   `實際 ${descs.length} 則${descs.length ? `，最短 ${Math.min(...descs.map((d) => d.length))} 字` : ''}`
 );
 
@@ -4607,12 +4610,11 @@ check(
 );
 check('NPC工坊是完整功能，不攔', needsDevWarning('workshop') === false);
 check('戰鬥輪次仍在施工，要攔', needsDevWarning('combat') === true);
-check('命刻記錄仍在施工，要攔', needsDevWarning('clocks') === true);
 // 沒登記的章節一律當成施工中——寧可多攔一次，也不要讓半成品看起來像完成品。
 check('沒有登記的章節預設「施工中」（安全方向的預設）',
   needsDevWarning('brand-new-chapter') === true && chapterStatusOf('brand-new-chapter') === 'wip');
-check('四個章節都登記了狀態（新增章節不能靠預設值蒙混）',
-  ['character', 'workshop', 'combat', 'clocks'].every((id) => Boolean(CHAPTER_STATUS[id])),
+check('三個章節都登記了狀態（新增章節不能靠預設值蒙混）',
+  ['character', 'workshop', 'combat'].every((id) => Boolean(CHAPTER_STATUS[id])) && !('clocks' in CHAPTER_STATUS),
   `已登記：${Object.keys(CHAPTER_STATUS).join('、')}`);
 check('狀態標籤也只有一份（三種狀態各一個字）',
   Object.values(CHAPTER_STATUS_LABEL).length === 3,

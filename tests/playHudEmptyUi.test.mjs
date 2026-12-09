@@ -77,7 +77,10 @@ check('B5 有羈絆時仍顯示該條', countOf(bondFilled, '導師') >= 1, `${c
    ──────────────────────────────────────────────────────────────── */
 const clockEmpty = render(bare(), { initialTab: 'clocks' });
 check('C1 命刻空狀態有標題', countOf(clockEmpty, '還沒有個人命刻') === 1, `${countOf(clockEmpty, '還沒有個人命刻')} 次`);
-check('C2 命刻空狀態區分「個人」與「章節」命刻', countOf(clockEmpty, '命刻記錄') >= 1, `${countOf(clockEmpty, '命刻記錄')} 次`);
+// 2026-12-09：命刻記錄章下架，空狀態改指向戰鬥輪次的場景命刻；不變式仍是「區分個人與全隊命刻、並指路」。
+check('C2 命刻空狀態區分「個人」與「場景」命刻並指向戰鬥輪次',
+  countOf(clockEmpty, '全隊共用的場景命刻在「戰鬥輪次」') === 1 && countOf(clockEmpty, '命刻記錄') === 0,
+  `${countOf(clockEmpty, '戰鬥輪次')} 次`);
 
 const withClock = bare();
 withClock.clocks = [{ id: 'c1', title: '傷勢惡化', totalSegments: 6, filledSegments: 2 }];

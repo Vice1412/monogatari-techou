@@ -25,7 +25,7 @@ export default class ErrorBoundary extends React.Component {
   handleResetCache = () => {
     const ok = window.confirm(
       '此操作會清除「目前進行中的戰鬥」（輪次、參戰者、場景時鐘），'
-      + '角色卡與 NPC 檔案庫不受影響。\n\n建議先確認已完成匯出備份。要繼續嗎？'
+      + '角色卡與 NPC 名冊不受影響。\n\n建議先確認已完成匯出備份。要繼續嗎？'
     );
     if (!ok) return;
     try {

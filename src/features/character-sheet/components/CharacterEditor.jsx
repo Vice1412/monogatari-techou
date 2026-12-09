@@ -287,6 +287,8 @@ export default function CharacterEditor({
   // 導航列數「每步一個圓點」——分母不同卻長得像同一件事。現在全部從 `creation` 出來。
   const creation = deriveCreationState(character, rules);
   const { validation, checklist, checklistById, canLock } = creation;
+  // 有沒有「只是建議補、不擋完成創角」的步驟（左欄標「可補」）。
+  const hasOptionalSteps = checklist.some((s) => s.status === 'todo');
 
   // 英雄技能的前提（原書 p.232；開局名額見 Playtest Materials 2026-10-01 p.4）：
   // **不能選的原因要在選之前看見**，不是選完才被擋。判定與 `validateCharacter` 共用同一份。
@@ -996,7 +998,10 @@ export default function CharacterEditor({
               {locked
                 ? '身世、屬性和名字已鎖住；技能和裝備還能改。'
                 : canLock
-                  ? `${TABS.length} 個步驟都填好了，可以按「完成創角」。`
+                  // 2026-12-09：必填都好、但還有「可補」的步驟時，不能說「都填好了」——左欄明明還標著。
+                  ? (hasOptionalSteps
+                    ? '必填的都好了，可以按「完成創角」。標「可補」的之後再填也行。'
+                    : `${TABS.length} 個步驟都填好了，可以按「完成創角」。`)
                   // F-010：這裡以前只數「有 error 的步驟數」，跟左側自檢卡的「error 條數」
                   // 和導航列的圓點數都不一樣。現在兩個數字都講清楚自己在數什麼：
                   // 「必須修正」＝擋定稿的，「提醒」＝不擋但建議補的。
@@ -1080,7 +1085,7 @@ export default function CharacterEditor({
                   // 而且**每一步都說自己的數字**——這樣「5 個點」與「N 項」就不再是兩個世界的東西。
                   title={
                     quiet
-                      ? `第 ${t.id} 步：待填`
+                      ? (step.status === 'todo' ? `第 ${t.id} 步：可補（不影響完成創角）` : `第 ${t.id} 步：待填`)
                       : step.status === 'error'
                       ? `第 ${t.id} 步：${step.errorCount} 項必須修正${
                         step.issueCount > step.errorCount ? `、${step.issueCount - step.errorCount} 項提醒` : ''
@@ -1123,7 +1128,10 @@ export default function CharacterEditor({
                   {/* 狀態：完成打勾、必須修正紅點、提醒琥珀點。
                       顏色必須真的不一樣——原本兩個點都是深紅（#8c2d36／#a63d40），
                       畫面上分不出來，於是「哪個點擋定稿」變成要猜的事。 */}
-                  {quiet ? (
+                  {/* 2026-12-09：還沒按「完成創角」時，「待填」只給會擋完成的步驟；只是建議補的標「可補」。 */}
+                  {quiet && step.status === 'todo' ? (
+                    <span className={`text-t10 shrink-0 ${isTabActive ? 'text-white/80' : 'text-[#6b5a4b]'}`} data-testid={`step-optional-${t.id}`}>可補</span>
+                  ) : quiet ? (
                     <span className={`text-t10 shrink-0 ${isTabActive ? 'text-white/80' : 'text-[#6b5a4b]'}`} data-testid={`step-pending-${t.id}`}>待填</span>
                   ) : step.status === 'error' ? (
                     <span className="w-2 h-2 rounded-full bg-[#8c2d36] ring-2 ring-[#8c2d36]/30 shrink-0" aria-hidden="true" />

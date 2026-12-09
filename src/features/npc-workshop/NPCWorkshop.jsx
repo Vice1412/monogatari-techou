@@ -507,7 +507,7 @@ export default function App({
 
     if (activeMainTab !== 'library') {
       onSubNavChange({
-        label: '返回檔案庫',
+        label: '返回 NPC 名冊',
         subTitle: `編輯：${state?.name || DEFAULT_NPC_NAME}`,
         onBack: () => {
           handleSaveToLibrary();
@@ -577,7 +577,7 @@ export default function App({
               type="button"
               onClick={handleSaveToLibrary}
               className="text-[#fffdf9] px-3 py-1.5 rounded font-bold transition-all shadow-e1 text-xs flex items-center gap-1.5 cursor-pointer bg-[#8c3235] hover:bg-[#a63d40]"
-              title="儲存至 NPC 檔案庫 (Ctrl+S)"
+              title="儲存至 NPC 名冊 (Ctrl+S)"
             >
               <Save size={13} />
               <span>儲存</span>
@@ -684,7 +684,7 @@ export default function App({
             const migrated = migrateNpcState(parsed);
             setState(migrated);
             setActiveMainTab('build');
-            showToast(`已讀取「${migrated.name || 'NPC'}」——按右上「儲存」才會進檔案庫`, "success");
+            showToast(`已讀取「${migrated.name || 'NPC'}」——按右上「儲存」才會進 NPC 名冊`, "success");
           }
         } catch (err) {
           showToast("讀不懂這個檔案，請確認是從這裡匯出的 NPC 檔", "error");
@@ -2134,7 +2134,7 @@ export default function App({
         const loadedState = migrateNpcState(parsed);
         setState(loadedState);
         setActiveMainTab('build');
-        showToast(`已讀取「${loadedState.name || 'NPC'}」——按右上「儲存」才會進檔案庫`);
+        showToast(`已讀取「${loadedState.name || 'NPC'}」——按右上「儲存」才會進 NPC 名冊`);
       } catch (err) {
         showToast("讀不懂這個檔案，請確認是從這裡匯出的 NPC 檔", 'error');
       }
@@ -4819,7 +4819,7 @@ export default function App({
                 <div className="flex items-start gap-2 min-w-0">
                   <GiScrollUnfurled size={18} className="text-[#3c2415] shrink-0 mt-0.5" />
                   <p className="text-xs text-[#3c2415] leading-relaxed">
-                    <strong className="font-black">上次有一份沒存進檔案庫的草稿</strong>
+                    <strong className="font-black">上次有一份沒存進 NPC 名冊的草稿</strong>
                     <span className="text-[#6b5a4b]">　「{draftOffer.npc?.name || '未命名 NPC'}」</span>
                   </p>
                 </div>
@@ -4930,7 +4930,7 @@ export default function App({
                   />
                   <span
                     className="bg-white hover:bg-[#f4ebd9] text-[#3c2415] border border-[#d6c7ab] px-3.5 py-2 rounded font-bold flex items-center gap-1.5 transition-all justify-center text-xs cursor-pointer"
-                    title="匯入單張 NPC 的 JSON 檔案（載入後還要按「儲存」才會進檔案庫）"
+                    title="匯入單張 NPC 的 JSON 檔案（載入後還要按「儲存」才會進 NPC 名冊）"
                   >
                     <Upload className="w-3.5 h-3.5 text-[#3c2415]" />
                     <span>匯入單張 NPC</span>

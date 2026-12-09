@@ -10,8 +10,7 @@ import {
   findClock,
   fullClocks,
   setClockSegments,
-  addClockSegments,
-  copyClockToCharacter
+  addClockSegments
 } from '../src/features/character-sheet/utils/fateClocks.js';
 
 let pass = 0;
@@ -84,19 +83,6 @@ const sameSet = setClockSegments(baseHero, 'clk_a', 2);
 check('T7 setClockSegments 同值不變不寫重複履歷',
   sameSet === baseHero && sameSet.log.length === 0,
   'log=0');
-
-// 6. copyClockToCharacter 重新產生 id、不覆蓋既有命刻並寫履歷
-const copySource = { id: 'clk_a', title: '舊全域陰謀', totalSegments: 8, filledSegments: 3, theme: 'purple', type: 'line' };
-const copyRes = copyClockToCharacter(baseHero, copySource);
-check('T8 copyClockToCharacter 重新產生不撞號 id、保留原 clk_a 並寫入 kind=clock 履歷',
-  copyRes.ok
-  && copyRes.character.clocks.length === 3
-  && copyRes.clock.id !== 'clk_a'
-  && copyRes.character.clocks[0].id === 'clk_a'
-  && copyRes.clock.title === '舊全域陰謀'
-  && copyRes.clock.filledSegments === 3
-  && copyRes.character.log[0].kind === 'clock',
-  `newId=${copyRes.clock?.id}`);
 
 // 7. normalizeClock 對非法輸入安全回傳 null
 check('T9 normalizeClock 非法輸入回 null',

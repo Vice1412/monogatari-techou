@@ -3,8 +3,7 @@ import {
   GiRollingDices,
   GiDragonHead,
   GiVisoredHelm,
-  GiSwordClash,
-  GiPocketWatch
+  GiSwordClash
 } from 'react-icons/gi';
 import BookCoverHub from './components/book/BookCoverHub';
 import { needsDevWarning } from './components/book/chapterStatus';
@@ -41,13 +40,11 @@ const CHAPTER_LOADERS = {
   workshop: () => import('./features/npc-workshop/NPCWorkshop'),
   character: () => import('./features/character-sheet/CharacterSheet'),
   combat: () => import('./features/combat-tracker/CombatTracker'),
-  clocks: () => import('./features/clocks/FateClockPage'),
 };
 
 const NPCWorkshop = lazy(CHAPTER_LOADERS.workshop);
 const CharacterSheet = lazy(CHAPTER_LOADERS.character);
 const CombatTracker = lazy(CHAPTER_LOADERS.combat);
-const FateClockPage = lazy(CHAPTER_LOADERS.clocks);
 
 /**
  * 章節載入中的過場。
@@ -74,12 +71,6 @@ const CHAPTER_METAS = {
     title: '戰鬥輪次',
     subtitle: '管理遭遇戰動態輪次與各參戰者狀態',
     icon: GiSwordClash,
-  },
-  clocks: {
-    id: 'clocks',
-    title: '命刻記錄',
-    subtitle: '管理情勢命刻、進度時鐘與場景危機',
-    icon: GiPocketWatch,
   }
 };
 
@@ -227,7 +218,7 @@ export default function App() {
 
   // Full site restore
   const RESTORE_LABELS = {
-    npcLibrary: 'NPC 檔案庫',
+    npcLibrary: 'NPC 名冊',
     characterRoster: '角色名冊',
     activeCombat: '戰鬥房間',
     fateClocks: '命刻記錄',
@@ -382,7 +373,6 @@ export default function App() {
                   />
                 )}
                 {activeChapter === 'combat' && <CombatTracker />}
-                {activeChapter === 'clocks' && <FateClockPage />}
               </main>
 
               {/* Dedicated Feature Footer */}

@@ -24,7 +24,6 @@ const CHAPTER_OVERLAY_THEMES = {
   workshop: OVERLAY_PAPER,
   character: OVERLAY_PAPER,
   combat: OVERLAY_PAPER,
-  clocks: OVERLAY_PAPER,
 };
 
 export default function BookPageFlipOverlay({ direction, targetChapter, onAnimationEnd }) {

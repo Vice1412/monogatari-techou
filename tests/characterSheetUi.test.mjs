@@ -1972,9 +1972,44 @@ check('未檢查：畫面上不出現「必須修正」', quietHtml.includes('�
 check('未檢查：沒有紅點也沒有琥珀點',
   [quietHtml.includes('bg-[#8c2d36] ring-2'), quietHtml.includes('w-2 h-2 rounded-full bg-[#9c4d16]')], [false, false]);
 check('未檢查：狀態卡教下一步', quietHtml.includes('照左邊的步驟往下填。填完按「完成創角」，會幫你檢查有沒有漏。'), true);
-check('未檢查：未完成的步驟標「待填」，已完成的不標',
+// 2026-12-09：「待填」拆成兩種——會擋完成的標「待填」，只是建議補的標「可補」，已完成的都不標。
+check('未檢查：擋完成的步驟標「待填」，已完成的不標',
   [1, 2, 3, 4, 5, 6].map((id) => testIdAnyTag(quietHtml, `step-pending-${id}`) !== null),
-  [1, 2, 3, 4, 5, 6].map((id) => emptyState.checklistById.get(id).status !== 'done'));
+  [1, 2, 3, 4, 5, 6].map((id) => emptyState.checklistById.get(id).status === 'error'));
+check('未檢查：只是建議補的步驟標「可補」',
+  [1, 2, 3, 4, 5, 6].map((id) => testIdAnyTag(quietHtml, `step-optional-${id}`) !== null),
+  [1, 2, 3, 4, 5, 6].map((id) => emptyState.checklistById.get(id).status === 'todo'));
+// 2026-12-09：套用經典搭配後身分／名字還空著——可以完成創角，但左欄有「可補」，上方提示不能說「都填好了」。
+const OPTIONAL_LEFT = { ...FILLED, identity: '', origin: '', theme: '', gender: '', background: '' };
+const optionalState = deriveCreationState({ ...createNewCharacter(OPTIONAL_LEFT) }, resolveCreationRules({}));
+const optionalHtml = renderEditorFull(1, OPTIONAL_LEFT, null, false);
+check('可補情境成立：可以完成創角，且至少一步只是建議補',
+  [optionalState.canLock, optionalState.checklist.some((s) => s.status === 'todo')], [true, true]);
+check('必填都好但有可補：上方提示改說「必填的都好了」，不說「都填好了」',
+  [optionalHtml.includes('必填的都好了，可以按「完成創角」。標「可補」的之後再填也行。'),
+    optionalHtml.includes('個步驟都填好了')],
+  [true, false]);
+check('必填都好但有可補：左欄沒有任何「待填」，可補的步驟標「可補」',
+  [[1, 2, 3, 4, 5, 6].some((id) => testIdAnyTag(optionalHtml, `step-pending-${id}`) !== null),
+    testIdAnyTag(optionalHtml, 'step-optional-1') !== null],
+  [false, true]);
+// FILLED 其實還有兩條提醒（職業等級和 4≠5、骰組不是官方陣列），所以另做一張真的六步全完成的卡。
+const ALL_DONE = {
+  ...FILLED,
+  classes: [
+    // 不用元素師：元素魔法帶「選咒語」子項，沒選完會是提醒。
+    { className: '守護者', level: 3, skills: [{ name: '保鏢', sl: 1 }, { name: '防守掌握', sl: 2 }] },
+    { className: '暗黑之刃', level: 2, skills: [{ name: '暗影突襲', sl: 2 }] }
+  ],
+  attributes: { dex: 8, ins: 6, mig: 10, wlp: 8 }
+};
+const allDoneState = deriveCreationState({ ...createNewCharacter(ALL_DONE) }, resolveCreationRules({}));
+check('全部填好情境成立：六步都是「已完成」',
+  allDoneState.checklist.map((s) => s.status), ['done', 'done', 'done', 'done', 'done', 'done']);
+check('全部填好：上方提示仍是「N 個步驟都填好了」，沒有「可補」',
+  [renderEditorFull(1, ALL_DONE, null, false).includes('個步驟都填好了，可以按「完成創角」。'),
+    renderEditorFull(1, ALL_DONE, null, false).includes('>可補<')],
+  [true, false]);
 check('未檢查：手機步驟選單不標 △／✕', [/<option[^>]*>[^<]*△/.test(quietHtml), /<option[^>]*>[^<]*✕/.test(quietHtml)], [false, false]);
 check('已檢查：手機步驟選單標出有問題的步驟', /<option[^>]*>[^<]*(△|✕)/.test(emptyHtml), true);
 check('未檢查：第 2 步的導引跟著開卡規則走', quietHtml.includes('選 2~3 個職業，分配 5 級'), true);

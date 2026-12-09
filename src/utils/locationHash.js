@@ -9,9 +9,10 @@
 //   #/character                 角色名冊
 //   #/character/play/<id>       某角色的跑團面板
 //   #/character/editor/<id>     某角色的構築與成長
-//   #/workshop  #/combat  #/clocks
+//   #/workshop  #/combat
+// （舊網址 #/clocks 在 2026-12-09 命刻記錄章下架後會落回封面。）
 
-export const CHAPTER_IDS = ['character', 'workshop', 'combat', 'clocks'];
+export const CHAPTER_IDS = ['character', 'workshop', 'combat'];
 const CHARACTER_VIEWS = ['play', 'editor'];
 
 const EMPTY = Object.freeze({ chapter: null, view: 'roster', charId: null });

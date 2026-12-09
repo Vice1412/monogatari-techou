@@ -25,9 +25,11 @@ check('空字串是封面', same(parseLocationHash(''), { chapter: null, view: '
 check('只有 # 是封面', parseLocationHash('#').chapter === null);
 check('未知卷退回封面', parseLocationHash('#/nope').chapter === null);
 check('非字串不炸', parseLocationHash(undefined).chapter === null);
-for (const ch of ['character', 'workshop', 'combat', 'clocks']) {
+for (const ch of ['character', 'workshop', 'combat']) {
   check(`#/${ch} 解析成 ${ch}`, parseLocationHash(`#/${ch}`).chapter === ch);
 }
+// 2026-12-09：命刻記錄章下架，舊書籤 #/clocks 要落回封面，不能卡在一個不存在的章節。
+check('舊網址 #/clocks 退回封面', parseLocationHash('#/clocks').chapter === null);
 check('跑團面板', same(parseLocationHash('#/character/play/abc'), { chapter: 'character', view: 'play', charId: 'abc' }));
 check('構築與成長', same(parseLocationHash('#/character/editor/abc'), { chapter: 'character', view: 'editor', charId: 'abc' }));
 check('未知角色畫面退回名冊', same(parseLocationHash('#/character/hack/abc'), { chapter: 'character', view: 'roster', charId: null }));

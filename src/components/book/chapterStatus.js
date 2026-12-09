@@ -19,8 +19,7 @@
 export const CHAPTER_STATUS = Object.freeze({
   character: 'usable',
   workshop: 'complete',
-  combat: 'wip',
-  clocks: 'wip'
+  combat: 'wip'
 });
 
 export const CHAPTER_STATUS_LABEL = Object.freeze({
