@@ -753,7 +753,7 @@ export default function CombatTracker({
         </div>
 
         {/* 2026-12-09（使用者確認用字）：頭像列，一眼看出這一輪誰還沒動。 */}
-        <CombatTurnStrip combatants={combatants} />
+        <CombatTurnStrip combatants={combatants} onRevealCard={() => setMobileSideTab('all')} />
 
         {/* 戰場規則開關抽屜 */}
         {isRulesOpen && (

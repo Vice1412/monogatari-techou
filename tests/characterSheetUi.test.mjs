@@ -240,7 +240,11 @@ const previewOpeners = (editorCode.match(/setIsCardPreviewModalOpen\(true\)/g) |
 // 2026-12-08：定稿後的「下一步」引導（CreationDoneGuide）也是一個入口，它的按鈕標籤
 // 「卡片預覽與列印」寫在自己的檔案裡，所以標籤也要一起數；規則不變——入口數 ≤ 標籤數。
 const doneGuideCode = fs.readFileSync('src/features/character-sheet/components/CreationDoneGuide.jsx', 'utf8');
-const previewLabelCount = (editorCode.match(/預覽與列印/g) || []).length + (doneGuideCode.match(/預覽與列印/g) || []).length;
+// 2026-12-09：CreationDoneGuide 在編輯器裡掛兩處（桌面左欄、手機頂部條），每掛一處就是一個入口，
+// 它的標籤也跟著出現一次——所以引導裡的標籤數要乘上掛載次數。
+const doneGuideMounts = (editorCode.match(/<CreationDoneGuide/g) || []).length;
+const previewLabelCount = (editorCode.match(/預覽與列印/g) || []).length
+  + (doneGuideCode.match(/預覽與列印/g) || []).length * doneGuideMounts;
 check('開卡片預覽的入口不只一個（三處）', previewOpeners >= 3, true);
 check('每個入口都用同一個標籤「預覽與列印」', previewLabelCount >= previewOpeners, true);
 check('沒有殘留的舊標籤（查看當前角色卡／查看角色卡／進入跑團卡）',
@@ -1930,8 +1934,13 @@ check('只有提醒的步驟，title 明說「不影響完成創角」',
 // 修法不是拿掉它（先去看看面板是合理需求），是讓它改名。
 // 2026-12-08：頁尾那顆改叫「先看看跑團畫面（還沒完成創角）」（GM 審過的字）。
 // 它含「完成創角」四字但是否定句，所以不變式改成：**以「完成創角」開頭**的按鈕只有定稿那一顆。
-check('按鈕可見文字裡，以「完成創角」開頭的只有一顆（定稿那一顆）',
-  buttonTexts(emptyTab6).filter((t) => t.startsWith('完成創角')).length, 1);
+// 2026-12-09：手機上原本按不到定稿鈕（只在桌面左欄），所以手機頂部條多了一顆同行為的
+// `lock-character-mobile`——兩顆各管一種螢幕，同一時間只看得到一顆。不變式改成：
+// 以「完成創角」開頭的按鈕只有定稿鈕（桌面一顆＋手機一顆），頁尾那顆仍不算。
+check('按鈕可見文字裡，以「完成創角」開頭的只有定稿鈕（桌面＋手機各一顆）',
+  [buttonTexts(emptyTab6).filter((t) => t.startsWith('完成創角')).length,
+    testIdButtonText(emptyTab6, 'lock-character-mobile')],
+  [2, '完成創角']);
 check('頁尾那顆改名為「先看看跑團畫面（還沒完成創角）」',
   testIdButtonText(emptyTab6, 'enter-play-preview'), '先看看跑團畫面（還沒完成創角）');
 // 閘門（2026-12-08 改）：定稿鈕不再停用——有缺漏時按下去是「請系統檢查」，不會定稿。

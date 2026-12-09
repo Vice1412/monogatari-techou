@@ -58,13 +58,21 @@ function Avatar({ combatant, onJump }) {
   );
 }
 
-export default function CombatTurnStrip({ combatants = [] }) {
+/**
+ * `onRevealCard(id)`：點頭像前先讓那張卡看得見。手機上戰鬥輪次可以只看一邊陣營
+ * （另一邊是 `hidden`），點到被藏起來那邊的頭像時，捲動找不到東西，看起來像沒反應。
+ * 呼叫端在這裡把分頁切回「全部」，下一個畫面再捲過去。
+ */
+export default function CombatTurnStrip({ combatants = [], onRevealCard }) {
   if (combatants.length === 0) return null;
   const players = combatants.filter(isPlayerSideCombatant);
   const enemies = combatants.filter((c) => !isPlayerSideCombatant(c));
   const jump = (id) => {
     if (typeof document === 'undefined') return;
-    document.querySelector(`[data-testid="combatant-card-${id}"]`)?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    onRevealCard?.(id);
+    setTimeout(() => {
+      document.querySelector(`[data-testid="combatant-card-${id}"]`)?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }, 30);
   };
   const side = (label, list, tone, testId) => (
     <div data-testid={testId} className="flex items-center gap-2 min-w-0 flex-wrap">

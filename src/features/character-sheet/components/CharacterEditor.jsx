@@ -1353,6 +1353,47 @@ export default function CharacterEditor({
               })}
             </select>
           </div>
+
+          {/* 2026-12-09 修「手機上按不到完成創角」：定稿卡只在桌面左欄（md 以上）出現，
+              手機上完全沒有「完成創角／改回創角中」，於是手機玩家永遠完成不了創角、也看不到「開始跑團」。
+              這裡給手機一列同樣的狀態＋按鈕＋印章，用字與行為都與桌面那顆相同（同一個 onClick）。 */}
+          <div className="flex items-center gap-2 pt-2 border-t" style={{ borderColor: theme.border }}>
+            <GameIcon name="GiPadlock" size={13} style={{ color: locked ? theme.accent : theme.textMuted }} />
+            <span className="text-t12 font-black shrink-0" style={{ color: theme.textDark }}>
+              {locked ? '已完成創角' : '創角中'}
+            </span>
+            {locked && (
+              <InkStamp
+                testId="editor-locked-stamp-mobile"
+                text="創角完成"
+                size="sm"
+                rotate={-10}
+                animate={showDoneGuide}
+              />
+            )}
+            <button
+              type="button"
+              data-testid="lock-character-mobile"
+              onClick={locked ? handleUnlock : handleLockClick}
+              className="ml-auto shrink-0 text-t12 font-bold px-3 py-1.5 rounded border flex items-center gap-1.5 cursor-pointer"
+              style={{
+                backgroundColor: locked ? theme.cardBg : (canLock ? '#a63d40' : theme.subpanelBg),
+                borderColor: locked ? theme.border : (canLock ? '#8c3235' : theme.border),
+                color: locked ? theme.textDark : (canLock ? '#fffdf9' : theme.textDark)
+              }}
+              title={locked ? '改回創角中，會重新開放身世、屬性和名字' : creation.lockHint}
+            >
+              <GiPadlock className="w-3.5 h-3.5" />
+              {locked ? '改回創角中' : '完成創角'}
+            </button>
+          </div>
+          {locked && showDoneGuide && (
+            <CreationDoneGuide
+              theme={theme}
+              onEnterPlayMode={onEnterPlayMode}
+              onOpenPreview={() => setIsCardPreviewModalOpen(true)}
+            />
+          )}
         </div>
 
         {/* ==================== 主編輯區域 (Right Main Canvas) ==================== */}

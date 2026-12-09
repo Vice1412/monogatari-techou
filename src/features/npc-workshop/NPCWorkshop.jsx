@@ -572,11 +572,11 @@ export default function App({
               </button>
             )}
 
-            {/* 儲存按鈕 */}
+            {/* 儲存按鈕（2026-12-09：手機標頭擠時「儲存」會被拆成兩行，固定不換行、不被壓縮） */}
             <button
               type="button"
               onClick={handleSaveToLibrary}
-              className="text-[#fffdf9] px-3 py-1.5 rounded font-bold transition-all shadow-e1 text-xs flex items-center gap-1.5 cursor-pointer bg-[#8c3235] hover:bg-[#a63d40]"
+              className="text-[#fffdf9] px-3 py-1.5 rounded font-bold whitespace-nowrap shrink-0 transition-all shadow-e1 text-xs flex items-center gap-1.5 cursor-pointer bg-[#8c3235] hover:bg-[#a63d40]"
               title="儲存至 NPC 名冊 (Ctrl+S)"
             >
               <Save size={13} />
@@ -2748,13 +2748,15 @@ export default function App({
               })}
             </div>
 
-            {/* 寬版左右分欄定位展示卡（左標誌＋右敘述與起始體質，保留左右滑動與外側箭頭切換） */}
+            {/* 寬版左右分欄定位展示卡（左標誌＋右敘述與起始體質，保留左右滑動與外側箭頭切換）
+                2026-12-09：手機寬度（< 640）隱藏兩側箭頭。實測 375 寬時兩顆箭頭吃掉約 100px，
+                卡片只剩 229px，內容溢出 27px 被切掉；上排六顆定位鈕與左右滑動都還能切換。 */}
             <div className="flex items-center gap-2.5 sm:gap-3 w-full">
               <button
                 type="button"
                 onClick={() => handleMove(-1)}
                 aria-label="上一個定位"
-                className="p-2.5 rounded-full bg-[#fffdf9] border border-[#d6c7ab] text-[#3c2415] hover:bg-[#f4ebd9] hover:border-[#3c2415] transition-colors shrink-0 cursor-pointer"
+                className="hidden sm:inline-flex p-2.5 rounded-full bg-[#fffdf9] border border-[#d6c7ab] text-[#3c2415] hover:bg-[#f4ebd9] hover:border-[#3c2415] transition-colors shrink-0 cursor-pointer"
               >
                 <ChevronLeft size={22} strokeWidth={2.5} />
               </button>
@@ -2843,7 +2845,7 @@ export default function App({
                 type="button"
                 onClick={() => handleMove(1)}
                 aria-label="下一個定位"
-                className="p-2.5 rounded-full bg-[#fffdf9] border border-[#d6c7ab] text-[#3c2415] hover:bg-[#f4ebd9] hover:border-[#3c2415] transition-colors shrink-0 cursor-pointer"
+                className="hidden sm:inline-flex p-2.5 rounded-full bg-[#fffdf9] border border-[#d6c7ab] text-[#3c2415] hover:bg-[#f4ebd9] hover:border-[#3c2415] transition-colors shrink-0 cursor-pointer"
               >
                 <ChevronRight size={22} strokeWidth={2.5} />
               </button>
@@ -5066,12 +5068,13 @@ export default function App({
                           </div>
                         </div>
 
+                        {/* 2026-12-09：手機寬度下「編輯／預覽」會被擠成一字一行（編／輯），按鈕字不換行，整顆換到下一列。 */}
                         <div className="mt-auto flex flex-wrap gap-1.5">
-                          <button onClick={() => { setState(npc); setActiveMainTab('build'); }} className="flex-1 bg-[#f4ebd9] hover:bg-[#e8dcc4] text-[#3c2415] py-1.5 px-2 rounded text-xs font-bold flex justify-center items-center gap-1 transition-colors border border-[#d6c7ab] cursor-pointer"><Edit3 size={13} /> 編輯</button>
-                          <button onClick={() => { setState(npc); setActiveMainTab('preview'); }} className="flex-1 bg-[#f4ebd9] hover:bg-[#e8dcc4] text-[#3c2415] py-1.5 px-2 rounded text-xs font-bold flex justify-center items-center gap-1 transition-colors border border-[#d6c7ab] cursor-pointer"><Eye size={13} /> 預覽</button>
-                          <button onClick={() => handleDuplicateNpc(npc)} className="bg-[#f4ebd9] hover:bg-[#e8dcc4] text-[#3c2415] px-2.5 py-1.5 rounded text-xs font-bold flex justify-center items-center gap-1 transition-colors border border-[#d6c7ab] cursor-pointer" title={`複製「${npc.name || DEFAULT_NPC_NAME}」`} aria-label={`複製「${npc.name || DEFAULT_NPC_NAME}」`}><Copy size={13} /> 複製</button>
+                          <button onClick={() => { setState(npc); setActiveMainTab('build'); }} className="flex-1 bg-[#f4ebd9] hover:bg-[#e8dcc4] text-[#3c2415] py-1.5 px-2 rounded text-xs font-bold whitespace-nowrap flex justify-center items-center gap-1 transition-colors border border-[#d6c7ab] cursor-pointer"><Edit3 size={13} /> 編輯</button>
+                          <button onClick={() => { setState(npc); setActiveMainTab('preview'); }} className="flex-1 bg-[#f4ebd9] hover:bg-[#e8dcc4] text-[#3c2415] py-1.5 px-2 rounded text-xs font-bold whitespace-nowrap flex justify-center items-center gap-1 transition-colors border border-[#d6c7ab] cursor-pointer"><Eye size={13} /> 預覽</button>
+                          <button onClick={() => handleDuplicateNpc(npc)} className="bg-[#f4ebd9] hover:bg-[#e8dcc4] text-[#3c2415] px-2.5 py-1.5 rounded text-xs font-bold whitespace-nowrap flex justify-center items-center gap-1 transition-colors border border-[#d6c7ab] cursor-pointer" title={`複製「${npc.name || DEFAULT_NPC_NAME}」`} aria-label={`複製「${npc.name || DEFAULT_NPC_NAME}」`}><Copy size={13} /> 複製</button>
                           <button onClick={() => handleExportJSON(npc)} className="bg-[#f4ebd9] hover:bg-[#e8dcc4] text-[#3c2415] px-2.5 py-1.5 rounded transition-colors border border-[#d6c7ab] flex justify-center items-center cursor-pointer" title={`匯出「${npc.name || DEFAULT_NPC_NAME}」的 JSON 存檔`} aria-label={`匯出「${npc.name || DEFAULT_NPC_NAME}」的 JSON 存檔`}><Download size={14} /></button>
-                          <button onClick={() => handleSendToCombat(npc)} className="bg-[#f4ebd9] hover:bg-[#e8dcc4] text-[#8c2d36] px-2.5 py-1.5 rounded text-xs font-bold flex justify-center items-center gap-1 transition-colors border border-[#8c2d36]/50 cursor-pointer" title="加入戰鬥輪次"><GiCrossedSwords size={13} /> 入戰</button>
+                          <button onClick={() => handleSendToCombat(npc)} className="bg-[#f4ebd9] hover:bg-[#e8dcc4] text-[#8c2d36] px-2.5 py-1.5 rounded text-xs font-bold whitespace-nowrap flex justify-center items-center gap-1 transition-colors border border-[#8c2d36]/50 cursor-pointer" title="加入戰鬥輪次"><GiCrossedSwords size={13} /> 入戰</button>
                           <button onClick={() => {
                             if (window.confirm(`刪除「${npc.name || DEFAULT_NPC_NAME}」？刪了就救不回來。`)) {
                               setLibrary(prev => {
