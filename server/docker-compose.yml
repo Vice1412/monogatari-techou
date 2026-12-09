@@ -1,0 +1,35 @@
+# 《物語手帳》聯機後端
+# 只綁本機回環位址：外部一律經 Cloudflare Tunnel 進來，不直接開放連接埠。
+services:
+  pocketbase:
+    build: .
+    container_name: monogatari-techou-pb
+    restart: unless-stopped
+    # 以主機上擁有資料目錄的使用者身份執行，掛進來的資料目錄才寫得進去
+    user: "${TECHOU_UID:-1000}:${TECHOU_GID:-1000}"
+    ports:
+      - "127.0.0.1:${TECHOU_PORT:-8097}:8090"
+    environment:
+      # 建團需要的 GM 金鑰；放在同目錄 .env（不進版控）
+      TECHOU_GM_KEY: ${TECHOU_GM_KEY:?請在 .env 設定 TECHOU_GM_KEY}
+      TECHOU_ORIGINS: ${TECHOU_ORIGINS:-https://vice1412.github.io}
+      GOMEMLIMIT: 256MiB
+    volumes:
+      - ${TECHOU_DATA_DIR:-./pb_data}:/pb/pb_data
+    networks:
+      - techou
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8090/api/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+
+# 固定網段：主機經連接埠映射連進容器時，來源 IP 會是這個網段的閘道（10.197.97.1）。
+# 管理員登入白名單只放 127.0.0.1 與這個閘道 = 只有 NAS 本機（或 SSH 轉發）能登入管理後台，
+# 經 Cloudflare 進來的請求帶 CF-Connecting-IP，會被判定為公網 IP 而拒絕。
+networks:
+  techou:
+    ipam:
+      config:
+        - subnet: 10.197.97.0/24
+          gateway: 10.197.97.1
