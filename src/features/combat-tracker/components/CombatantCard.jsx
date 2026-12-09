@@ -34,7 +34,8 @@ const AFFLICTION_TONES = {
   poisoned: 'border-signal-ok text-[#1e4b39] bg-signal-ok/10',
 };
 
-const DEFEATED_LABELS = {
+// 2026-12-09：匯出給戰鬥輪次頭像列（CombatTurnStrip）共用，退場用字只定義在這裡。
+export const DEFEATED_LABELS = {
   surrendered: '投降退場',
   sacrificed: '英雄犧牲',
   escaped: '已撤離戰場',

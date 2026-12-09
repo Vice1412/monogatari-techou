@@ -41,6 +41,8 @@ import React from 'react';
  * @param {boolean}  [props.dense]  窄欄用（托盤、側欄）：留白與圖示縮一級，文法四件不變
  * @param {string}   [props.minHeight]  例如 `'260px'`；有值時垂直置中
  * @param {string}   [props.className]  追加樣式（外距、欄寬）
+ * @param {string}   [props.narration]  選用：標題上方一句帶冒險味的旁白（2026-12-09，只用在三章「第一次打開」的空畫面）
+ * @param {boolean}  [props.hero]  選用：圖示放大一倍，搭配旁白用
  */
 
 const TONES = {
@@ -53,6 +55,8 @@ const TONES = {
 // 沒有這個開關的話，窄欄會逼呼叫端自己手抄一份小號空狀態，於是語法又開始分岔。
 const DENSITY = {
   normal: { pad: 'px-6 py-8', icon: 'w-9 h-9', title: 'mt-2.5 text-t14' },
+  // 2026-12-09：章節第一次打開時的空畫面（名冊、NPC 名冊、戰場）用大一號的圖示。
+  hero: { pad: 'px-6 py-10', icon: 'w-16 h-16', title: 'mt-1.5 text-t14' },
   dense: { pad: 'px-3 py-4', icon: 'w-6 h-6', title: 'mt-2 text-t12' },
 };
 
@@ -66,8 +70,10 @@ export default function EmptyState({
   dense = false,
   minHeight,
   className = '',
+  narration,
+  hero = false,
 }) {
-  const d = DENSITY[dense ? 'dense' : 'normal'];
+  const d = DENSITY[dense ? 'dense' : hero ? 'hero' : 'normal'];
   return (
     <div
       data-empty-state={kind}
@@ -75,6 +81,9 @@ export default function EmptyState({
       className={`text-center ${d.pad} rounded border border-[#d6c7ab] border-dashed flex flex-col items-center justify-center ${TONES[tone] || TONES.paper} ${className}`}
     >
       {Icon ? <Icon className={`${d.icon} text-[#6b5a4b]`} aria-hidden="true" /> : null}
+      {narration ? (
+        <p data-testid="empty-narration" className="mt-3 font-serif text-t16 text-[#3c2415] tracking-wide">{narration}</p>
+      ) : null}
       <p className={`${d.title} font-bold text-[#2c221e] tracking-wide`}>{title}</p>
       <p className="mt-1 text-[#6b5a4b] text-t12 leading-relaxed max-w-xl">{teach}</p>
       {action ? (

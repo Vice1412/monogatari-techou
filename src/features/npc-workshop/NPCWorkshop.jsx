@@ -4961,8 +4961,10 @@ export default function App({
                  - 文案改掉「點擊右上方按鈕」：那顆按鈕在空狀態時已經不顯示了，
                    留著會指到不存在的東西。 */
               <div className="flex-1 min-h-[260px] text-center px-6 py-12 bg-[#fffdf9] rounded border border-[#d6c7ab] border-dashed flex flex-col items-center justify-center">
-                <GiDragonHead className="w-14 h-14 text-[#7c6a58]" />
-                <p className="mt-4 text-[#3c2415] font-bold tracking-widest text-t20">還沒有 NPC</p>
+                {/* 2026-12-09（使用者確認用字）：圖示放大一倍，標題上方加一句旁白。 */}
+                <GiDragonHead className="w-24 h-24 text-[#7c6a58]" />
+                <p data-testid="empty-narration" className="mt-3 font-serif text-t16 text-[#3c2415] tracking-wide">故事裡的敵人、盟友和路人，都從這一頁開始。</p>
+                <p className="mt-2 text-[#3c2415] font-bold tracking-widest text-t20">還沒有 NPC</p>
                 <p className="text-[#6b5a4b] text-t14 mt-1.5 max-w-md">
                   照步驟選定位、等級和技能，就能做出一張 NPC
                 </p>

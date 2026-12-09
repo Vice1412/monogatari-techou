@@ -42,6 +42,9 @@ import FUIcon, { renderTextWithAffinities } from '../../../components/ui/FUIcon'
 import JRPGButton from '../../../components/ui/JRPGButton';
 import JRPGBadge from '../../../components/ui/JRPGBadge';
 import JRPGModal from '../../../components/ui/JRPGModal';
+import InkStamp from '../../../components/ui/InkStamp';
+import { playStampSound } from '../../../utils/soundEffects';
+import { buildLevelUpSummary } from '../utils/levelUpSummary';
 import ClockTracker from '../../../components/ui/ClockTracker';
 import { hasLegacyOffensiveSentinel } from '../../npc-workshop/data/spells';
 import {
@@ -412,7 +415,9 @@ export default function CharacterPlayHUD({
   // 生產端永不傳入，不傳時就是原本的 `false`。
   initialDossierOpen = false,
   // 「結束…」選單（2026-12-09）：三種結束收進下拉後，SSR 看不到那三顆。生產端永不傳入。
-  initialEndMenuOpen = false
+  initialEndMenuOpen = false,
+  // 升級慶祝頁（2026-12-09）：要按「確認升級」才出現，SSR 按不到。生產端永不傳入。
+  initialLevelUpCelebration = null
 }) {
   // 七個分頁（P13，2026-11-02）：原本是六個，`notes` 從「行囊日誌」擴成
   // 「行囊與道具」（左翼的消耗品捷徑搬進來），另外新增 `money`——
@@ -657,6 +662,9 @@ export default function CharacterPlayHUD({
 
   // 升級後若解鎖職業精通（Lv 10）或帶子項目的技能，給出跳轉編輯器提示橫幅
   const [postLevelUpHint, setPostLevelUpHint] = useState(null);
+  // 2026-12-09：升級慶祝頁（使用者確認用字）。內容由 buildLevelUpSummary 推導；null＝不顯示。
+  // 測試用 initialLevelUpCelebration 直接帶入（SSR 沒辦法按「確認升級」），正式畫面不傳。
+  const [levelUpCelebration, setLevelUpCelebration] = useState(initialLevelUpCelebration);
 
   // Clock creator modal
   const [isClockModalOpen, setIsClockModalOpen] = useState(false);
@@ -1624,7 +1632,17 @@ export default function CharacterPlayHUD({
       setLevelUpTarget('class');
       setSelectedMnemosphereForLevelUp('');
       setSelectedSkillForLevelUp('');
-      showToast(`升到 Lv ${updatedM.level} 了，魔石也升了一級`);
+      // 2026-12-09：改由慶祝頁說明（原本是角落一句提示）。沒升成功時摘要為 null，退回原提示。
+      const summaryM = buildLevelUpSummary(character, updatedM, {
+        skillName: selectedSkillForLevelUp,
+        mnemosphereId: levelUpMnemosphere.id
+      });
+      if (summaryM) {
+        setLevelUpCelebration(summaryM);
+        playStampSound();
+      } else {
+        showToast(`升到 Lv ${updatedM.level} 了，魔石也升了一級`);
+      }
       return;
     }
 
@@ -1667,7 +1685,18 @@ export default function CharacterPlayHUD({
     setIsLevelUpModalOpen(false);
     setSelectedClassForLevelUp('');
     setSelectedSkillForLevelUp('');
-    showToast(`升到 Lv ${updated.level} 了`);
+    // 2026-12-09：改由慶祝頁說明（原本是角落一句提示）。沒升成功時摘要為 null，退回原提示。
+    const summary = buildLevelUpSummary(character, updated, {
+      className: levelUpSelectedClassName,
+      skillName: selectedSkillForLevelUp,
+      isNewClass: levelUpSelectedIsNew
+    });
+    if (summary) {
+      setLevelUpCelebration(summary);
+      playStampSound();
+    } else {
+      showToast(`升到 Lv ${updated.level} 了`);
+    }
   };
 
   // 開啟編輯既有羈絆彈窗
@@ -5834,6 +5863,34 @@ export default function CharacterPlayHUD({
             <span>擲骰檢定</span>
           </button>
         </div>
+      </JRPGModal>
+
+      {/* 升級慶祝頁（2026-12-09，使用者確認用字）：按下「確認升級」後跳出，蓋一枚等級印章。 */}
+      <JRPGModal
+        isOpen={Boolean(levelUpCelebration)}
+        onClose={() => setLevelUpCelebration(null)}
+        title="升級！"
+        maxWidth="max-w-sm"
+        actionButtons={
+          <JRPGButton variant="primary" size="sm" onClick={() => setLevelUpCelebration(null)}>
+            繼續冒險
+          </JRPGButton>
+        }
+      >
+        {levelUpCelebration && (
+          <div data-testid="levelup-celebration" className="flex flex-col items-center gap-3 py-2 text-center">
+            <InkStamp
+              testId="levelup-stamp"
+              text={`Lv ${levelUpCelebration.level}`}
+              animate
+            />
+            <ul className="space-y-1 text-t14 text-[#3c2415]">
+              {levelUpCelebration.lines.map((line, i) => (
+                <li key={i} className={i === 0 ? 'font-serif font-black text-t16' : ''}>{line}</li>
+              ))}
+            </ul>
+          </div>
+        )}
       </JRPGModal>
 
       {/* MODAL 3: Level Up Modal */}

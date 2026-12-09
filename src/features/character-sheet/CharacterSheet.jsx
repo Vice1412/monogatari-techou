@@ -639,6 +639,8 @@ export default function CharacterSheet({ onOpenDice = null, onSubNavChange = nul
               kind="roster"
               icon={GiScrollUnfurled}
               title="還沒有角色"
+              narration="這本手帳還在等它的第一位主角。"
+              hero
               teach="名冊只存在這台裝置上，記得定期備份。"
               action={{ label: '建立第一位角色', onClick: handleCreateCharacter, icon: Plus }}
               minHeight="320px"

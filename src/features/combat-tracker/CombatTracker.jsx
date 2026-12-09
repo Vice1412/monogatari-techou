@@ -25,6 +25,7 @@ import EmptyState from '../../components/ui/EmptyState';
 import JRPGBadge from '../../components/ui/JRPGBadge';
 import ClockTracker from '../../components/ui/ClockTracker';
 import CombatantCard from './components/CombatantCard';
+import CombatTurnStrip from './components/CombatTurnStrip';
 import AddCombatantModal from './components/AddCombatantModal';
 import CharacterDrawer from './components/CharacterDrawer';
 import CombatLogPanel from './components/CombatLogPanel';
@@ -751,6 +752,9 @@ export default function CombatTracker({
           </div>
         </div>
 
+        {/* 2026-12-09（使用者確認用字）：頭像列，一眼看出這一輪誰還沒動。 */}
+        <CombatTurnStrip combatants={combatants} />
+
         {/* 戰場規則開關抽屜 */}
         {isRulesOpen && (
           <div
@@ -1059,6 +1063,9 @@ export default function CombatTracker({
               kind="combat-players"
               icon={GiCheckedShield}
               title="還沒有玩家上場"
+              // 2026-12-09（使用者確認用字）：整個戰場都空時才加旁白與大圖示；只缺玩家時維持原樣。
+              narration={combatants.length === 0 ? '戰場還很安靜，等冒險者上場。' : undefined}
+              hero={combatants.length === 0}
               teach="點上方「調度參戰者」→「玩家名冊選取」派冒險者上場。"
             />
           ) : (
