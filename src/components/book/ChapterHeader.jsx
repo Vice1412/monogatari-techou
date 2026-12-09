@@ -6,6 +6,7 @@ import {
 } from 'react-icons/gi';
 import appIcon from '../../assets/app-icon.png';
 import SaveMenu from './SaveMenu';
+import CloudMenu from './CloudMenu';
 import { playBookCloseSound } from '../../utils/soundEffects';
 import { chapterTheme as chapterThemeOf } from './chapterChrome';
 
@@ -191,6 +192,13 @@ export default function ChapterHeader({
 
         {/* 2026-12-09：備份與還原收進「存檔 ▾」。還原放在選單最底、分隔線之後、淡紅字，
             仍然比備份低一級；選了檔案之後 App 還會先列出「會被覆蓋什麼」再請玩家確認。 */}
+        <CloudMenu
+          hideLabelBelow="sm"
+          buttonClassName={`inline-flex items-center gap-1.5 px-1.5 sm:px-2.5 py-1.5 rounded border text-t12 font-bold transition-colors duration-160 cursor-pointer ${customTheme ? 'shadow-sm' : theme.toolBtn}`}
+          buttonStyle={customTheme ? { backgroundColor: customTheme.cardBg, borderColor: customTheme.border, color: customTheme.textDark } : undefined}
+          iconStyle={customTheme ? { color: customTheme.accent } : undefined}
+        />
+
         <SaveMenu
           onRestore={onRestore}
           onBackupAll={onBackup}

@@ -16,6 +16,7 @@ import RuleCodexDrawer from './features/character-sheet/components/RuleCodexDraw
 import EntryRefModal from './features/character-sheet/components/EntryRefModal';
 import LoadingScreen from './components/ui/LoadingScreen';
 import SaveFailureBanner from './components/ui/SaveFailureBanner';
+import CloudToast from './components/ui/CloudToast';
 import { openRuleCodex } from './features/character-sheet/utils/skillFormulaEvaluator';
 import { playPageFlipSound } from './utils/soundEffects';
 import { STORAGE_KEYS } from './data/keys';
@@ -290,6 +291,7 @@ export default function App() {
       
       {/* 存檔失敗紅色橫條：全站只掛這一份，資料來源是 store.js 的存檔狀態。 */}
       <SaveFailureBanner onBackup={handleFullBackup} />
+      <CloudToast />
 
       {/* 3D Page Flip Transition Overlay */}
       {transitionState && (

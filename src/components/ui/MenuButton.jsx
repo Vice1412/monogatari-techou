@@ -11,6 +11,8 @@ import React, { useEffect, useRef, useState } from 'react';
  *     file?: { accept, onChange } }   ← 有 file 時這一項是檔案選擇器（例如「從備份還原」）
  *   { divider: true, key }            ← 分隔線
  *
+ * `badge`：按鈕文字旁的小字（例如聯機的「已同步」）；不傳時與原本完全相同。
+ *
  * `defaultOpen` 只給 SSR 測試用（生產端不傳時行為不變）。
  */
 export default function MenuButton({
@@ -25,6 +27,7 @@ export default function MenuButton({
   buttonStyle = undefined,
   iconStyle = undefined,
   hideLabelBelow = '',
+  badge = '',
   defaultOpen = false
 }) {
   const [open, setOpen] = useState(defaultOpen);
@@ -83,6 +86,7 @@ export default function MenuButton({
       >
         {Icon && <Icon className="w-4 h-4" style={iconStyle} />}
         <span className={labelClass}>{label}</span>
+        {badge && <span className="text-t10 font-normal opacity-80" data-testid={testId ? `${testId}-badge` : undefined}>{badge}</span>}
         <span aria-hidden="true" className="text-t10 leading-none">▾</span>
       </button>
 

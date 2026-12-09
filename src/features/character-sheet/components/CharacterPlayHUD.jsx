@@ -223,6 +223,8 @@ import { shouldRenderArcanistPanel } from '../utils/arcanist';
 import { withEn } from '../../../utils/properNouns';
 import { STORAGE_KEYS } from '../../../data/keys';
 import { readJSON, writeJSON } from '../../../data/store';
+import { cloud } from '../../../data/cloudController';
+import { CLOUD_TEXT } from '../../../utils/cloudMenu';
 import CopyTextButton from '../../../components/ui/CopyTextButton';
 import {
   formatSkillCopyText,
@@ -1545,6 +1547,8 @@ export default function CharacterPlayHUD({
       const combatants = activeCombat.combatants || [];
 
       const existingIdx = combatants.findIndex(c => c.sourceId === character.id);
+      // 聯機中的玩家不能把新角色加進戰鬥輪次（伺服器只讓 GM 加）；已在裡面的照常更新自己的數值。
+      if (cloud.isPlayerInCampaign() && existingIdx < 0) { showToast(CLOUD_TEXT.askGmToAdd); return; }
       const combatantData = {
         instanceId: `comb_${character.id}_${Date.now()}`,
         sourceId: character.id,

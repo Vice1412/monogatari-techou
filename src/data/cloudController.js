@@ -14,7 +14,8 @@ import { DEFAULT_API_URL, createClient, ensureDevice, campaignApi, createTranspo
 
 let pb = null;
 let engine = null;
-let state = { status: 'idle', campaignId: null, campaignName: '', role: null, deviceId: null, lastEvent: null };
+// members：團員名單（名冊標籤顯示「某某的」用）；shadowAt：同步紀錄變動的時間，讓名冊標籤跟著重畫
+let state = { status: 'idle', campaignId: null, campaignName: '', role: null, deviceId: null, lastEvent: null, members: [], shadowAt: 0 };
 const listeners = new Set();
 
 const setState = (patch) => {
@@ -82,7 +83,7 @@ const connect = async (mode) => {
     store: { readJSON, applyRemoteJSON },
     session: { campaignId: s.campaignId, deviceId, role: s.role },
     loadShadow: () => readJSON(STORAGE_KEYS.cloudShadow, null),
-    saveShadow: (sh) => writeJSON(STORAGE_KEYS.cloudShadow, sh),
+    saveShadow: (sh) => { writeJSON(STORAGE_KEYS.cloudShadow, sh); setState({ shadowAt: Date.now() }); refreshMembersIfUnknown(sh); },
   });
   engine.on('status', (status) => setState({ status }));
   engine.on('ready', () => { if (readSession().pendingMode) writeSession({ pendingMode: null }); });
@@ -90,7 +91,27 @@ const connect = async (mode) => {
   engine.on('conflict', (e) => setState({ lastEvent: { type: 'conflict', ...e, at: Date.now() } }));
   engine.on('error', (err) => console.warn('聯機同步暫時失敗，稍後重試:', err));
   setWriteInterceptor((key) => engine && engine.onLocalWrite(key));
-  return engine.start(mode);
+  const ok = await engine.start(mode);
+  refreshMembers();
+  return ok;
+};
+
+// 有人剛加入團、認領了卡，名單裡還沒有他：補抓一次名單（最多五秒一次），標籤才會顯示他的稱呼。
+let lastMembersFetch = 0;
+const refreshMembersIfUnknown = (sh) => {
+  const known = new Set(state.members.map((m) => m.device));
+  const owners = Object.values((sh && sh.characters) || {}).map((c) => c.owner).filter(Boolean);
+  if (owners.every((o) => known.has(o)) || Date.now() - lastMembersFetch < 5000) return;
+  lastMembersFetch = Date.now();
+  refreshMembers();
+};
+
+const refreshMembers = async () => {
+  const s = readSession();
+  if (!s.campaignId) return;
+  try {
+    setState({ members: await campaignApi(getClient()).members(s.campaignId) });
+  } catch (e) { /* 名單拿不到只影響標籤上的稱呼 */ }
 };
 
 const requireCampaign = () => {
@@ -120,6 +141,11 @@ export const cloud = {
   getState: () => state,
   subscribe(fn) { listeners.add(fn); return () => listeners.delete(fn); },
   isConnected: () => Boolean(readSession().campaignId),
+  /** 以玩家身份連在團裡（戰鬥輪次的加入只有 GM 能做）。 */
+  isPlayerInCampaign: () => { const s = readSession(); return Boolean(s.campaignId && s.role !== 'gm'); },
+  refreshMembers,
+  /** 在全站提示條顯示一句話（文字由呼叫端從 CLOUD_TEXT 取）。 */
+  notify(text) { setState({ lastEvent: { type: 'notice', text, at: Date.now() } }); },
 
   /** GM 建團：本機現有資料整份成為團的初始內容。回傳邀請碼。 */
   async createCampaign({ name, gmKey, displayName }) {
@@ -163,7 +189,7 @@ export const cloud = {
     if (s.role !== 'gm') restoreStash(); else writeJSON(STORAGE_KEYS.cloudStash, null);
     writeJSON(STORAGE_KEYS.cloudShadow, null);
     writeSession({ campaignId: null, campaignName: '', role: null, pendingMode: null });
-    setState({ status: 'idle', campaignId: null, campaignName: '', role: null, lastEvent: null });
+    setState({ status: 'idle', campaignId: null, campaignName: '', role: null, lastEvent: null, members: [] });
   },
 
   async getInviteCode() { const s = requireCampaign(); return (await campaignApi(getClient()).getInvite(s.campaignId)).invite_code; },

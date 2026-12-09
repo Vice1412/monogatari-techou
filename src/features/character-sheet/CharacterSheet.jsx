@@ -54,6 +54,9 @@ import EmptyState from '../../components/ui/EmptyState';
 import JRPGBadge from '../../components/ui/JRPGBadge';
 import { STORAGE_KEYS } from '../../data/keys';
 import { readJSON, writeJSON, subscribeRemote } from '../../data/store';
+import { cloud } from '../../data/cloudController';
+import { CLOUD_TEXT } from '../../utils/cloudMenu';
+import RosterCloudBar from './components/RosterCloudBar';
 import { parseLocationHash, buildLocationHash, readCurrentHash, pushLocationHash } from '../../utils/locationHash';
 import { findDuplicateStartingHeroicSkills, normalizeCharacter, normalizeRosterCharacters, syncCharacterToActiveCombat, toCombatCharSnapshot } from './utils/characterEngine';
 import { formatInitiative, isInitiativeVariant } from './data/initiativeVariant';
@@ -237,6 +240,8 @@ export default function CharacterSheet({ onOpenDice = null, onSubNavChange = nul
       const curIp = char.currentIp !== null && char.currentIp !== undefined ? char.currentIp : stats.maxIp;
 
       const existingIdx = combatants.findIndex(c => c.sourceId === char.id);
+      // 聯機中的玩家不能把新角色加進戰鬥輪次（伺服器只讓 GM 加）；已在裡面的照常更新自己的數值。
+      if (cloud.isPlayerInCampaign() && existingIdx < 0) { showToast(CLOUD_TEXT.askGmToAdd); return; }
       const combatantData = {
         instanceId: `comb_${char.id}_${Date.now()}`,
         sourceId: char.id,
@@ -961,6 +966,9 @@ export default function CharacterSheet({ onOpenDice = null, onSubNavChange = nul
                           </div>
                         );
                       })()}
+
+                      {/* 4.8 聯機：歸屬標籤、認領、改派（沒連團時不出現） */}
+                      <RosterCloudBar charId={char.id} />
 
                       {/* 5. 底部操作區 */}
                       <div className="pt-2 mt-auto border-t border-[#e8dcc4] flex flex-wrap items-center justify-between gap-1.5 gap-y-2">

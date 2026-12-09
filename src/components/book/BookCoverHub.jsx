@@ -12,6 +12,7 @@ import modLogo from '../../assets/Fabula Ultima Mod Logo - White Background.png'
 import { isSoundEnabled, toggleSoundEnabled } from '../../utils/soundEffects';
 import { chapterStatusOf, chapterStatusLabelOf } from './chapterStatus';
 import SaveMenu from './SaveMenu';
+import CloudMenu from './CloudMenu';
 
 /**
  * 封面：書本物件 ＋ 四個章節入口
@@ -95,6 +96,11 @@ export default function BookCoverHub({ onSelectChapter, onOpenDice, onBackup, on
           >
             {soundOn ? <GiSoundOn className="h-4 w-4" /> : <GiSoundOff className="h-4 w-4" />}
           </button>
+
+          <CloudMenu
+            hideLabelBelow="sm"
+            buttonClassName="flex items-center gap-1.5 rounded px-2 py-1.5 text-t12 text-ink-3 transition-colors duration-160 hover:bg-warm-panel hover:text-ink"
+          />
 
           <SaveMenu
             onRestore={onRestore}

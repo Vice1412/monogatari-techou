@@ -108,6 +108,8 @@ import { buildNpcText } from './utils/npcTextExport';
 import { STORAGE_KEYS, LEGACY_KEYS } from '../../data/keys';
 import { ATTRIBUTE_COLORS } from '../character-sheet/data/sourcebookConfig';
 import { readJSON, writeJSON, readRaw, writeRaw, removeKey, subscribeRemote } from '../../data/store';
+import { cloud } from '../../data/cloudController';
+import { CLOUD_TEXT } from '../../utils/cloudMenu';
 
 // 以下 8 個元件與 1 份卡片配色表已抽到獨立檔案（2026-10-16 拆檔第一批）。
 import CopyButton from './components/CopyButton';
@@ -462,6 +464,8 @@ export default function App({
 
   const [toast, setToast] = useState(null);
   const handleSendToCombat = (npc) => {
+    // 聯機中的玩家不能把 NPC 加進戰鬥輪次（伺服器只讓 GM 加）。
+    if (cloud.isPlayerInCampaign()) { showToast(CLOUD_TEXT.askGmToAdd, 'info'); return; }
     try {
       const combatant = exportNpcToCombatant(npc);
       const activeCombat = readJSON(STORAGE_KEYS.activeCombat, {});
