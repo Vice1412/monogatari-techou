@@ -1991,8 +1991,12 @@ export default function CharacterPlayHUD({
        自己的位置上，只有「你想捲的那一欄」會動。
 
        `overscroll-contain` 是必要的：沒有它，某一欄捲到底之後滾輪會「傳染」給
-       下一層容器（滾動鏈），又變回「大家一起動」。 */
-    <div data-testid="play-hud-root" className="space-y-4 text-[#3c2415] animate-fade-in lg:flex lg:flex-col lg:gap-4 lg:space-y-0 lg:h-[calc(100vh-var(--chapter-header-h,52px)-2rem)] lg:min-h-[560px] lg:overflow-hidden">
+       下一層容器（滾動鏈），又變回「大家一起動」。
+
+       2026-12-09 修「整頁也在捲」：原本只扣標頭與 2rem，實測 1366×850 整頁仍多出 84px
+       （= <main> 下方留白 2rem ＋ 頁尾 52px），於是右翼一條、整頁又一條，兩條捲軸。
+       現在扣齊：標頭 ＋ <main> 上下留白（md 以上 p-8 → 4rem）＋ 頁尾一列（py-4 ＋ 一行字 = 3.25rem）。 */
+    <div data-testid="play-hud-root" className="space-y-4 text-[#3c2415] animate-fade-in lg:flex lg:flex-col lg:gap-4 lg:space-y-0 lg:h-[calc(100vh-var(--chapter-header-h,52px)-7.25rem)] lg:min-h-[560px] lg:overflow-hidden">
       {/* 升級後若解鎖職業精通（Lv 10）或子項目技能，給出明確跳轉導引 */}
       {postLevelUpHint && (
         <div

@@ -3292,6 +3292,12 @@ check('（CX-1）指令窗釘在自己的欄位裡：固定舞台（視口高度
     /lg:sticky/.test(hud)
   ],
   [true, true, false]);
+// 2026-12-09（使用者裁定的第 5 順序「只剩一條捲軸」）：舞台高度要扣齊標頭以外的所有東西，
+// 否則整頁也會捲，右翼一條＋整頁一條。實測 1366×850 原本多出 84px＝<main> 下方 2rem ＋ 頁尾 52px。
+// 扣除量＝<main> 上下留白 4rem ＋ 頁尾 3.25rem＝7.25rem；只扣 2rem 就是舊病。
+check('（CX-1c）舞台高度扣齊上下留白與頁尾（7.25rem），整頁不再跟著捲',
+  /data-testid="play-hud-root"[^>]*lg:h-\[calc\(100vh-var\(--chapter-header-h,52px\)-7\.25rem\)\]/.test(hud),
+  true);
 // 標頭是 `min-h-[52px]`：52 是下限，實測 55。所以那個變數一定要有人寫，
 // 否則 fallback 52 會讓指令窗的上緣被標頭蓋掉 3px（實機驗證抓到的）。
 const chapterHeaderSrc = read('../src/components/book/ChapterHeader.jsx');
