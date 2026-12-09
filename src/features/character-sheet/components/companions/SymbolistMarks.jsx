@@ -61,7 +61,7 @@ export default function SymbolistMarks({
     }
 
     onChange(res.character);
-    showToast(`成功在【${bearerName.trim() || '自身'}】上刻劃【${res.mark.symbolName}】`, 'success');
+    showToast(`在【${bearerName.trim() || '自身'}】刻下【${res.mark.symbolName}】`, 'success');
     setIsOpenAdd(false);
     setBearerName('自身');
     setMarkNote('');
@@ -92,7 +92,7 @@ export default function SymbolistMarks({
       <div className="flex items-center justify-between gap-2 flex-wrap">
         <span className="font-bold text-t12 text-[#3c2415] flex items-center gap-1.5">
           <GiTrident className="w-4 h-4 text-[#8c3235]" />
-          <span>維持中的徽記實體</span>
+          <span>維持中的徽記</span>
           <span
             data-testid="symbol-marks-quota"
             className="text-t11 tabular-nums px-1.5 py-0.5 rounded bg-[#fffdf9] border border-[#d6c7ab] text-[#6b5a4b]"

@@ -87,7 +87,7 @@ export default function ArcanistManager({
 
   const handleSummon = (arcanaId) => {
     if (arcanistData.activeSummonId === arcanaId) {
-      showToast('此阿爾卡納已在召喚中！', 'info');
+      showToast('這個阿爾卡納已經在場上', 'info');
       return;
     }
     const target = allArcana.find(a => a.id === arcanaId);
@@ -118,7 +118,7 @@ export default function ArcanistManager({
       },
       updatedAt: new Date().toISOString()
     });
-    const parts = [`召喚【${target?.name || '阿爾卡納'}】降臨！消耗 ${costInfo.cost} 點 MP（剩餘 ${nextMp}）`];
+    const parts = [`召喚了【${target?.name || '阿爾卡納'}】，扣 ${costInfo.cost} MP（剩 ${nextMp}）`];
     if (summonHeal > 0) parts.push(`【阿爾卡納再生】恢復 ${summonHeal} 點 HP`);
     if (quickSummon && quickSummonSL > 0) parts.push('【快速召喚】：本回合結束前不能自願解除此阿爾卡納');
     showToast(parts.join('；'), 'success');
@@ -173,7 +173,7 @@ export default function ArcanistManager({
     const note = dismissHeal > 0
       ? `；【秘術再生】你與場景內所有盟友恢復 ${dismissHeal} 點 HP`
       : '';
-    showToast(`已自願解除【${activeArcana?.name}】並結算解除效果${note}！`, 'success');
+    showToast(`已解除【${activeArcana?.name}】，結算解除效果${note}`, 'success');
   };
 
   const handleAddCustomArcana = (e) => {
@@ -202,7 +202,7 @@ export default function ArcanistManager({
     setCustomPulse('');
     setCustomDismiss('');
     setIsCustomModalOpen(false);
-    showToast(`成功建立並綁定自訂阿爾卡納【${newArcana.name}】！`, 'success');
+    showToast(`已新增【${newArcana.name}】`, 'success');
   };
 
   const handleDeleteCustomArcana = (id) => {
@@ -230,7 +230,7 @@ export default function ArcanistManager({
           <GiSparkles className="text-xl text-[#9c4d16]" />
           <div>
             <h3 className="text-sm font-bold text-[#9c4d16] flex items-center gap-2">
-              <span>阿爾卡納契約法典與召喚面板</span>
+              <span>阿爾卡納</span>
               <span className="text-t10 font-mono px-2 py-0.5 rounded bg-[#f4ebd9] text-[#9c4d16] border border-[#9c4d16]">
                 已契約: {boundArcanaIds.length} 種
               </span>
@@ -366,7 +366,7 @@ export default function ArcanistManager({
         </div>
       ) : (
         <div className="p-3 rounded bg-[#f4ebd9]/60 border border-dashed border-[#9c4d16] text-center text-xs text-[#9c4d16]/80">
-          尚未召喚阿爾卡納。點擊下方已契約阿爾卡納進行「召喚」！
+          還沒召喚阿爾卡納，點下面的阿爾卡納來召喚
         </div>
       )}
 
@@ -597,7 +597,7 @@ export default function ArcanistManager({
                 <div>{renderTextWithAffinities(activeArcana.dismiss)}</div>
                 {levelDamageBonus > 0 && (
                   <div className="text-[#245c45] font-bold pt-1 border-t border-[#d6c7ab]/60">
-                    ★ 角色等級為 {charLevel} 級，解除傷害額外獲得 +{levelDamageBonus} 點加值！
+                    ★ 角色等級為 {charLevel} 級，解除傷害額外獲得 +{levelDamageBonus} 點加值
                   </div>
                 )}
               </div>
@@ -610,7 +610,7 @@ export default function ArcanistManager({
                 </div>
               ) : (
                 <div className="p-2.5 rounded bg-[#f4ebd9] border border-[#d6c7ab] text-t11 text-[#9c4d16]">
-                  若你擁有《阿爾卡納圓環》技能且裝備奧術武器，你在同一回合解除時可立即免費執行咒語動作！
+                  若你擁有《阿爾卡納圓環》技能且裝備奧術武器，你在同一回合解除時可立即免費執行咒語動作。
                 </div>
               )}
             </div>

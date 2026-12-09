@@ -102,7 +102,7 @@ export default function TinkererGadgetsQuickRef({
             type="button"
             onClick={onOpenCodex}
             className="px-2 py-0.5 rounded border border-[#d6c7ab] bg-[#f9f5eb] hover:bg-[#f4ebd9] text-[#3c2415] font-bold text-t11 flex items-center gap-1 transition-all cursor-pointer"
-            title="開啟小工具官方手冊完整速查大表 (手冊 p.212~216)"
+            title="開啟小工具規則（核心書 p.212~216）"
           >
             <GiSpellBook className="text-[#6b5a4b] text-xs" />
             <span>規則索引</span>
@@ -512,7 +512,7 @@ export default function TinkererGadgetsQuickRef({
                         name: `即席煉金術 (Tier ${alchemy})`,
                         subtitle: alchemy === 1 ? '基礎混合：擲 2d20 · 消耗 3 IP' : alchemy === 2 ? '高級混合：擲 3d20 · 消耗 4 IP' : '最高混合：擲 4d20 · 消耗 5 IP',
                         lines: [
-                          '常駐任意保底選項（任何出目皆可選，手冊 p.213）：',
+                          '常駐任意保底選項（任何出目皆可選，核心書 p.213）：',
                           `• 受到 ${dmg} 點毒屬性傷害`,
                           '• 恢復 30 點 HP'
                         ],
@@ -529,7 +529,7 @@ export default function TinkererGadgetsQuickRef({
               <div className="p-2 rounded bg-white/90 border border-[#e8dcc4] space-y-1 text-xs">
                 <div className="flex items-center justify-between text-t11 font-bold text-[#2c221e]">
                   <span>常駐任意保底選項（任何出目皆可選）：</span>
-                  <span className="text-[#6b5a4b] font-normal">手冊 p.213</span>
+                  <span className="text-[#6b5a4b] font-normal">核心書 p.213</span>
                 </div>
                 <div className="text-t11 leading-relaxed text-[#3c2415] space-y-0.5">
                   <div>• {renderTextWithAffinities(`受到 ${dmg} 點毒屬性傷害`)}</div>

@@ -159,7 +159,7 @@ export default function PendingBuffsPanel({
       <div className="flex items-center justify-between gap-2 flex-wrap border-b border-[#e8dcc4] pb-2">
         <div className="font-serif font-black text-sm text-[#3c2415] flex items-center gap-1.5">
           <GiSparkles className="w-4 h-4 text-[#8c3235]" />
-          <span>場景支援與暫存增益</span>
+          <span>這個場景的增益</span>
         </div>
         {buffs.length > 0 && (
           <button
@@ -392,7 +392,7 @@ export default function PendingBuffsPanel({
       {/* 4. 待生效暫存增益佇列 */}
       <div data-testid="pending-buffs-queue" className="space-y-1.5">
         <div className="text-t11 font-bold text-[#6b5a4b]">
-          本場景待生效增益佇列（{buffs.length}）
+          還沒用掉的增益（{buffs.length}）
         </div>
         {buffs.length === 0 ? (
           <EmptyState

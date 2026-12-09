@@ -1999,6 +1999,18 @@ check('跑團畫面不再出現退役的說法',
   ['JRPG 角色戰術主控台', '構築工坊', '三維六向', '推入戰鬥', '同一個事實只有一個來源', '恭喜！', 'Level Up', '不替你扣 MP']
     .filter((s) => hudCode.includes(s)),
   []);
+// 2026-12-09 GM 裁定（第五批去 AI 腔）：職業專屬工具的誇張標題、工程用語、驚嘆號與舊頁碼寫法不能再寫回去。
+{
+  const { readdirSync } = fs;
+  const compDir = new URL('../src/features/character-sheet/components/companions/', import.meta.url);
+  const compCode = readdirSync(compDir).filter((f) => f.endsWith('.jsx'))
+    .map((f) => stripComments(fs.readFileSync(new URL(f, compDir), 'utf8')).replace(/\{\/\*[\s\S]*?\*\/\}/g, '')).join('\n');
+  check('職業專屬工具不再出現退役的說法',
+    ['即時合成器', '契約法典', '嵌合魔典', '工程機庫', '隨從檔案', '徽記實體', '花園生長盤', '調配台', '即時儀表板',
+      '三乘數計算器', '一鍵導入', '智慧解析', '即時套用', '由系統擲骰', '待生效增益佇列', 'Core p', '手冊 p.', '！']
+      .filter((s) => compCode.includes(s)),
+    []);
+}
 check('升級視窗的「比較其他職業」連到第 2 步（職業與技能），不是第 3 步',
   [hudCode.includes('setIsLevelUpModalOpen(false); onOpenEditor(2);'), hudCode.includes('onOpenEditor(3)')], [true, false]);
 check('經典職業搭配只有一個入口（第 1 步）',
@@ -3724,7 +3736,7 @@ section('DC. 忠實夥伴等彈窗 Portal 置中防漂移 ＋ 職業選擇器手
   }));
   check('（DC-2）WayfarerCompanionModal SSR 開啟有內容、關閉為空',
     [compOpenHtml.includes('data-testid="wayfarer-companion-modal"'),
-      compOpenHtml.includes('忠實夥伴隨從檔案'),
+      compOpenHtml.includes('忠實夥伴設定'),
       compClosedHtml === ''],
     [true, true, true]);
 
@@ -3733,7 +3745,7 @@ section('DC. 忠實夥伴等彈窗 Portal 置中防漂移 ＋ 職業選擇器手
   }));
   check('（DC-3）PilotVehicleModal SSR 開啟有內容',
     vehicleOpenHtml.includes('data-testid="pilot-vehicle-modal"') &&
-    vehicleOpenHtml.includes('個人載具工程機庫'),
+    vehicleOpenHtml.includes('個人載具設定'),
     true);
 
   // (3) index.css 的 .animate-page-dissolve-in 不可保留 forwards/both，以免劫持頁面內 fixed 定位

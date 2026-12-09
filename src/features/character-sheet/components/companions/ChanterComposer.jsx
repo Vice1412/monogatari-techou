@@ -65,14 +65,14 @@ export default function ChanterComposer({
     if (!currentSong) return;
 
     if (!isMpSufficient) {
-      if (showToast) showToast(`目前 MP (${currentMp}) 不足以支付該歌曲 (${currentSong.mp} MP)！`, 'warning');
+      if (showToast) showToast(`MP 不夠，這首歌要 ${currentSong.mp} MP`, 'warning');
       return;
     }
 
     if (onConsumeMp) {
       onConsumeMp(currentSong.mp);
       if (showToast) {
-        showToast(`已成功演奏「${currentSong.songTitle}」，扣除 ${currentSong.mp} MP！`, 'success');
+        showToast(`演奏了「${currentSong.songTitle}」，扣 ${currentSong.mp} MP`, 'success');
       }
     }
   };
@@ -85,7 +85,7 @@ export default function ChanterComposer({
       await navigator.clipboard.writeText(textToCopy);
       setCopied(true);
       setTimeout(() => setCopied(false), 2000);
-      if (showToast) showToast('已複製歌曲效果到剪貼簿！', 'info');
+      if (showToast) showToast('已複製', 'info');
     } catch {
       // fallback
     }
@@ -101,10 +101,10 @@ export default function ChanterComposer({
           </div>
           <div>
             <div className="font-bold text-xs text-[#5e387c] tracking-wide font-serif">
-              魔法演奏即時合成器
+              魔法演奏
             </div>
             <div className="text-t10 text-[#5e387c]/80">
-              選擇音量、音調與曲風，實時動態合成歌曲與消耗
+              選音量、音調和曲風，組成一首歌
             </div>
           </div>
         </div>
@@ -261,7 +261,7 @@ export default function ChanterComposer({
               className="px-3 py-1.5 rounded bg-[#f4ebd9] hover:bg-[#e8dcc4] text-[#3c2415] font-bold text-xs transition-colors flex items-center gap-1 cursor-pointer"
             >
               {copied ? <GiCheckMark className="w-3.5 h-3.5 text-[#245c45]" /> : null}
-              <span>{copied ? '已複製！' : '複製歌曲效果'}</span>
+              <span>{copied ? '已複製' : '複製歌曲效果'}</span>
             </button>
 
             <button

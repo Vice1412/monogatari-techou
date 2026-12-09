@@ -306,14 +306,14 @@ function WayfarerCompanionModalContent({
             <div>
               <div className="flex items-center gap-2">
                 <h2 className="text-base font-bold text-[#2c221e]">
-                  忠實夥伴隨從檔案
+                  忠實夥伴設定
                 </h2>
                 <span className="text-t11 font-mono px-2 py-0.5 rounded bg-[#f4ebd9] text-[#3c2415] border border-[#d6c7ab]">
                   5 級生物 NPC · 旅人 SL {wayfarerSl}
                 </span>
               </div>
               <p className="text-t12 text-[#6b5a4b]">
-                依據官方核心手冊 p. 219（忠實夥伴）與 p. 302-317（NPC 規則）配置隨從屬性與自訂能力
+                依據核心書 p.219（忠實夥伴）與 p.302~317（NPC 規則）配置隨從屬性與自訂能力
               </p>
             </div>
           </div>
@@ -376,11 +376,11 @@ function WayfarerCompanionModalContent({
             <div className="flex items-center justify-between">
               <label className="text-xs font-bold text-[#3c2415] flex items-center gap-1.5">
                 <GiHeartPlus className="text-[#6b5a4b]" />
-                <span>2. 官方 NPC 四大屬性方案（Core p. 302）</span>
+                <span>2. 官方 NPC 四大屬性方案（核心書 p.302）</span>
               </label>
               {!isAttributesValid && (
                 <span className="text-t11 font-bold text-[#8c2d36]">
-                  屬性骰分配與方案不合！
+                  屬性骰和方案對不上
                 </span>
               )}
             </div>
@@ -490,7 +490,7 @@ function WayfarerCompanionModalContent({
               <div>
                 <label className="text-xs font-bold text-[#3c2415] flex items-center gap-1.5">
                   <GiCrossedSwords className="text-[#6b5a4b]" />
-                  <span>3. 基礎攻擊配置（Core p. 303：命中加成 +{wayfarerSl}）</span>
+                  <span>3. 基礎攻擊配置（核心書 p.303：命中加成 +{wayfarerSl}）</span>
                 </label>
                 <span className="text-t10 text-[#7c6a58]">官方建議至多 2 種</span>
               </div>
@@ -629,10 +629,10 @@ function WayfarerCompanionModalContent({
               <div>
                 <label className="text-xs font-bold text-[#3c2415] flex items-center gap-1.5">
                   <GiSparkles className="text-[#6b5a4b]" />
-                  <span>4. 特殊能力與擴充規則（參照 Core 手冊 p. 306-317 或 NPC 工坊）</span>
+                  <span>4. 特殊能力與擴充規則（參照核心書 p.306~317 或 NPC 工坊）</span>
                 </label>
                 <p className="text-t12 text-[#6b5a4b]">
-                  若經 GM 許可或技能等級提升，可自訂隨從掌握的咒語、行動或被動特質（Core p. 306-317）
+                  若經 GM 許可或技能等級提升，可自訂隨從掌握的咒語、行動或被動特質（核心書 p.306~317）
                 </p>
               </div>
 
@@ -667,7 +667,7 @@ function WayfarerCompanionModalContent({
             {/* 空狀態提示 */}
             {formData.spells.length === 0 && formData.otherActions.length === 0 && formData.specialRules.length === 0 && (
               <div className="p-4 rounded border border-dashed border-[#d6c7ab] text-center text-[#7c6a58] text-xs">
-                目前尚未配置自訂咒語、行動或特殊規則。請點擊上方按鈕自訂新增（查閱 Core 手冊 p. 306-317）。
+                目前尚未配置自訂咒語、行動或特殊規則。請點擊上方按鈕自訂新增（查閱核心書 p.306~317）。
               </div>
             )}
 

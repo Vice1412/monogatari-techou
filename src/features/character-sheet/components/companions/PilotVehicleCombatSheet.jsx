@@ -137,7 +137,7 @@ export default function PilotVehicleCombatSheet({
     const stats = calculateCharacterStats(character);
     const curMp = character.currentMp !== null && character.currentMp !== undefined ? character.currentMp : (stats.maxMp || 40);
     if (curMp < cost) {
-      showToast(`MP 不足！發動引擎之心需要 ${cost} MP`);
+      showToast(`MP 不夠，引擎之心要 ${cost} MP`);
       return;
     }
     const nextMp = Math.max(0, curMp - cost);

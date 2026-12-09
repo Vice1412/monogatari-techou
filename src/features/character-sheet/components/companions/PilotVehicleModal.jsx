@@ -275,14 +275,14 @@ function PilotVehicleModalContent({
             <div>
               <div className="flex items-center gap-2">
                 <h2 className="text-base font-bold text-[#2c221e]">
-                  個人載具工程機庫
+                  個人載具設定
                 </h2>
                 <span className="text-t11 font-mono px-2 py-0.5 rounded bg-[#f4ebd9] text-[#27527a] border border-[#27527a]">
                   機師 SL {pilotSl}
                 </span>
               </div>
               <p className="text-t12 text-[#6b5a4b]">
-                配置載具框架、解鎖模組總庫與啟用裝備狀態
+                選框架、解鎖模組、決定裝哪些
               </p>
             </div>
           </div>

@@ -14,11 +14,11 @@ export const getFloristSkillSL = (character, skillName) => {
 export const canPlantSeed = (character, maxCapacity = 1, costMp = 20) => {
   const gardenList = character?.floristGarden || [];
   if (gardenList.length >= maxCapacity) {
-    return { ok: false, reason: `花園容量已滿（上限 ${maxCapacity} 顆）！` };
+    return { ok: false, reason: `花園滿了（最多 ${maxCapacity} 顆）` };
   }
   const { curMp: currentMp } = resolveVitalResources(character);
   if (currentMp < costMp) {
-    return { ok: false, reason: `MP 不足（需要 ${costMp}，現有 ${currentMp}）！` };
+    return { ok: false, reason: `MP 不夠（要 ${costMp}，現有 ${currentMp}）` };
   }
   return { ok: true, currentMp };
 };
@@ -201,7 +201,7 @@ export default function FloristGardenTracker({
     }
     if (onChange) onChange(res.character);
     setSelectedSeedToPlant('');
-    if (showToast) showToast(`已將【${seedName}】播種至花園！消耗 20 MP，生長命刻：0 格。`, 'success');
+    if (showToast) showToast(`種下【${seedName}】，扣 20 MP`, 'success');
   };
 
   // 執行【嫁接】換種
@@ -214,7 +214,7 @@ export default function FloristGardenTracker({
     if (onChange) onChange(res.character);
     setGraftingId(null);
     setGraftTargetSeed('');
-    if (showToast) showToast(`【嫁接】成功！已將種子換為【${newSeed}】，保留當前生長命刻！`, 'success');
+    if (showToast) showToast(`嫁接完成：換成【${newSeed}】，生長命刻保留`, 'success');
   };
 
   // 推進單一植物命刻
@@ -247,9 +247,9 @@ export default function FloristGardenTracker({
     if (onChange) onChange(res.character);
 
     if (res.healedAmount > 0) {
-      if (showToast) showToast(`已將【${seedName}】移出花園。觸發【生命之樹】！為處於危機的你恢復了 ${res.healedAmount} 點 HP！`, 'success');
+      if (showToast) showToast(`【${seedName}】離開花園，【生命之樹】讓危機中的你回復 ${res.healedAmount} HP`, 'success');
     } else if (treeOfLifeSL > 0) {
-      if (showToast) showToast(`已將【${seedName}】移出花園。【生命之樹】已就緒：可為一名處於危機的生物恢復 ${getTreeOfLifeHeal(treeOfLifeSL)} 點 HP！`, 'info');
+      if (showToast) showToast(`【${seedName}】離開花園，【生命之樹】可以讓一名危機中的生物回復 ${getTreeOfLifeHeal(treeOfLifeSL)} HP`, 'info');
     } else {
       if (showToast) showToast(`已將【${seedName}】移出花園。`, 'info');
     }
@@ -269,9 +269,9 @@ export default function FloristGardenTracker({
     updateGarden(updated);
 
     if (fullSeeds.length > 0 && showToast) {
-      showToast(`回合結束：花園全員推進 1 格！其中【${fullSeeds.join('、')}】已達 4 格，請於離園時結算效果！`, 'info');
+      showToast(`回合結束，花園每顆種子 +1 格；【${fullSeeds.join('、')}】已滿 4 格，離園時結算效果`, 'info');
     } else if (showToast) {
-      showToast('回合結束：花園所有種子生長命刻推進 1 格！', 'success');
+      showToast('回合結束，花園每顆種子 +1 格', 'success');
     }
   };
 
@@ -285,7 +285,7 @@ export default function FloristGardenTracker({
           </div>
           <div>
             <div className="font-bold text-xs text-[#245c45] tracking-wide font-serif flex items-center gap-1.5">
-              <span>花園生長盤</span>
+              <span>花園</span>
               <span className="font-mono text-t10 text-[#245c45] bg-[#f4ebd9] px-1.5 py-0.5 rounded border border-[#d6c7ab]">
                 容量: {gardenList.length}/{maxCapacity}
               </span>

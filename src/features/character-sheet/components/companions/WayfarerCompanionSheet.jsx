@@ -98,7 +98,7 @@ export default function WayfarerCompanionSheet({
               </span>
             </h3>
             <p className="text-t12 text-[#7c6a58] font-mono">
-              官方 5 級 NPC 隨從（參見手冊 p. 219 與 p. 302-317）
+              官方 5 級 NPC 隨從（參見核心書 p.219 與 p.302~317）
             </p>
           </div>
         </div>
@@ -282,7 +282,7 @@ export default function WayfarerCompanionSheet({
         <div className="space-y-2">
           <span className="text-xs font-bold text-[#6b5a4b] flex items-center gap-1.5">
             <span className="fu-icon text-[#3c2415]">c</span>
-            <span>隨從咒語（Core p. 306-317）</span>
+            <span>隨從咒語（核心書 p.306~317）</span>
           </span>
           <div className="space-y-2">
             {comp.spells.map((sp, idx) => (
@@ -317,7 +317,7 @@ export default function WayfarerCompanionSheet({
         <div className="space-y-2">
           <span className="text-xs font-bold text-[#6b5a4b] flex items-center gap-1.5">
             <span className="fu-icon text-[#3c2415]">s</span>
-            <span>其餘行動（Core p. 306-317）</span>
+            <span>其餘行動（核心書 p.306~317）</span>
           </span>
           <div className="space-y-2">
             {comp.otherActions.map((act, idx) => (
@@ -350,7 +350,7 @@ export default function WayfarerCompanionSheet({
         <div className="space-y-2">
           <span className="text-xs font-bold text-[#6b5a4b] flex items-center gap-1.5">
             <GiSparkles className="text-[#6b5a4b]" />
-            <span>特殊規則（Core p. 306-317）</span>
+            <span>特殊規則（核心書 p.306~317）</span>
           </span>
           <div className="space-y-2">
             {comp.specialRules.map((rule, idx) => (
@@ -384,7 +384,7 @@ export default function WayfarerCompanionSheet({
         characterLevel={charLevel}
         onSave={(newComp) => {
           updateCompanion(newComp);
-          showToast(`已儲存【${newComp.name}】的隨從設定！`);
+          showToast(`已儲存【${newComp.name}】`);
         }}
       />
     </div>

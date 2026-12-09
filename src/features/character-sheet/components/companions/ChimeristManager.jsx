@@ -57,7 +57,7 @@ export default function ChimeristManager({
 
   const handleSelectFormula = (formula) => {
     updateChimeristData({ spellFormula: formula });
-    showToast(`攻擊性嵌合咒語施法公式已設定為【${formula}】！`, 'success');
+    showToast(`攻擊性咒語改用【${formula}】檢定`, 'success');
   };
 
   const handleAddSpell = (e) => {
@@ -67,7 +67,7 @@ export default function ChimeristManager({
       return;
     }
     if (spells.length >= maxSlots) {
-      showToast(`記憶槽位已滿（上限 ${maxSlots} 個），請先遺忘舊咒語！`, 'warning');
+      showToast(`最多記 ${maxSlots} 個咒語，先忘掉一個才能再記`, 'warning');
       return;
     }
 
@@ -85,7 +85,7 @@ export default function ChimeristManager({
     updateChimeristData({ spells: [...spells, created] });
     resetForm();
     setIsAddModalOpen(false);
-    showToast(`成功記錄嵌合師咒語【${created.name}】（源頭：${created.species}）！`, 'success');
+    showToast(`記下了【${created.name}】（來自${created.species}）`, 'success');
   };
 
   const resetForm = () => {
@@ -165,7 +165,7 @@ export default function ChimeristManager({
     setIsPasteModalOpen(false);
     setIsAddModalOpen(true);
     setPasteContent('');
-    showToast('已自動解析文本！請確認各欄位後點擊儲存', 'success');
+    showToast('已填入，確認沒錯再儲存', 'success');
   };
 
   const handleCastSpell = (spell) => {
@@ -175,7 +175,7 @@ export default function ChimeristManager({
       const stats = calculateCharacterStats(character);
       const currentMp = character.currentMp !== null && character.currentMp !== undefined ? character.currentMp : (stats.maxMp || 40);
       if (currentMp < mpCost) {
-        showToast(`目前 MP (${currentMp}) 不足以支付該咒語 (${mpCost} MP)！`, 'warning');
+        showToast(`MP 不夠，這個咒語要 ${mpCost} MP`, 'warning');
         return;
       }
       const nextMp = Math.max(0, currentMp - mpCost);
@@ -201,7 +201,7 @@ export default function ChimeristManager({
       });
     }
 
-    showToast(`施放【${spell.name}】！消耗 ${mpCost} MP`, 'success');
+    showToast(`施放【${spell.name}】，扣 ${mpCost} MP`, 'success');
   };
 
   return (
@@ -212,7 +212,7 @@ export default function ChimeristManager({
           <GiSpellBook className="text-xl text-[#6b5a4b]" />
           <div>
             <h3 className="text-sm font-bold text-[#2c221e] flex items-center gap-2">
-              <span>嵌合魔典與怪物咒語記憶本</span>
+              <span>嵌合咒語</span>
               <span className={`text-t10 font-mono px-2 py-0.5 rounded border ${ spells.length >= maxSlots ? 'bg-[#f4ebd9] text-[#8c2d36] border-[#8c2d36]/50' : 'bg-[#f4ebd9] text-[#3c2415] border-[#d6c7ab] ' }`}>
                 記憶容量: {spells.length} / {maxSlots} 格
               </span>
@@ -244,7 +244,7 @@ export default function ChimeristManager({
       {hasViciousCycle && (
         <div className="flex items-center gap-2 p-2 rounded bg-[#f4ebd9] border border-[#d6c7ab] text-xs text-[#2c221e]">
           <GiBiohazard className="text-base text-[#6b5a4b] shrink-0" />
-          <span>已學習《惡性循環》技能：當你的咒語對同源物種生物造成傷害時，將必定使其陷入中毒狀態！</span>
+          <span>已學習《惡性循環》技能：當你的咒語對同源物種生物造成傷害時，將必定使其陷入中毒狀態。</span>
         </div>
       )}
 
@@ -256,10 +256,10 @@ export default function ChimeristManager({
             type="button"
             onClick={() => setIsPasteModalOpen(true)}
             className="px-2.5 py-1 rounded text-xs font-bold bg-[#a63d40] hover:bg-[#8c3235] text-[#fffdf9] shadow-e1 flex items-center gap-1 transition-colors"
-            title="貼上從 NPC 工坊複製的文字一鍵導入"
+            title="從 NPC 工坊貼上"
           >
             <ClipboardPaste className="w-3.5 h-3.5" />
-            <span>NPC工坊文本導入</span>
+            <span>從 NPC 工坊貼上</span>
           </button>
           <button
             type="button"
@@ -369,7 +369,7 @@ export default function ChimeristManager({
             <div className="flex items-center justify-between border-b border-[#e8dcc4] pb-2">
               <h3 className="text-sm font-bold text-[#2c221e] flex items-center gap-2">
                 <GiClipboard className="text-[#6b5a4b]" />
-                <span>NPC工坊文本一鍵導入</span>
+                <span>從 NPC 工坊貼上</span>
               </h3>
               <button onClick={() => setIsPasteModalOpen(false)} className="text-[#7c6a58] hover:text-[#6b5a4b]">
                 <GiCancel className="text-lg" />
@@ -377,7 +377,7 @@ export default function ChimeristManager({
             </div>
 
             <p className="text-xs text-[#6b5a4b]">
-              請直接在此貼上從 NPC 工坊導出的咒語區段文字或整份 NPC 卡片，系統將自動解析出名稱、MP、目標與效果：
+              把 NPC 工坊複製的咒語文字貼進來，會自動填好名稱、MP、目標和效果
             </p>
 
             <textarea
@@ -401,7 +401,7 @@ export default function ChimeristManager({
                 onClick={handleParsePastedText}
                 className="px-4 py-1.5 rounded bg-[#a63d40] hover:bg-[#8c3235] text-[#fffdf9] font-bold text-xs shadow-sm"
               >
-                自動解析並導入
+                填入
               </button>
             </div>
           </div>

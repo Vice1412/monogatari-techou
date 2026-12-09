@@ -336,7 +336,7 @@ export default function GourmetCookbook({
       }
     }, delicacyItem);
     onChange(nextChar);
-    showToast(`成功烹飪【${delicacyItem.name}】並存入行囊！`, 'success');
+    showToast(`做好了【${delicacyItem.name}】，放進行囊`, 'success');
     setPicked([]);
     setSeasonedTastes({});
     setDishName('');
@@ -358,7 +358,7 @@ export default function GourmetCookbook({
         return;
       }
       nextChar.currentMp = resLove.nextMp;
-      loveNote = `（花費 ${resLove.costMp} MP 加點愛，額外影響 ${resLove.extraAllies} 名盟友！）`;
+      loveNote = `（花費 ${resLove.costMp} MP 加點愛，額外影響 ${resLove.extraAllies} 名盟友）`;
     }
 
     const nextIngredients = ingredients.filter((i) => !picked.includes(i.id));
@@ -372,7 +372,7 @@ export default function GourmetCookbook({
     };
 
     onChange(nextChar);
-    showToast(`現場享用美食【${dishName || '特製美食'}】！${loveNote}`, 'success');
+    showToast(`吃了【${dishName || '特製美食'}】${loveNote}`, 'success');
     setPicked([]);
     setSeasonedTastes({});
     setDishName('');
@@ -547,7 +547,7 @@ export default function GourmetCookbook({
       {manualOpen && (
         <div>
           <div className="text-t10 text-[#6b5a4b] font-mono mb-1">
-            在實體桌面擲出的 d12 結果，直接點數字：
+            實體骰子擲出的 d12，直接點數字：
           </div>
           <div className="grid grid-cols-6 gap-1">
             {[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].map((n) => (
@@ -1105,7 +1105,7 @@ export default function GourmetCookbook({
                         updatedAt: new Date().toISOString()
                       });
                       setSeasonedTastes((prev) => ({ ...prev, [tId]: seasonTaste }));
-                      showToast(`花費 2 IP 將食材口味調整為【${seasonTaste}】！`, 'success');
+                      showToast(`口味改成【${seasonTaste}】，扣 2 IP`, 'success');
                     }}
                     className={`px-2 py-1 rounded text-t11 font-bold transition-colors ${
                       curIp >= 2

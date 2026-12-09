@@ -373,7 +373,7 @@ export default function TinkererWorkshop({
   // 道具點 (IP) 與魔力值 (MP) 扣除輔助函式
   const consumeIp = (amount, label = '道具點') => {
     if (curIp < amount) {
-      showToast(`【${label}】不足！需要 ${amount} 點，目前僅剩 ${curIp} 點。`, 'warning');
+      showToast(`【${label}】不夠，要 ${amount} 點，只剩 ${curIp} 點`, 'warning');
       return null;
     }
     return Math.max(0, curIp - amount);
@@ -381,7 +381,7 @@ export default function TinkererWorkshop({
 
   const consumeMp = (amount, label = '魔力值') => {
     if (curMp < amount) {
-      showToast(`【${label}】不足！需要 ${amount} 點，目前僅剩 ${curMp} 點。`, 'warning');
+      showToast(`【${label}】不夠，要 ${amount} 點，只剩 ${curMp} 點`, 'warning');
       return null;
     }
     return Math.max(0, curMp - amount);
@@ -401,7 +401,7 @@ export default function TinkererWorkshop({
     updateCharacterData({ projects: updated });
     const target = projects.find(p => p.id === projId);
     if (newFilled >= target.totalClock) {
-      showToast(`專案【${target.name}】命刻已填滿！可以完工入庫！`, 'success');
+      showToast(`【${target.name}】的進度滿了，可以完工`, 'success');
     }
   };
 
@@ -412,7 +412,7 @@ export default function TinkererWorkshop({
       return;
     }
     if (isSpecialRequired && !newSpecialIngredient.trim()) {
-      showToast('中等及以上效力造物必須填寫 GM 指定的特殊材料！', 'warning');
+      showToast('中等以上效力要填 GM 指定的特殊材料', 'warning');
       return;
     }
 
@@ -445,7 +445,7 @@ export default function TinkererWorkshop({
     setNewFlawDesc('');
     setNewSpecialIngredient('');
     setIsAddModalOpen(false);
-    showToast(`已建立新造物專案【${created.name}】！所需進度 ${created.totalClock} 格。`, 'success');
+    showToast(`已新增專案【${created.name}】，需要 ${created.totalClock} 格`, 'success');
   };
 
   const handleDeleteProject = (projId) => {
@@ -486,7 +486,7 @@ export default function TinkererWorkshop({
 
     const overflowNote = next.overflow > 0 ? '，超額' + next.overflow + '格（一至兩小時內完成）' : '';
     if (next.completed && !proj.completed) {
-      showToast('專案【' + proj.name + '】推進了' + daily.total + '格，已完工！' + overflowNote, 'success');
+      showToast('專案【' + proj.name + '】推進了' + daily.total + '格，完工了' + overflowNote, 'success');
     } else if (next.completed) {
       showToast('專案【' + proj.name + '】已完工，進度維持' + next.filledClock + '/' + proj.totalClock + '格。', 'info');
     } else {
@@ -523,7 +523,7 @@ export default function TinkererWorkshop({
     setManualValues(newManual);
 
     updateCharacterData(tinkererData, { currentIp: nextIp });
-    showToast(`消耗 ${alchemyIpCost} 道具點現場調配！擲出 [${results.join(',')}]，剩餘 ${nextIp} 道具點。`, 'success');
+    showToast(`現場調配：擲出 [${results.join(',')}]，扣 ${alchemyIpCost} IP（剩 ${nextIp}）`, 'success');
   };
 
   const handleApplyManualDice = (shouldDeductIp = false) => {
@@ -545,11 +545,11 @@ export default function TinkererWorkshop({
       const nextIp = consumeIp(alchemyIpCost, '道具點');
       if (nextIp !== null) {
         updateCharacterData(tinkererData, { currentIp: nextIp });
-        showToast(`已套用外部骰點 [${results.join(',')}] 並扣除 ${alchemyIpCost} 道具點！剩餘 ${nextIp} 道具點。`, 'success');
+        showToast(`套用出目 [${results.join(',')}]，扣 ${alchemyIpCost} IP（剩 ${nextIp}）`, 'success');
         return;
       }
     }
-    showToast(`已套用外部骰點 [${results.join(',')}]！雙表已即時高亮所有命中項。`, 'info');
+    showToast(`套用出目 [${results.join(',')}]，表上已標出`, 'info');
   };
 
   const handleManualDieChange = (idx, valueStr) => {
@@ -642,7 +642,7 @@ export default function TinkererWorkshop({
     setTargetDieIndex(0);
     setEffectDieIndex(parsed.length > 1 ? 1 : 0);
     setUseFallbackEffect(null);
-    showToast(`已智慧解析 ${parsed.length} 顆出目：[${parsed.join(',')}]，雙表已即時高亮！`, 'success');
+    showToast(`讀到 ${parsed.length} 顆出目：[${parsed.join(',')}]，表上已標出`, 'success');
   };
 
   const handleCopyPotion = () => {
@@ -653,7 +653,7 @@ export default function TinkererWorkshop({
     const effectPart = `${effectText}${useFallbackEffect ? '(任意保底)' : effectDieValue ? `(出目 ${effectDieValue})` : ''}`;
     const text = `${tierTitle}\n消耗：${alchemyIpCost} 道具點\n目標：${targetPart}\n效果：${effectPart}`;
     navigator.clipboard.writeText(text);
-    showToast(`已複製${tierTitle}效果至剪貼簿！`, 'info');
+    showToast('已複製', 'info');
   };
 
   // ----------------------------------------------------
@@ -665,7 +665,7 @@ export default function TinkererWorkshop({
 
     setActiveInfusion(inf);
     updateCharacterData(tinkererData, { currentIp: nextIp });
-    showToast(`已消耗 2 道具點套用灌注【${inf.name}】！剩餘 ${nextIp} 道具點。`, 'success');
+    showToast(`套用灌注【${inf.name}】，扣 2 IP（剩 ${nextIp}）`, 'success');
   };
 
   // ----------------------------------------------------
@@ -676,7 +676,7 @@ export default function TinkererWorkshop({
     if (nextMp === null) return;
 
     updateCharacterData(tinkererData, { currentMp: nextMp });
-    showToast(`已消耗 10 點魔力值發起【魔科技篡奪】！剩餘 ${nextMp} MP。請執行【INS + INS】檢定。`, 'info');
+    showToast(`發動【魔科技篡奪】，扣 10 MP（剩 ${nextMp}），請擲【INS + INS】`, 'info');
     onOpenDice('魔科技篡奪檢定', {
       attr1: character.attributes?.ins || 8,
       attr2: character.attributes?.ins || 8,
@@ -713,7 +713,7 @@ export default function TinkererWorkshop({
       updatedAt: new Date().toISOString()
     });
 
-    showToast(`消耗 2 道具點成功製造【${newMagcannonWeapon.name}】並已裝備！剩餘 ${nextIp} 道具點。`, 'success');
+    showToast(`做好【${newMagcannonWeapon.name}】並裝備，扣 2 IP（剩 ${nextIp}）`, 'success');
   };
 
   const handleCastSpellOrb = (spellName) => {
@@ -728,7 +728,7 @@ export default function TinkererWorkshop({
     if (nextMp === null) return;
 
     updateCharacterData(tinkererData, { currentIp: nextIp, currentMp: nextMp });
-    showToast(`消耗 2 道具點與 ${spellMp} 點魔力值快捷施放魔法球【${spellName}】！剩餘 ${nextIp} 道具點、${nextMp} MP。`, 'success');
+    showToast(`魔法球施放【${spellName}】，扣 2 IP、${spellMp} MP（剩 ${nextIp} IP、${nextMp} MP）`, 'success');
 
     // 開啟施法檢定
     onOpenDice(`魔法球施法：${spellName}`, {
@@ -766,7 +766,7 @@ export default function TinkererWorkshop({
             type="button"
             onClick={() => openRuleCodex(activeTab === 'projects' ? '造物專案' : '小工具')}
             className="px-2.5 py-1.5 rounded border border-[#d6c7ab] bg-[#fbf7ee] hover:bg-[#f4ebd9] text-[#3c2415] font-bold text-xs flex items-center gap-1.5 transition-all cursor-pointer"
-            title={activeTab === 'projects' ? '開啟造物專案官方手冊完整速查 (手冊 p.134~139)' : '開啟小工具官方手冊完整速查大表 (手冊 p.212~216)'}
+            title={activeTab === 'projects' ? '開啟造物專案規則（核心書 p.134~139）' : '開啟小工具規則（核心書 p.212~216）'}
           >
             <GiSpellBook className="w-4 h-4 text-[#6b5a4b]" />
             <span>規則索引</span>
@@ -849,7 +849,7 @@ export default function TinkererWorkshop({
                 <div>
                   <h4 className="font-bold text-sm text-[#2c221e] flex items-center gap-2">
                     <GiRoundBottomFlask className="w-5 h-5 text-[#6b5a4b]" />
-                    <span>煉金術混合調配台</span>
+                    <span>煉金術</span>
                     <span className="font-mono text-xs px-2 py-0.5 rounded bg-[#f4ebd9] text-[#3c2415] font-bold">
                       {alchemyTier === 0 ? '尚未研發' : alchemyTier === 1 ? '基礎混合 (2d20 · 3 IP)' : alchemyTier === 2 ? '進階混合 (3d20 · 4 IP)' : '最高混合 (4d20 · 5 IP)'}
                     </span>
@@ -863,7 +863,7 @@ export default function TinkererWorkshop({
                   type="button"
                   onClick={() => openRuleCodex('小工具')}
                   className="px-2 py-1 rounded border border-[#d6c7ab] bg-[#fbf7ee] hover:bg-[#f4ebd9] text-[#3c2415] font-bold text-xs flex items-center gap-1 transition-all cursor-pointer"
-                  title="開啟小工具官方手冊完整速查大表 (手冊 p.212~216)"
+                  title="開啟小工具規則（核心書 p.212~216）"
                 >
                   <GiSpellBook className="text-[#6b5a4b] text-xs" />
                   <span>規則索引</span>
@@ -886,7 +886,7 @@ export default function TinkererWorkshop({
                           <span>即席混合骰組：共需 {alchemyDiceCount} 顆 d20（消耗 {alchemyIpCost} 道具點）</span>
                         </div>
                         <div className="text-t12 text-[#6b5a4b]">
-                          可直接點擊「現場調配」由系統擲骰，或在右側手動填入 Discord / CCFOLIA 擲出的出目
+                          按「現場調配」直接擲骰，或在右邊填入你在 Discord / ccfolia 擲出的數字
                         </div>
                       </div>
 
@@ -941,7 +941,7 @@ export default function TinkererWorkshop({
                             onClick={() => handleParseExternalDice(pasteInputText)}
                             className="px-2.5 py-1 rounded bg-[#a63d40] hover:bg-[#8c3235] text-[#fffdf9] font-bold text-xs cursor-pointer transition-all shrink-0"
                           >
-                            智慧解析
+                            讀取出目
                           </button>
                         </div>
                       </div>
@@ -971,7 +971,7 @@ export default function TinkererWorkshop({
                             onClick={() => handleApplyManualDice(false)}
                             className="px-2.5 py-1 rounded bg-[#e8dcc4] hover:bg-[#f4ebd9] text-[#3c2415] font-bold text-xs cursor-pointer transition-colors"
                           >
-                            即時套用
+                            套用
                           </button>
                         </div>
 
@@ -1010,7 +1010,7 @@ export default function TinkererWorkshop({
                       <div className="flex items-center justify-between border-b border-[#d6c7ab] pb-1.5">
                         <div className="flex items-center gap-1.5 text-[#3c2415] font-bold text-xs">
                           <GiRoundBottomFlask className="text-base text-[#6b5a4b]" />
-                          <span>【目標表】(手冊 p.212)</span>
+                          <span>【目標表】(核心書 p.212)</span>
                         </div>
                         <span className="text-t12 text-[#6b5a4b]">
                           點選行或出目指派
@@ -1082,7 +1082,7 @@ export default function TinkererWorkshop({
                       <div className="flex items-center justify-between border-b border-[#d6c7ab] pb-1.5">
                         <div className="flex items-center gap-1.5 text-[#3c2415] font-bold text-xs">
                           <GiSparkles className="text-base text-[#a63d40]" />
-                          <span>【效果表】(手冊 p.213)</span>
+                          <span>【效果表】(核心書 p.213)</span>
                         </div>
                         <span className="text-t12 text-[#a63d40]">
                           點選行或出目指派 · 保底隨時可選
@@ -1220,7 +1220,7 @@ export default function TinkererWorkshop({
                           <GiRoundBottomFlask className="text-base" />
                         </div>
                         <h5 className="font-bold text-sm text-[#2c221e] flex items-center gap-1.5">
-                          <span>即席混合藥劑調配成果</span>
+                          <span>調出的藥劑</span>
                           <span className="text-t12 font-mono px-1.5 py-0.5 rounded bg-[#f4ebd9] text-[#6b5a4b] border border-[#d6c7ab]">
                             消耗 {alchemyIpCost} 道具點
                           </span>
@@ -1345,7 +1345,7 @@ export default function TinkererWorkshop({
                     type="button"
                     onClick={() => openRuleCodex('小工具')}
                     className="px-2 py-1 rounded border border-[#d6c7ab] bg-[#fbf7ee] hover:bg-[#f4ebd9] text-[#3c2415] font-bold text-xs flex items-center gap-1 transition-all cursor-pointer"
-                    title="開啟小工具官方手冊完整速查大表 (手冊 p.212~216)"
+                    title="開啟小工具規則（核心書 p.212~216）"
                   >
                     <GiSpellBook className="text-[#6b5a4b] text-xs" />
                     <span>規則索引</span>
@@ -1491,7 +1491,7 @@ export default function TinkererWorkshop({
                 <div>
                   <h4 className="font-bold text-sm text-[#2c221e] flex items-center gap-2">
                     <GiGears className="w-5 h-5 text-[#6b5a4b]" />
-                    <span>魔導科技工坊</span>
+                    <span>魔導科技</span>
                     <span className="font-mono text-xs px-2 py-0.5 rounded bg-[#f4ebd9] text-[#3c2415] font-bold">
                       {gadgets.magitech === 0
                         ? '尚未研發'
@@ -1511,7 +1511,7 @@ export default function TinkererWorkshop({
                   type="button"
                   onClick={() => openRuleCodex('小工具')}
                   className="px-2 py-1 rounded border border-[#d6c7ab] bg-[#fbf7ee] hover:bg-[#f4ebd9] text-[#3c2415] font-bold text-xs flex items-center gap-1 transition-all cursor-pointer"
-                  title="開啟小工具官方手冊完整速查大表 (手冊 p.212~216)"
+                  title="開啟小工具規則（核心書 p.212~216）"
                 >
                   <GiSpellBook className="text-[#6b5a4b] text-xs" />
                   <span>規則索引</span>
@@ -1925,7 +1925,7 @@ export default function TinkererWorkshop({
                 <h3 className="font-bold text-sm sm:text-base tracking-wide flex items-center gap-2">
                   <span>發起新造物專案</span>
                   <span className="text-t12 font-normal text-[#e8dcc4] font-mono bg-[#2c221e] px-2 py-0.5 rounded border border-[#6b5a4b]">
-                    核心手冊 134~139 頁
+                    核心書 p.134~139
                   </span>
                 </h3>
               </div>
@@ -1976,10 +1976,10 @@ export default function TinkererWorkshop({
                 <div className="flex items-center justify-between">
                   <span className="font-bold text-[#3c2415] flex items-center gap-1.5">
                     <GiGearHammer className="w-4 h-4 text-[#6b5a4b]" />
-                    <span>官方三乘數計算器 (效力 × 範圍 × 使用次數)</span>
+                    <span>成本計算（效力 × 範圍 × 使用次數）</span>
                   </span>
                   <span className="text-t12 font-mono text-[#6b5a4b]">
-                    手冊 p.135
+                    核心書 p.135
                   </span>
                 </div>
 
@@ -2115,7 +2115,7 @@ export default function TinkererWorkshop({
                 <div className="flex items-center justify-between border-b border-[#d6c7ab] pb-2">
                   <span className="font-bold text-[#3c2415] flex items-center gap-1.5 text-xs">
                     <GiCoins className="w-4 h-4 text-[#6b5a4b]" />
-                    <span>成本結算與進度命刻即時儀表板</span>
+                    <span>成本與進度</span>
                   </span>
                   <span className="font-mono text-t12 text-[#3c2415] font-bold">
                     每 100z = 1 點進度

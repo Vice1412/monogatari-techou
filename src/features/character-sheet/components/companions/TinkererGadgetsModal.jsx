@@ -391,7 +391,7 @@ function TinkererGadgetsModalContent({
                     </div>
 
                     <div className="text-right text-t11 font-mono text-[#6b5a4b]">
-                      當前階級：<strong className="text-[#6b5a4b] text-xs">Tier {currentTier} / 3</strong>
+                      目前階級：<strong className="text-[#6b5a4b] text-xs">{currentTier} / 3</strong>
                     </div>
                   </div>
 
@@ -575,12 +575,12 @@ function TinkererGadgetsModalContent({
             {allocatedPoints < tinkererSL ? (
               <span className="text-[#6b5a4b] flex items-center gap-1">
                 <GiHazardSign className="w-3.5 h-3.5" />
-                尚有未分配的技能等級，您亦可先儲存日後再分配。
+                還有技能等級沒分配，可以先儲存，之後再分
               </span>
             ) : (
               <span className="text-[#6b5a4b] flex items-center gap-1 font-bold">
                 <GiCheckMark className="w-3.5 h-3.5" />
-                科技樹節點配置符合目前技能等級！
+                點數剛好分完
               </span>
             )}
           </div>
