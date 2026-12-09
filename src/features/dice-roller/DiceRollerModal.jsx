@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import confetti from 'canvas-confetti';
 import JRPGModal from '../../components/ui/JRPGModal';
 import JRPGButton from '../../components/ui/JRPGButton';
@@ -6,8 +6,11 @@ import FUIcon from '../../components/ui/FUIcon';
 import CopyTextButton from '../../components/ui/CopyTextButton';
 import { formatRollResultCopyText } from '../character-sheet/utils/playCopyFormat';
 import { getSkillLevel } from '../character-sheet/utils/skillFormulaEvaluator';
-import { GiSparkles, GiRollingDices, GiHazardSign, GiTrophyCup, GiCrossedSwords, GiHeartShield, GiCycle, GiScrollQuill } from 'react-icons/gi';
+import { GiSparkles, GiRollingDices, GiHazardSign, GiCrossedSwords, GiHeartShield, GiCycle, GiScrollQuill } from 'react-icons/gi';
 import { computeRollOutcome, swapDieWithLuckyNumber } from './utils/rollOutcome';
+import { ROLL_TICK_MS, rollAnimationMs, prefersReducedMotion, randomFace, rollStampFor } from './utils/rollPresentation';
+import InkStamp from '../../components/ui/InkStamp';
+import { playDiceRollSound, playStampSound } from '../../utils/soundEffects';
 
 const DICE_TIERS = [6, 8, 10, 12];
 
@@ -27,6 +30,13 @@ export default function DiceRollerModal({
   const [rollLabel, setRollLabel] = useState(initialConfig?.label || '');
   const [rollResult, setRollResult] = useState(initialConfig?.initialRollResult || null);
   const [isRolling, setIsRolling] = useState(false);
+  // 2026-12-09：擲骰時兩顆骰面先亂跳約半秒再停（減少動態效果時不跳）。
+  const [rollingFaces, setRollingFaces] = useState([1, 1]);
+  const rollTimersRef = useRef({ tick: null, done: null });
+  useEffect(() => () => {
+    clearInterval(rollTimersRef.current.tick);
+    clearTimeout(rollTimersRef.current.done);
+  }, []);
 
   // 傷害結算狀態（由武器／攻擊咒語傳入 damageBonus 與 damageType 時自動啟用）
   const [damageBonus, setDamageBonus] = useState(
@@ -109,8 +119,21 @@ export default function DiceRollerModal({
   const hasLuckySeven = getSkillLevel(character, '幸運七') > 0 || currentLuckyNumber > 0;
 
   const handleRoll = () => {
+    if (isRolling) return;
     setIsRolling(true);
-    setTimeout(() => {
+    playDiceRollSound();
+    const timers = rollTimersRef.current;
+    clearInterval(timers.tick);
+    clearTimeout(timers.done);
+    const duration = rollAnimationMs(prefersReducedMotion());
+    if (duration > 0) {
+      setRollingFaces([randomFace(die1Type), randomFace(die2Type)]);
+      timers.tick = setInterval(() => {
+        setRollingFaces([randomFace(die1Type), randomFace(die2Type)]);
+      }, ROLL_TICK_MS);
+    }
+    timers.done = setTimeout(() => {
+      clearInterval(timers.tick);
       const r1 = Math.floor(Math.random() * die1Type) + 1;
       const r2 = Math.floor(Math.random() * die2Type) + 1;
       const outcome = computeRollOutcome(r1, r2, modifier, { mode: rollMode });
@@ -123,6 +146,7 @@ export default function DiceRollerModal({
       setLuckySwappedForRoll(false);
       setIsRolling(false);
 
+      if (rollStampFor(outcome)) playStampSound();
       if (outcome.isCritical) {
         confetti({
           particleCount: 100,
@@ -137,7 +161,7 @@ export default function DiceRollerModal({
       if (onRecordRoll) {
         onRecordRoll(outcome, { label: rollLabel, die1Type, die2Type, auto: true });
       }
-    }, 200);
+    }, duration);
   };
 
   const onSpendFp = initialConfig?.onSpendFp || null;
@@ -168,6 +192,7 @@ export default function DiceRollerModal({
     const outcome = computeRollOutcome(nextR1, nextR2, rollResult.modifier, { mode: rollMode });
     setRollResult(outcome);
     setLuckySwappedForRoll(false);
+    if (rollStampFor(outcome)) playStampSound();
     if (outcome.isCritical) {
       confetti({
         particleCount: 100,
@@ -356,25 +381,44 @@ export default function DiceRollerModal({
           {isRolling ? '骰子旋轉中...' : `擲骰 【d${die1Type} + d${die2Type}】${modifier !== 0 ? (modifier > 0 ? ` + ${modifier}` : ` - ${Math.abs(modifier)}`) : ''}`}
         </JRPGButton>
 
+        {/* 擲骰中：兩顆骰面亂跳（結果框先藏起來，停下時才出現，印章才會「蓋下去」） */}
+        {isRolling && (
+          <div data-testid="dice-rolling" aria-live="polite" className="p-4 rounded border border-[#d6c7ab] bg-[#f4ebd9] flex items-center justify-center gap-3">
+            {[die1Type, die2Type].map((sides, i) => (
+              <div key={i} className="min-w-[3.5rem] min-h-[3.5rem] px-1.5 py-1 rounded bg-[#fffdf9] border border-[#d6c7ab] flex flex-col items-center justify-center font-mono">
+                <span className="text-t10 text-[#7c6a58]">d{sides}</span>
+                <span className="text-2xl font-bold text-[#7c6a58] leading-tight tabular-nums">{rollingFaces[i]}</span>
+              </div>
+            ))}
+          </div>
+        )}
+
         {/* Results Box */}
-        {rollResult && (
-          <div className={`p-4 rounded border flex flex-col items-center gap-2.5 text-center transition-all ${
+        {rollResult && !isRolling && (
+          <div data-testid="dice-result" className={`relative p-4 rounded border flex flex-col items-center gap-2.5 text-center transition-all ${
             rollResult.isCritical
               ? 'bg-[#f9f5eb] border-[#3c2415] shadow-md'
               : rollResult.isFumble
                 ? 'bg-[#f9f5eb] border-[#8c2d36] shadow-md'
                 : 'bg-[#f4ebd9] border border-[#d6c7ab]'
           }`}>
-            {rollResult.isCritical && (
-              <div className="text-[#3c2415] font-bold text-sm flex items-center gap-1.5">
-                <GiTrophyCup className="w-5 h-5 text-[#6b5a4b]" /> ✦ CRITICAL SUCCESS 大成功！ ✦
-              </div>
+            {/* 2026-12-09：大成功／大失敗改為右上角的印章（原本是中英夾雜的一行字，違反純中文規範）。
+                key 跟著骰值變：重擲或幸運七改變結果時，印章重新蓋一次。 */}
+            {rollStampFor(rollResult) && (
+              <InkStamp
+                key={`${rollResult.die1}-${rollResult.die2}-${rollResult.isCritical}-${rollResult.isFumble}`}
+                testId="dice-stamp"
+                text={rollStampFor(rollResult).text}
+                tone={rollStampFor(rollResult).tone}
+                animate
+                className="absolute -top-3 right-3"
+              />
             )}
 
             {rollResult.isFumble && (
-              <div className="flex flex-col items-center gap-1.5">
-                <div className="text-[#8c2d36] font-bold text-sm flex items-center gap-1.5">
-                  <GiHazardSign className="w-5 h-5 text-[#8c2d36]" /> [FUMBLE 大失敗]（獲得 1 點物語點）
+              <div className="flex flex-col items-center gap-1.5 pt-2">
+                <div className="text-[#8c2d36] font-bold text-t12 flex items-center gap-1.5">
+                  <GiHazardSign className="w-4 h-4 text-[#8c2d36]" /> 可領取 1 點物語點
                 </div>
                 {onGainFp && (
                   <button

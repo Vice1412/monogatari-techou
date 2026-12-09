@@ -141,6 +141,8 @@ import {
   CATEGORY_ICON
 } from '../utils/equipmentRules';
 import ErrorBoundary from '../../../components/ui/ErrorBoundary';
+import InkStamp from '../../../components/ui/InkStamp';
+import { playStampSound } from '../../../utils/soundEffects';
 import { withEn } from '../../../utils/properNouns';
 
 export default function CharacterEditor({
@@ -332,6 +334,7 @@ export default function CharacterEditor({
   const handleLock = () => {
     onChange(lockCharacter(character));
     setShowDoneGuide(true);
+    playStampSound();
     if (showToast) showToast('已完成創角');
   };
 
@@ -931,7 +934,7 @@ export default function CharacterEditor({
         <div className="hidden md:flex w-60 shrink-0 flex-col gap-3 sticky top-4">
           {/* 角色卡身分小卡 */}
           <div
-            className="rounded p-3.5 border shadow-e1 transition-colors overflow-hidden"
+            className="relative rounded p-3.5 border shadow-e1 transition-colors overflow-hidden"
             style={{ backgroundColor: theme.cardBg, borderColor: theme.border }}
           >
             <div data-testid="editor-identity-theme-bar" className="h-1.5 -mx-3.5 -mt-3.5 mb-3 transition-colors" style={{ backgroundColor: theme.accent }} />
@@ -970,6 +973,18 @@ export default function CharacterEditor({
                 </p>
               </div>
             </div>
+            {/* 2026-12-09：完成創角的印章（使用者確認用字）。剛按下那一刻才「蓋下去」（showDoneGuide 只在
+                這次按下後為真）；之後重開這張卡，印章直接在那裡。改回創角中就消失。 */}
+            {locked && (
+              <InkStamp
+                testId="editor-locked-stamp"
+                text="創角完成"
+                size="sm"
+                rotate={-10}
+                animate={showDoneGuide}
+                className="absolute bottom-1.5 right-2"
+              />
+            )}
           </div>
 
           {/* 定稿狀態卡：「還在創角」與「已經在跑」的分界 */}

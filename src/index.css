@@ -479,6 +479,29 @@ body {
   will-change: transform;
 }
 
+/* 印章（2026-12-09，使用者確認）：大成功／大失敗、完成創角。
+   「蓋下去」只有 200ms：從略大、透明縮回原尺寸並顯色。不用彈性曲線（v5 動態語彙：120–200ms、無回彈）。
+   傾斜角寫在 CSS 變數裡，因為動畫本身也要動 transform，兩者分開寫會互相覆蓋。
+   減少動態效果時由檔尾總開關縮成瞬間完成，印章直接出現。 */
+.ink-stamp {
+  transform: rotate(var(--stamp-rotate, -8deg));
+}
+
+@keyframes stampPress {
+  0% {
+    opacity: 0;
+    transform: rotate(var(--stamp-rotate, -8deg)) scale(1.35);
+  }
+  100% {
+    opacity: 1;
+    transform: rotate(var(--stamp-rotate, -8deg)) scale(1);
+  }
+}
+
+.animate-stamp {
+  animation: stampPress 200ms ease-out backwards;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
