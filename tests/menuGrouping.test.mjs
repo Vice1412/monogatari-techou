@@ -13,7 +13,7 @@
 import React from 'react';
 import fs from 'node:fs';
 import { renderToStaticMarkup } from 'react-dom/server';
-import MenuButton from '../src/components/ui/MenuButton.jsx';
+import MenuButton, { computeMenuPosition } from '../src/components/ui/MenuButton.jsx';
 import SaveMenu from '../src/components/book/SaveMenu.jsx';
 import ChapterHeader from '../src/components/book/ChapterHeader.jsx';
 import CharacterPlayHUD from '../src/features/character-sheet/components/CharacterPlayHUD.jsx';
@@ -127,6 +127,14 @@ const mbClosed = renderToStaticMarkup(React.createElement(MenuButton, { label: '
 const mbOpen = renderToStaticMarkup(React.createElement(MenuButton, { label: 'x', testId: 't', items: [{ key: 'a', label: '甲' }], defaultOpen: true }));
 check('E9 選單收合時不渲染項目、打開時有 role="menu"',
   !mbClosed.includes('甲') && mbClosed.includes('aria-expanded="false"') && mbOpen.includes('role="menu"') && mbOpen.includes('甲'));
+
+// Portal 防裁切與智慧上下翻轉（2026-12-29：修名冊卡片 overflow-hidden 切掉 ⋯ 選單）
+const downPos = computeMenuPosition({ rect: { top: 100, bottom: 130, left: 300, right: 340 }, menuHeight: 220, viewportWidth: 1280, viewportHeight: 800, align: 'right' });
+check('E10 下方空間充足時向下展開且對齊右側', downPos.openUp === false && downPos.style.top === '134px' && downPos.style.left === '84px');
+const upPos = computeMenuPosition({ rect: { top: 700, bottom: 730, left: 300, right: 340 }, menuHeight: 220, viewportWidth: 1280, viewportHeight: 800, align: 'right' });
+check('E11 下方空間不足時自動向上展開不溢出視窗', upPos.openUp === true && upPos.style.bottom === '104px');
+const mbSrc = fs.readFileSync('src/components/ui/MenuButton.jsx', 'utf8');
+check('E12 MenuButton 使用 createPortal 掛載至 document.body 防父容器裁切', mbSrc.includes('createPortal(menuElement, document.body)'));
 
 let failed = 0;
 for (const r of results) {

@@ -9,6 +9,8 @@
 
 ---
 
+*2026-12-29（修復角色卡 `⋯` 下拉選單被 `overflow-hidden` 裁切）：`MenuButton.jsx` 改用 `createPortal(..., document.body)` 搭配 `position: fixed` 與純函式 `computeMenuPosition`（下方空間不足自動向上翻轉，監聽 scroll/resize 同步定位；SSR 無 `document` 自動退回內聯渲染），一次根治全站所有放在裁切容器內的下拉選單。實機驗證名冊卡 `⋯` 掛載於 `document.body` 且自動向上完整展開（零裁切）。`tests/menuGrouping.test.mjs` 新增 E10–E12（刻意破壞翻轉邏輯確認轉紅）；完整 `npm test` 與 `npm run build` 全綠，已自動提交推送至 `origin/main`。*
+
 *2026-12-29（精簡創角第 1 步【官方預設構築】卡片文字）：依使用者指示，將 `CharacterEditor.jsx` 第 1 步未選職業卡片之「不想從零選？」與副標「職業、技能、屬性、裝備一次填好」精簡為單行「暫時沒想法？」，按鈕保留「套用官方預設構築」。同步更新 `tests/starterPresets.test.mjs` P 段斷言（刻意破壞確認轉紅）；完整 `npm test` 與 `npm run build` 全綠，已依授權自動提交並推送至 `origin/main`。*
 
 *2026-12-29（收場義務新增自動 `commit`＋`push` 授權）：依使用者裁定，於 `GEMINI.md` §5 增列第 4 條：每次完成 `npm test` 全綠、`npm run build` 成功與雙寫紀錄後，自動執行 `git add -u`、`git commit` 與 `git push origin main`（紅燈或未確認改動不得推送，且不夾帶未追蹤暫存檔）。*
