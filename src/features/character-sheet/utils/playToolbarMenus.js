@@ -21,7 +21,7 @@ export const buildEndScopeItems = (onResetScope) => END_SCOPE_ENTRIES.map((e) =>
 
 /** 「更多」：管理動作。沒有履歷入口（onOpenLog 未傳）時不列那一項，與舊版行為一致。 */
 export const buildMoreItems = ({ onEdit, onOpenLog = null, onPreview }) => [
-  { key: 'edit', testId: 'hud-more-edit', label: '編輯', onSelect: onEdit },
+  ...(onEdit ? [{ key: 'edit', testId: 'hud-more-edit', label: '編輯', onSelect: onEdit }] : []),
   ...(onOpenLog ? [{ key: 'log', testId: 'hud-more-log', label: '履歷', onSelect: onOpenLog }] : []),
   { key: 'preview', testId: 'hud-more-preview', label: '預覽與列印', onSelect: onPreview }
 ];

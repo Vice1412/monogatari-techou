@@ -116,11 +116,12 @@ export default function FUIcon({ name, className = '', showLabel = false, ...pro
 
   if (!iconDef) {
     // 若傳入未收錄字符，直接作為 .fu-icon 字符渲染
-    return <span className={`fu-icon inline-block leading-none ${className}`} {...props}>{name}</span>;
+    return <span aria-hidden="true" className={`fu-icon inline-block leading-none ${className}`} {...props}>{name}</span>;
   }
 
   const content = (
     <span
+      aria-hidden="true"
       className={`fu-icon inline-block leading-none ${iconDef.color} ${className}`}
       title={iconDef.label}
       {...props}
@@ -171,7 +172,7 @@ export function renderTextWithAffinities(text) {
     elements.push(
       <span key={`aff_${token.index}`} className={`inline ${iconDef.color}`}>
         {isBracketForm && '【'}
-        <span className={`fu-icon text-xs leading-none ${isBracketForm ? 'mx-0.5' : 'mr-0.5'}`}>
+        <span aria-hidden="true" className={`fu-icon text-xs leading-none ${isBracketForm ? 'mx-0.5' : 'mr-0.5'}`}>
           {iconDef.char}
         </span>
         {isBracketForm ? `${token.base}】` : token.raw}

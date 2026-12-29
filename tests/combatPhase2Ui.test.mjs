@@ -204,7 +204,7 @@ const quick = {
   check('F4 加入參戰者時重新編號', /relabelDuplicateCombatants\(\[\.\.\.prev\.combatants/.test(src));
   check('F5 結束衝突寫回終結點', /carryOverVillainUltima\(lib, combatants\)/.test(src) && src.includes('剩餘的終結點存回 NPC 名冊'));
   check('F6 遭遇組接上彈窗', src.includes('onDeployEncounterGroup={handleDeployEncounterGroup}'));
-  check('F6b 清空紀錄接上、且走 commit（可復原）', src.includes('onClear={handleClearLog}') && /const handleClearLog = \(\) => \{\s*commitCombatState\(\(prev\) => \(\{ \.\.\.prev, log: \[\] \}\)\);/.test(src));
+  check('F6b 清空紀錄接上（僅 GM 可清）、且走 commit（可復原）', src.includes('onClear={isGmView ? handleClearLog : null}') && /const handleClearLog = \(\) => \{\s*commitCombatState\(\(prev\) => \(\{ \.\.\.prev, log: \[\] \}\)\);/.test(src));
   const panelSrc = read('src/features/combat-tracker/components/CombatLogPanel.jsx');
   check('F6c 清空前先確認', panelSrc.includes("if (window.confirm('要清空全部戰鬥紀錄嗎？')) onClear();"));
   const engine = read('src/features/npc-workshop/utils/npcEngine.js');

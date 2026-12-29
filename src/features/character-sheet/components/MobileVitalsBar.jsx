@@ -22,21 +22,21 @@ export default function MobileVitalsBar({ vitals, theme }) {
   return (
     <div
       data-testid="hud-mobile-vitals"
-      className="lg:hidden sticky z-30 -mx-1 px-2 py-1.5 rounded border-2 bg-[#fffdf9] grid grid-cols-3 gap-1.5"
+      className="lg:hidden sticky z-30 -mx-1 px-2 py-1 rounded border-2 bg-[#fffdf9] grid grid-cols-3 gap-1"
       style={{ top: 'var(--chapter-header-h, 52px)', borderColor: theme.border }}
     >
       {ROWS.map(row => {
         const v = vitals[row.key];
         return (
           <div key={row.key} data-testid={`hud-mobile-vitals-${row.key}`} className="flex flex-col items-center gap-0.5 min-w-0">
-            <span className="text-t10 font-bold font-mono text-[#6b5a4b]">
+            <span className="text-t10 leading-none font-bold font-mono text-[#6b5a4b]">
               {row.label} <span className="font-normal">/ {v.max}</span>
             </span>
             <NumberStepper
               value={v.current}
               onDelta={v.onDelta}
               ariaLabel={row.ariaLabel}
-              width="w-10"
+              width="w-9"
               inputClassName={row.valueClass}
             />
           </div>

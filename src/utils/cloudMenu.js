@@ -80,6 +80,8 @@ export const buildCloudMenuItems = ({ state, inviteCode = null, on }) => {
   }
   if (state.role === 'gm') {
     return [
+      { key: 'info', label: state.campaignName || '目前房間', desc: '身分：GM', disabled: true, testId: 'cloud-menu-info' },
+      { divider: true, key: 'd0' },
       { key: 'invite', label: CLOUD_TEXT.menuInvite(inviteCode), onSelect: on.copyInvite, disabled: !inviteCode, testId: 'cloud-menu-invite' },
       { key: 'link', label: CLOUD_TEXT.menuCopyLink, onSelect: on.copyLink, disabled: !inviteCode, testId: 'cloud-menu-link' },
       { key: 'rotate', label: CLOUD_TEXT.menuRotate, onSelect: on.rotate, testId: 'cloud-menu-rotate' },
@@ -88,6 +90,8 @@ export const buildCloudMenuItems = ({ state, inviteCode = null, on }) => {
     ];
   }
   return [
+    { key: 'info', label: state.campaignName || '目前房間', desc: '身分：玩家', disabled: true, testId: 'cloud-menu-info' },
+    { divider: true, key: 'd0' },
     { key: 'reclaim', label: CLOUD_TEXT.menuReclaim, onSelect: on.reclaim, testId: 'cloud-menu-reclaim' },
     { divider: true, key: 'd1' },
     { key: 'leave', label: CLOUD_TEXT.menuLeave, onSelect: on.leave, tone: 'danger', testId: 'cloud-menu-leave' },

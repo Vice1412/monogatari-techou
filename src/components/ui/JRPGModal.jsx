@@ -70,7 +70,7 @@ export default function JRPGModal({
   if (!isOpen) return null;
 
   const modalContent = (
-    <div className="fixed inset-0 z-[9999] flex items-center justify-center p-3 sm:p-4 bg-black/60 backdrop-blur-sm animate-fade-in overflow-y-auto min-w-0">
+    <div className="fixed inset-0 z-[9999] flex items-center justify-center p-3 sm:p-4 bg-[#2c221e]/65 overflow-y-auto min-w-0">
       {/* Clickable Backdrop */}
       <div
         className="fixed inset-0 -z-10"
@@ -82,8 +82,10 @@ export default function JRPGModal({
           所以即使有 `w-full`，內容的 min-content 寬度（例如一排不會換行的技能名）
           還是會把整個彈窗撐破、在手機上造成橫向溢出。`min-w-0` 讓它可以真的縮到容器寬度。 */}
       <div
-        className={`relative w-full min-w-0 ${maxWidth} bg-[#fffdf9] border-2 border-[#d6c7ab] rounded shadow-e3 overflow-hidden my-auto flex flex-col max-h-[90vh] text-[#2c221e]`}
-        style={theme ? { backgroundColor: theme.cardBg, borderColor: theme.border, color: theme.textDark } : {}}
+        role="dialog"
+        aria-modal="true"
+        className={`relative w-full min-w-0 ${maxWidth} bg-[#fffdf9] border-2 border-[#d6c7ab] rounded shadow-e3 overflow-hidden my-auto flex flex-col max-h-[90vh] text-[#2c221e] opacity-100`}
+        style={theme ? { backgroundColor: theme.cardBg, borderColor: theme.border, color: theme.textDark } : { backgroundColor: '#fffdf9' }}
         data-testid="jrpg-modal"
       >
         {/* Top accent line（第十五輪：實心，不再是漸層——漸層是第二套顏色系統） */}

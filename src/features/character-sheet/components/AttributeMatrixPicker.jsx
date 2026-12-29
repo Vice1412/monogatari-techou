@@ -536,7 +536,7 @@ export default function AttributeMatrixPicker({
         </div>
 
         {/* 三套起始陣列卡片 */}
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-2">
           {ATTRIBUTE_PRESET_ARRAYS.map(preset => {
             // 當前托盤或已分配骰子是否屬於此起始陣列（四顆面數組合一致）
             const isMatch = dicePool.length === 4 && preset.diceList.every((v, i) => v === poolSortedVals[i]);
@@ -546,7 +546,7 @@ export default function AttributeMatrixPicker({
                 key={preset.id}
                 type="button"
                 onClick={() => handleApplyPreset(preset)}
-                className={`text-left p-2.5 rounded border transition-all flex items-center justify-between group ${
+                className={`text-left p-2.5 rounded border transition-all flex items-center justify-between min-w-0 overflow-hidden group ${
                   isMatch
                     ? 'shadow-e1 ring-2'
                     : 'bg-[#f4ebd9] hover:bg-[#fbf7ee] border-[#d6c7ab]'
@@ -557,28 +557,28 @@ export default function AttributeMatrixPicker({
                   '--tw-ring-color': theme.border
                 } : {}}
               >
-                <div>
-                  <div className="flex items-center gap-1.5">
+                <div className="w-full min-w-0">
+                  <div className="flex items-center gap-1.5 flex-wrap">
                     <span className="font-bold text-xs text-[#2c221e] transition-colors" style={isMatch ? { color: theme.textDark } : {}}>
                       {preset.name}
                     </span>
                     <span
-                      className="text-t12 px-1.5 py-0.5 rounded font-medium"
+                      className="text-t11 px-1.5 py-0.5 rounded font-medium shrink-0"
                       style={isMatch ? { backgroundColor: theme.cardBg, color: theme.textDark, fontWeight: 'bold' } : { backgroundColor: '#d6c7ab', color: '#6b5a4b' }}
                     >
                       {isMatch ? '目前' : preset.tag}
                     </span>
                   </div>
-                  <div className="flex items-center gap-1.5 mt-1.5">
+                  <div className="flex flex-wrap items-center gap-1 mt-1.5">
                     {preset.diceList.map((dVal, dIdx) => {
                       const col = getDiceColorConfig(dVal);
                       const DieIcon = getDieIcon(dVal);
                       return (
                         <span
                           key={dIdx}
-                          className={`font-mono font-black text-t12 px-2 py-0.5 rounded border flex items-center gap-1 ${col.bgClass} ${col.borderClass} ${col.textClass}`}
+                          className={`font-mono font-black text-t11 px-1.5 py-0.5 rounded border flex items-center gap-0.5 shrink-0 ${col.bgClass} ${col.borderClass} ${col.textClass}`}
                         >
-                          <DieIcon className="w-3.5 h-3.5 shrink-0 opacity-80" />
+                          <DieIcon className="w-3 h-3 shrink-0 opacity-80" />
                           <span>d{dVal}</span>
                         </span>
                       );

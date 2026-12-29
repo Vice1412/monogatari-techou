@@ -980,10 +980,11 @@ check(
 // 第四顆工具鈕被擠到第二列右端變孤立圖示；改短標籤＋<sm 收窄內距後 → 標頭 34px／一列。
 // 這裡鎖「短標籤存在且真的被藏／顯」，因為折行與否在 SSR 測不到。
 const headerSrc = stripComments(read('src/components/book/ChapterHeader.jsx'));
+// 2026-12-26：有 backOverride 時手機版也縮短為 backOverride.shortLabel || '返回'，避免與右側圓球／儲存鈕撞在一起。
 check(
   '手機標頭有短標籤（避免工具鈕折到第二列）',
-  count(headerSrc, 'sm:hidden') >= 1 && headerSrc.includes("exitLabelShort = backOverride ? backOverride.label : '首頁'") && !headerSrc.includes('合上書本 · 返回封面'),
-  `sm:hidden ${count(headerSrc, 'sm:hidden')} 處／短標籤「首頁」 ${headerSrc.includes("exitLabelShort = backOverride ? backOverride.label : '首頁'")}／舊長標籤殘留 ${headerSrc.includes('合上書本 · 返回封面')}`
+  count(headerSrc, 'sm:hidden') >= 1 && headerSrc.includes("exitLabelShort = backOverride ? (backOverride.shortLabel || '返回') : '首頁'") && !headerSrc.includes('合上書本 · 返回封面'),
+  `sm:hidden ${count(headerSrc, 'sm:hidden')} 處／短標籤「首頁／返回」 ${headerSrc.includes("exitLabelShort = backOverride ? (backOverride.shortLabel || '返回') : '首頁'")}／舊長標籤殘留 ${headerSrc.includes('合上書本 · 返回封面')}`
 );
 
 /* ────────────────────────────────────────────────────────────────

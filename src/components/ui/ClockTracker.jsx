@@ -149,7 +149,7 @@ export default function ClockTracker({
           <circle
             cx={center}
             cy={center}
-            r={radius * 0.3}
+            r={Math.max(radius * 0.38, 17)}
             fill="#fbf7ee"
             stroke={t.stroke}
             strokeWidth="1.5"
@@ -158,7 +158,7 @@ export default function ClockTracker({
 
         {/* Center Text */}
         <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
-          <span className="font-mono font-bold text-xs text-[#2c221e]">
+          <span className="font-mono font-bold text-t11 leading-none tabular-nums text-[#2c221e]">
             {filledSegments}/{totalSegments}
           </span>
         </div>

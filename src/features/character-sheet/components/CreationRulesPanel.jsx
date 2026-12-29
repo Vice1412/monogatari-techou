@@ -41,6 +41,7 @@ import {
   isTechnosphereEnabled,
   modeRestrictsEquipment
 } from '../data/technospheres';
+import { useCloud } from '../../../data/useCloud';
 import rulesData from '../data/rulesData.json';
 
 const ALL_CLASS_NAMES = Object.freeze(Object.keys(rulesData.classes));
@@ -189,6 +190,8 @@ export default function CreationRulesPanel({
   // 理由寫在檔頭（吃掉每一頁第一屏的成本太高）。
   const [open, setOpen] = useState(defaultOpen);
   const [classPickerOpen, setClassPickerOpen] = useState(false);
+  const cloudState = useCloud();
+  const isOnlinePlayer = Boolean(cloudState.campaignId && cloudState.role === 'player');
   const isDefault = isDefaultCreationRules(rules);
   // 摘要吃的是角色身上那份 `creationRules`（`diff` prop）——`describeRulesDiff`
   // 自己會先走 `diffCreationRules` 濾掉「開過又關掉」的殘留，再逐條判斷是不是派生的。
@@ -295,6 +298,11 @@ export default function CreationRulesPanel({
             GM 列出的開卡需求。這是<strong>這一張卡</strong>的規則——改它不會影響名冊裡的其他角色，
             其他角色之後的改動也不會影響這一張。官方標準以外的手冊、金手指、公測修訂與開局英雄技能都在這裡開。
           </p>
+          {isOnlinePlayer && (
+            <p className="text-t12 font-bold leading-relaxed" style={{ color: theme.accent }}>
+              聯機團的開卡規則請以 GM 公告為準。
+            </p>
+          )}
 
           {/* 開關 */}
           <div className="space-y-1.5">

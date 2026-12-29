@@ -13,6 +13,7 @@
 
 import { parseSkillFormulaSegments } from './skillFormulaEvaluator.jsx';
 import { isSeedEffectActiveAt } from '../data/skillSuboptionsData.js';
+import { formatArmorDefDisplay } from './equipmentRules.js';
 
 const OFFENSIVE_SENTINEL = '\u26A1';
 
@@ -380,11 +381,16 @@ export function formatEquipmentCopyText({
 
   const header = `**${buildCharPrefix(characterName)}【${cleanCopyInlineText(slotLabel || '裝備')}｜${cleanName}】**`;
   const statParts = [];
-  if (item.def !== undefined && item.def !== null && item.def !== '') {
-    statParts.push(`物防：${cleanCopyInlineText(item.def)}`);
+  const armorFormulaStats = (item.def === undefined || item.mdef === undefined)
+    ? formatArmorDefDisplay(item)
+    : { def: '', mdef: '' };
+  const resolvedDef = (item.def !== undefined && item.def !== null && item.def !== '') ? item.def : armorFormulaStats.def;
+  const resolvedMdef = (item.mdef !== undefined && item.mdef !== null && item.mdef !== '') ? item.mdef : armorFormulaStats.mdef;
+  if (resolvedDef !== undefined && resolvedDef !== null && resolvedDef !== '') {
+    statParts.push(`物防：${cleanCopyInlineText(resolvedDef)}`);
   }
-  if (item.mdef !== undefined && item.mdef !== null && item.mdef !== '') {
-    statParts.push(`魔防：${cleanCopyInlineText(item.mdef)}`);
+  if (resolvedMdef !== undefined && resolvedMdef !== null && resolvedMdef !== '') {
+    statParts.push(`魔防：${cleanCopyInlineText(resolvedMdef)}`);
   }
   const defBonus = Number(item.defBonus) || 0;
   const mdefBonus = Number(item.mdefBonus) || 0;

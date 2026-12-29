@@ -343,12 +343,81 @@ export const computeArmorOutcome = (armor, dice = {}, { initiativeVariant = fals
   return { def, mdef, initMod: profile.initMod || 0 };
 };
 
+const ARMOR_ATTR_LABELS = { dex: '靈巧', ins: '洞察', mig: '力量', wlp: '意志' };
+
+/**
+ * 將防具公式（如 `11`、`dex+1`、`ins+1`）轉為玩家易讀的中文顯示。
+ * 相容先攻變體側寫；若傳入的是舊資料格式（直接帶 `def`/`mdef`）亦會退回讀取。
+ */
+export const formatArmorFormula = (formula) => {
+  if (formula === undefined || formula === null || formula === '') return '';
+  const parsed = parseArmorFormula(formula);
+  if (parsed.kind === 'fixed') return String(parsed.value);
+  if (parsed.kind === 'dex' || parsed.kind === 'ins') {
+    const label = ARMOR_ATTR_LABELS[parsed.kind];
+    if (!parsed.bonus) return label;
+    return parsed.bonus > 0 ? `${label} + ${parsed.bonus}` : `${label} - ${Math.abs(parsed.bonus)}`;
+  }
+  return String(formula);
+};
+
+export const formatArmorDefDisplay = (armor, { initiativeVariant = false } = {}) => {
+  if (!armor) return { def: '', mdef: '' };
+  const profile = getArmorProfile(armor, initiativeVariant) || armor;
+  const def = profile.defFormula !== undefined
+    ? formatArmorFormula(profile.defFormula)
+    : (armor.def !== undefined && armor.def !== null ? String(armor.def) : '');
+  const mdef = profile.mdefFormula !== undefined
+    ? formatArmorFormula(profile.mdefFormula)
+    : (armor.mdef !== undefined && armor.mdef !== null ? String(armor.mdef) : '');
+  return { def, mdef };
+};
+
 /** 盾牌對這個角色的實際加值 */
 export const computeShieldOutcome = (shield) => ({
   defBonus: shield?.defBonus || 0,
   mdefBonus: shield?.mdefBonus || 0,
   initMod: shield?.initMod || 0
 });
+
+/**
+ * 格式化盾牌防禦加值文字（優先讀取 defBonus / mdefBonus，相容舊格式 def / mdef）。
+ */
+export const formatShieldDefDisplay = (shield) => {
+  if (!shield) return { def: '+0', mdef: '+0' };
+  const formatVal = (bonus, legacy) => {
+    if (bonus !== undefined && bonus !== null && bonus !== '') {
+      const n = Number(bonus);
+      if (Number.isFinite(n)) return n >= 0 ? `+${n}` : `${n}`;
+      return String(bonus);
+    }
+    if (legacy !== undefined && legacy !== null && legacy !== '') return String(legacy);
+    return '+0';
+  };
+  return {
+    def: formatVal(shield.defBonus, shield.def),
+    mdef: formatVal(shield.mdefBonus, shield.mdef),
+  };
+};
+
+/** 查詢技能在所有職業中的最高／總 SL */
+export const getSkillSL = (character, skillName) => (
+  (character?.classes || []).reduce(
+    (sum, cl) => sum + (cl.skills || [])
+      .filter((sk) => sk.name === skillName)
+      .reduce((s, sk) => s + (Number(sk.sl) || 0), 0),
+    0,
+  )
+);
+
+/**
+ * 武器掌握被動命中加值（官方核心規則：近戰武器掌握／遠程武器掌握，每級 SL 命中 +1）。
+ */
+export const getWeaponMasteryAccuracyBonus = (character, weapon) => {
+  if (!weapon) return 0;
+  const isRanged = weapon.range === '遠程' || /遠程/.test(String(weapon.range || ''));
+  return getSkillSL(character, isRanged ? '遠程武器掌握' : '近戰武器掌握');
+};
 
 // ─────────────────────────────────────────────────────────── 職業技能查詢
 

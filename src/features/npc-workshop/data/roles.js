@@ -195,7 +195,7 @@ export const ROLES_DATA = {
     base: { DEX: "d8", INS: "d8", MIG: "d8", WLP: "d8", initBase: 8, def: 2, mdef: 1 },
     levels: { 5: { hp: 50, mp: 45, acc: 0, dmg: 0 }, 10: { hp: 60, mp: 50, acc: 1, dmg: 0 }, 20: { wlp: "d10", hp: 80, mp: 70, acc: 2, dmg: 5 }, 30: { wlp: "d10", hp: 100, mp: 80, acc: 3, dmg: 5 }, 40: { ins: "d10", wlp: "d10", hp: 120, mp: 90, acc: 4, dmg: 10 }, 50: { ins: "d10", wlp: "d10", hp: 140, mp: 100, acc: 5, dmg: 10 }, 60: { dex: "d10", ins: "d10", wlp: "d10", hp: 160, mp: 110, acc: 6, dmg: 15 } },
     defaultSkills: [
-      { id: "s1", isDefault: true, category: "attack", originalName: "普通攻擊", attack: { distance: "{distance}", formula: "{formula}", baseDmg: 5, type: "{type}", extra: "被此攻擊命中的每個目標{effect}。", builderHint: "*(如果你選擇了憤怒或中毒，系統已為此 NPC 自動增加了一個額外的屬性弱點。)*" }, selectionsConfig: [{ key: "distance", label: "距離", options: ["近戰", "遠程"] }, { key: "formula", label: "公式", options: ["[DEX + INS]", "[DEX + WLP]"] }, { key: "type", label: "屬性", options: DAMAGE_TYPES }, { key: "effect", label: "附加效果", options: ["失去[少量]的 MP", "失去 1 點 IP", "受到眩暈", "受到憤怒", "受到中毒", "受到動搖", "受到緩慢", "受到虛弱"] }] }
+      { id: "s1", isDefault: true, category: "attack", originalName: "普通攻擊", attack: { distance: "{distance}", formula: "{formula}", baseDmg: 5, type: "{type}", extra: "被此攻擊命中的每個目標{effect}。", builderHint: "（如果你選擇了憤怒或中毒，系統已為此 NPC 自動增加了一個額外的屬性弱點。）" }, selectionsConfig: [{ key: "distance", label: "距離", options: ["近戰", "遠程"] }, { key: "formula", label: "公式", options: ["[DEX + INS]", "[DEX + WLP]"] }, { key: "type", label: "屬性", options: DAMAGE_TYPES }, { key: "effect", label: "附加效果", options: ["失去[少量]的 MP", "失去 1 點 IP", "受到眩暈", "受到憤怒", "受到中毒", "受到動搖", "受到緩慢", "受到虛弱"] }] }
     ],
     levelPassives: [{ unlockLevel: 10, id: "sab_p10", category: "rule", originalName: "Lv.10 解鎖天賦：精準打擊", originalDesc: "你專精於特定攻擊方式，使你的{bonus}獲得 +3 加成。", selectionsConfig: [{ key: "bonus", label: "加成選擇", options: ["命中檢定", "施法檢定"] }], hideInPreview: true }, { unlockLevel: 30, id: "sab_p30", category: "rule", originalName: "Lv.30 解鎖天賦：無情攻勢", originalDesc: "只要此 NPC 未處於危機狀態，普通攻擊造成的傷害無視抗性。" }],
     availableSkills: [
@@ -253,14 +253,14 @@ export const ROLES_DATA = {
     base: { DEX: "d8", INS: "d8", MIG: "d8", WLP: "d8", initBase: 8, def: 2, mdef: 1 },
     levels: { 5: { hp: 50, mp: 45, acc: 0, dmg: 0 }, 10: { hp: 60, mp: 50, acc: 1, dmg: 0 }, 20: { mig: "d10", hp: 90, mp: 60, acc: 2, dmg: 5 }, 30: { mig: "d10", hp: 110, mp: 70, acc: 3, dmg: 5 }, 40: { mig: "d10", wlp: "d10", hp: 130, mp: 90, acc: 4, dmg: 10 }, 50: { mig: "d10", wlp: "d10", hp: 150, mp: 100, acc: 5, dmg: 10 }, 60: { dex: "d10", mig: "d10", wlp: "d10", hp: 170, mp: 110, acc: 6, dmg: 15 } },
     defaultSkills: [{ id: "gu1", isDefault: true, category: "attack", originalName: "普通攻擊", attack: { distance: "{distance}", formula: "[DEX + MIG]", baseDmg: 5, type: "{type}", extra: "命中目標受到{status}狀態。" }, selectionsConfig: [{ key: "distance", label: "距離", options: ["近戰", "遠程"] }, { key: "type", label: "屬性", options: DAMAGE_TYPES }, { key: "status", label: "狀態", options: ["眩暈", "動搖", "緩慢", "虛弱"] }] }, { id: "gu2", isDefault: true, category: "attack", originalName: "強力攻擊", attack: { distance: "近戰", formula: "[MIG + MIG]", baseDmg: 10, type: "{type}" }, selectionsConfig: [{ key: "distance", label: "距離", options: ["近戰", "遠程"] }, { key: "type", label: "屬性", options: DAMAGE_TYPES }] }],
-    levelPassives: [{ unlockLevel: 10, id: "gu_p10", category: "rule", originalName: "Lv.10 解鎖天賦：額外抗性", originalDesc: "添加對兩種傷害類型（<物理>除外）的抗性。*(系統已自動為你增加上方屬性面板的抗性額度)*", modifiers: { extraResistance: 2 }, hideInPreview: true }, { unlockLevel: 30, id: "gu_p30", category: "rule", originalName: "Lv.30 解鎖天賦：雙重防禦提升", originalDesc: "物防獲得 +2 加成，魔防獲得 +1 加成。(已自動計算至面板)", modifiers: { def: 2, mdef: 1 }, hideInPreview: true }, { unlockLevel: 50, id: "gu_p50", category: "rule", originalName: "Lv.50 解鎖天賦：異常免疫", originalDesc: "添加對{imm1}和{imm2}的免疫。", selectionsConfig: [{ key: "imm1", label: "免疫1", options: ["中毒", "動搖", "虛弱"] }, { key: "imm2", label: "免疫2", options: ["無", "中毒", "動搖", "虛弱"] }], hideInPreview: true }],
+    levelPassives: [{ unlockLevel: 10, id: "gu_p10", category: "rule", originalName: "Lv.10 解鎖天賦：額外抗性", originalDesc: "添加對兩種傷害類型（<物理>除外）的抗性。（系統已自動為你增加上方屬性面板的抗性額度）", modifiers: { extraResistance: 2 }, hideInPreview: true }, { unlockLevel: 30, id: "gu_p30", category: "rule", originalName: "Lv.30 解鎖天賦：雙重防禦提升", originalDesc: "物防獲得 +2 加成，魔防獲得 +1 加成。(已自動計算至面板)", modifiers: { def: 2, mdef: 1 }, hideInPreview: true }, { unlockLevel: 50, id: "gu_p50", category: "rule", originalName: "Lv.50 解鎖天賦：異常免疫", originalDesc: "添加對{imm1}和{imm2}的免疫。", selectionsConfig: [{ key: "imm1", label: "免疫1", options: ["中毒", "動搖", "虛弱"] }, { key: "imm2", label: "免疫2", options: ["無", "中毒", "動搖", "虛弱"] }], hideInPreview: true }],
     availableSkills: [
       { id: "gu_cust_0", source: "customization", category: "rule", originalName: "額外定位技能", originalDesc: "將此客製化額度轉換為 1 個額外的定位技能。(系統已自動為你增加下方的定位技能可用額度)", modifiers: { extraRoleSkill: 1 }, reqRank: ["士兵", "精英"], hideInPreview: true },
       { id: "gu_cust_1", source: "customization", category: "rule", originalName: "攔截（特殊規則）", originalDesc: "這與守護者的「保護」技能相同，但使用次數無限制，且只能保護此 NPC 在衝突場景開始時選擇的特定盟友。" },
       { id: "gu_cust_2", source: "customization", category: "rule", originalName: "威脅（特殊規則）", originalDesc: "如果可以，敵人必須將此 NPC 包含在他們的攻擊和攻擊性咒語的目標之中。當此 NPC 受到其具有弱點的類型的傷害時，他們將失去此特殊規則，直到他們的下一回合開始。" },
       { id: "gu_cust_3", source: "customization", category: "rule", originalName: "弱點阻擋（特殊規則）", originalDesc: "選擇一個精英或冠位盟友的一個弱點：只要此 NPC 在場景中，該弱點就會被替換為抗性。" },
       { id: "gu_cust_4", source: "customization", category: "rule", originalName: "堅定不移的支援（特殊規則）", originalDesc: "反派盟友可以花費終結點來喚起此 NPC 的一個特質，以重骰他們自己的檢定。當反派這樣做時，如果兩顆骰子顯示相同的數字（且不是大失敗），他們的檢定將觸發大成功。" },
-      { id: "gu_skill_1", source: "roleSkill", category: "rule", originalName: "技能：額外抗性", originalDesc: "添加對兩種傷害類型的抗性。*(系統已自動為你增加上方屬性面板的抗性額度)*", modifiers: { extraResistance: 2 }, hideInPreview: true },
+      { id: "gu_skill_1", source: "roleSkill", category: "rule", originalName: "技能：額外抗性", originalDesc: "添加對兩種傷害類型的抗性。（系統已自動為你增加上方屬性面板的抗性額度）", modifiers: { extraResistance: 2 }, hideInPreview: true },
       { id: "gu_skill_2", source: "roleSkill", category: "rule", originalName: "技能：多重攻擊", originalDesc: "普通攻擊獲得多重（2）。此選項僅適用於精英和冠位。", reqRank: ["精英", "冠位"], hideInPreview: true },
       { id: "gu_skill_3", source: "roleSkill", category: "rule", originalName: "技能：無視抗性", originalDesc: "普通攻擊造成的傷害無視抗性。", hideInPreview: true },
       { id: "gu_skill_4", source: "roleSkill", category: "rule", originalName: "技能：淨化強擊", originalDesc: "當敵人被強力攻擊命中時，如果該敵人受到{status}影響，他們將不再受到任何持續時間為「場景」且正在影響他們的咒語影響。", selectionsConfig: [{ key: "status", label: "異常狀態", options: ["眩暈", "動搖", "緩慢", "虛弱"] }], hideInPreview: true },
@@ -303,9 +303,9 @@ export const ROLES_DATA = {
       { id: "su_spell", isDefault: true, source: "baseAbility", category: "spell", originalName: "輔助咒語書", originalDesc: "從列表中學習 2 個咒語；或學習 1 個咒語，並將最大 MP 增加 10 點。", spellConfig: { capacity: 2, options: ["最大 MP +10", "光環", "覺醒", "屏障", "淨化", "預測", "元素防護罩", "治癒", "魔鏡", "加速", "加強", "魂之帷幕", "戰吼"] }, hideInPreview: true }
     ],
     levelPassives: [
-      { unlockLevel: 10, id: "su_p10", category: "rule", originalName: "Lv.10 解鎖天賦：額外抗性", originalDesc: "添加對兩種傷害類型（<物理>除外）的抗性。*(請至上方屬性面板配置)*", modifiers: { extraResistance: 2 }, hideInPreview: true },
+      { unlockLevel: 10, id: "su_p10", category: "rule", originalName: "Lv.10 解鎖天賦：額外抗性", originalDesc: "添加對兩種傷害類型（<物理>除外）的抗性。（請至上方屬性面板配置）", modifiers: { extraResistance: 2 }, hideInPreview: true },
       { unlockLevel: 30, id: "su_p30", category: "rule", originalName: "Lv.30 解鎖天賦：雙重防禦提升", originalDesc: "物防獲得 +1 加成，魔防獲得 +2 加成。(已自動計算至面板)", modifiers: { def: 1, mdef: 2 }, hideInPreview: true },
-      { unlockLevel: 50, id: "su_p50", category: "rule", originalName: "Lv.50 解鎖天賦：額外免疫", originalDesc: "添加對一種傷害類型（<物理>除外）的免疫。*(請至上方屬性面板配置)*", modifiers: { extraImmunity: 1 }, hideInPreview: true }
+      { unlockLevel: 50, id: "su_p50", category: "rule", originalName: "Lv.50 解鎖天賦：額外免疫", originalDesc: "添加對一種傷害類型（<物理>除外）的免疫。（請至上方屬性面板配置）", modifiers: { extraImmunity: 1 }, hideInPreview: true }
     ],
     availableSkills: [
       { id: "su_cust_0", source: "customization", category: "rule", originalName: "額外定位技能", originalDesc: "將此客製化額度轉換為 1 個額外的定位技能。(系統已自動為你增加下方的定位技能可用額度)", modifiers: { extraRoleSkill: 1 }, reqRank: ["士兵", "精英"], hideInPreview: true },
@@ -317,7 +317,7 @@ export const ROLES_DATA = {
       { id: "su_skill_2", source: "roleSkill", category: "rule", originalName: "技能：魔防打擊", originalDesc: "普通攻擊目標改為魔防而非物防。", hideInPreview: true },
       { id: "su_skill_3", source: "roleSkill", category: "rule", originalName: "技能：附帶異常", originalDesc: "被普通攻擊命中的生物受到{status}。", selectionsConfig: [{ key: "status", label: "異常狀態", options: ["眩暈", "動搖", "緩慢", "虛弱"] }], hideInPreview: true },
       { id: "su_skill_4", source: "roleSkill", category: "rule", originalName: "技能：普攻回魔", originalDesc: "當普通攻擊命中一個或多個目標時，此 NPC 恢復 10 點 MP，如果此 NPC 為 30 級或更高則恢復 20 點 MP。", hideInPreview: true },
-      { id: "su_skill_5", source: "roleSkill", category: "rule", originalName: "能力：冠位輔助", originalDesc: "此 NPC 同時獲得「建議」和「鼓舞」技能，但對一種額外的傷害類型具有弱點。此選項僅適用於冠位。\n*(選擇此技能後，建議與鼓舞將無須消耗客製化額度，系統將自動整合至面板中)*", reqRank: ["冠位"], selectionsConfig: [{ key: "encRes", label: "鼓舞-恢復", options: ["HP", "MP"], isLinked: true }, { key: "encStat", label: "鼓舞-提升", options: ["DEX", "INS", "MIG", "WLP"], isLinked: true }], hideInPreview: true },
+      { id: "su_skill_5", source: "roleSkill", category: "rule", originalName: "能力：冠位輔助", originalDesc: "此 NPC 同時獲得「建議」和「鼓舞」技能，但對一種額外的傷害類型具有弱點。此選項僅適用於冠位。\n（選擇此技能後，建議與鼓舞將無須消耗客製化額度，系統將自動整合至面板中）", reqRank: ["冠位"], selectionsConfig: [{ key: "encRes", label: "鼓舞-恢復", options: ["HP", "MP"], isLinked: true }, { key: "encStat", label: "鼓舞-提升", options: ["DEX", "INS", "MIG", "WLP"], isLinked: true }], hideInPreview: true },
       { id: "su_skill_6", source: "roleSkill", category: "rule", originalName: "技能：強化建議", originalDesc: "建議技能現在允許所選盟友恢復所有狀態效果。", hideInPreview: true },
       { id: "su_skill_7", source: "roleSkill", category: "action", originalName: "技能：戰略指揮（獨特動作）", originalDesc: "此 NPC 可以使用一個動作並花費 10 點 MP 來選擇一個能聽見他們聲音且在該輪次中仍有一個或多個回合要執行的盟友。該盟友將在此 NPC 的回合結束後立即執行他們的下一回合；該盟友在該回合中第一次造成傷害時，他們造成 10 點額外傷害。" },
       { id: "su_skill_8", source: "roleSkill", category: "rule", originalName: "技能：追擊（特殊規則）", originalDesc: "每回合一次，在盟友用攻擊命中一個或多個敵人後，如果該盟友受到此 NPC 施放且持續時間為「場景」的咒語影響，此 NPC 以普通攻擊對其中一個隨機選擇的敵人執行一次自由攻擊（在攻擊結算後）。在決定傷害時，將 HR 視為 0。" },
@@ -355,9 +355,9 @@ export const ROLES_DATA = {
 
         // Handle su_skill_5 (冠位輔助) dynamic rendering
         if (skill.libId === 'su_skill_5') {
-          const suggestText = hasUpgradedSuggest ? "該盟友從所有狀態效果中恢復，並且在他們於此 NPC 的下一回合開始前執行的第一次檢定中獲得 +3 加成。" : "該盟友從眩眩暈和動搖中恢復，並且在他們於此 NPC 的下一回合開始前執行的第一次檢定中獲得 +3 加成。";
+          const suggestText = hasUpgradedSuggest ? "該盟友從所有狀態效果中恢復，並且在他們於此 NPC 的下一回合開始前執行的第一次檢定中獲得 +3 加成。" : "該盟友從眩暈和動搖中恢復，並且在他們於此 NPC 的下一回合開始前執行的第一次檢定中獲得 +3 加成。";
           const encRes = skill.selections?.encRes || "____"; const encStat = skill.selections?.encStat || "____";
-          skill.originalDesc = `此 NPC 獲得 1 個額外弱點(已反映至上方)。\n*(系統已將「建議」與「鼓舞」自動加入【其餘行動】欄位)*`;
+          skill.originalDesc = `此 NPC 獲得 1 個額外弱點(已反映至上方)。\n（系統已將「建議」與「鼓舞」自動加入【其餘行動】欄位）`;
           skill.hideInPreview = true;
 
           result.push(skill);

@@ -20,10 +20,13 @@ const keys = (items) => items.filter((i) => !i.divider).map((i) => i.key).join('
 
 // A. 選單：沒連團／GM／玩家各看到什麼
 check('A1 沒連團：建團、加入', keys(buildCloudMenuItems({ state: { campaignId: null }, on })) === 'create,join');
-check('A2 GM：邀請碼、複製連結、重設、離開', keys(buildCloudMenuItems({ state: { campaignId: 'c', role: 'gm' }, inviteCode: 'ABCD', on })) === 'invite,link,rotate,leave');
-check('A3 玩家：取回、離開（看不到邀請碼）', keys(buildCloudMenuItems({ state: { campaignId: 'c', role: 'player' }, on })) === 'reclaim,leave');
+check('A2 GM：房間資訊、邀請碼、複製連結、重設、離開', keys(buildCloudMenuItems({ state: { campaignId: 'c', role: 'gm' }, inviteCode: 'ABCD', on })) === 'info,invite,link,rotate,leave');
+check('A3 玩家：房間資訊、取回、離開（看不到邀請碼）', keys(buildCloudMenuItems({ state: { campaignId: 'c', role: 'player' }, on })) === 'info,reclaim,leave');
 check('A4 GM 邀請碼還沒拿到時複製鈕停用', buildCloudMenuItems({ state: { campaignId: 'c', role: 'gm' }, inviteCode: null, on }).find((i) => i.key === 'link').disabled === true);
-check('A5 GM 選單顯示邀請碼', buildCloudMenuItems({ state: { campaignId: 'c', role: 'gm' }, inviteCode: 'K7QX', on })[0].label === '邀請碼：K7QX');
+check('A5 GM 選單顯示房間身分與邀請碼', (() => {
+  const items = buildCloudMenuItems({ state: { campaignId: 'c', campaignName: '測試團', role: 'gm' }, inviteCode: 'K7QX', on });
+  return items[0].key === 'info' && items[0].label === '測試團' && items[0].desc === '身分：GM' && items.find((i) => i.key === 'invite')?.label === '邀請碼：K7QX';
+})());
 
 // B. 狀態小字
 check('B1 沒連團不顯示狀態', cloudStatusText({ campaignId: null, status: 'synced' }) === '');

@@ -48,6 +48,8 @@ export default function CombatantCard({
   battleRules = {},
   activeSide = 'players',
   isGmView = true,
+  canEdit = null,
+  canControlTurn = null,
   onCompleteTurn,
   onRestoreTurn,
   onQuickHpDelta,
@@ -64,6 +66,9 @@ export default function CombatantCard({
 
   const view = projectCombatantForViewer(combatant, { isGmView, battleRules });
   const isPlayer = view.isPlayer;
+  const effectiveCanEdit = canEdit === null ? (isGmView || isPlayer) : Boolean(canEdit);
+  const effectiveCanControlTurn = canControlTurn === null ? (isGmView || isPlayer) : Boolean(canControlTurn);
+  const statusImmunities = Array.isArray(combatant.statusImmunities) ? combatant.statusImmunities.filter(Boolean) : [];
   const mySide = isPlayer ? 'players' : 'enemies';
   const isMySideActive = activeSide === mySide;
 
@@ -130,7 +135,7 @@ export default function CombatantCard({
       <div className={`h-1 w-full transition-colors duration-160 ${identityTone}`} />
 
       {/* 輪到該陣營且掛著上輪防禦時：頂端一鍵解除提醒 */}
-      {isMySideActive && !isExhausted && (combatant.isGuarding || combatant.coveringId) && (
+      {effectiveCanControlTurn && isMySideActive && !isExhausted && (combatant.isGuarding || combatant.coveringId) && (
         <div
           data-testid={`guard-reminder-${combatant.instanceId}`}
           className="px-3 py-1.5 bg-signal-ip/15 border-b border-signal-ip/40 flex items-center justify-between gap-2 text-t12"
@@ -194,8 +199,8 @@ export default function CombatantCard({
             )}
           </div>
 
-          {/* 副標題列：職業／物種 ＋ 雙防 ＋ 先攻 */}
-          <div className="flex items-center gap-1.5 text-t11 text-ink-2 mt-0.5 flex-wrap tabular-nums">
+          {/* 副標題列：職業／物種 ＋ 雙防 ＋ 先攻（避免折行時行尾殘留孤立 ·） */}
+          <div className="flex items-center gap-x-2 gap-y-0.5 text-t11 text-ink-2 mt-0.5 flex-wrap tabular-nums">
             {view.showRankAndSpecies && (
               <span>
                 {isPlayer
@@ -204,23 +209,15 @@ export default function CombatantCard({
               </span>
             )}
             {view.showStatsAndDef ? (
-              <>
-                <span className="text-ink-3">·</span>
+              <span className="inline-flex items-center gap-x-2 flex-wrap whitespace-nowrap">
                 <span>DEF {view.effectiveStats.defense}</span>
-                <span className="text-ink-3">·</span>
                 <span>M.DEF {view.effectiveStats.magicDefense}</span>
                 {!battleRules.initiativeVariant && !isPlayer && (
-                  <>
-                    <span className="text-ink-3">·</span>
-                    <span>先攻 {combatant.initiative >= 0 ? `+${combatant.initiative}` : combatant.initiative}</span>
-                  </>
+                  <span>先攻 {combatant.initiative >= 0 ? `+${combatant.initiative}` : combatant.initiative}</span>
                 )}
-              </>
+              </span>
             ) : (
-              <>
-                <span className="text-ink-3">·</span>
-                <span className="text-ink-3">DEF 未知 · M.DEF 未知</span>
-              </>
+              <span className="text-ink-3 whitespace-nowrap">DEF 未知 · M.DEF 未知</span>
             )}
           </div>
         </div>
@@ -234,7 +231,7 @@ export default function CombatantCard({
           >
             {Array.from({ length: Math.max(1, turnsMax) }).map((_, idx) => {
               const lit = !combatant.defeatedState && !combatant.isStaggered && idx < turnsRem;
-              const canOperate = isGmView || isPlayer;
+              const canOperate = effectiveCanControlTurn;
               return (
                 <button
                   key={idx}
@@ -255,7 +252,7 @@ export default function CombatantCard({
             })}
           </div>
 
-          {(isGmView || isPlayer) && !combatant.defeatedState && !combatant.isStaggered && (
+          {effectiveCanControlTurn && !combatant.defeatedState && !combatant.isStaggered && (
             <div className="flex items-center gap-1">
               {turnsRem > 0 ? (
                 <>
@@ -296,7 +293,7 @@ export default function CombatantCard({
       </div>
 
       {/* 前後排切換列（啟用前後排且為玩家陣營時顯示） */}
-      {isPlayer && battleRules.combatRows && !combatant.defeatedState && (
+      {effectiveCanControlTurn && isPlayer && battleRules.combatRows && !combatant.defeatedState && (
         <div
           data-testid={`row-bar-${combatant.instanceId}`}
           className="px-3 py-1.5 border-b border-cool-line/70 bg-cool-panel-2/40 flex items-center justify-between gap-2 text-t11"
@@ -366,7 +363,7 @@ export default function CombatantCard({
               ) : (
                 <span className="text-t11 text-ink-3 font-bold">數值未知</span>
               )}
-              {(isGmView || isPlayer) && (
+              {effectiveCanEdit && (
                 <div className="flex items-center gap-0.5 ml-1">
                   {[-5, -1, 1, 5].map((d) => (
                     <button
@@ -384,10 +381,18 @@ export default function CombatantCard({
           </div>
 
           <div className="w-full h-2 rounded-full bg-cool-shade overflow-hidden">
-            <div
-              className="h-full bg-signal-hp transition-all duration-200"
-              style={{ width: `${hpPercent}%` }}
-            />
+            {view.showHpMpNumbers ? (
+              <div
+                className="h-full bg-signal-hp transition-all duration-200"
+                style={{ width: `${hpPercent}%` }}
+              />
+            ) : (
+              <div
+                data-testid={`hp-bar-hidden-${combatant.instanceId}`}
+                className="h-full w-full bg-cool-line"
+                title="HP 數值尚未公開"
+              />
+            )}
           </div>
         </div>
 
@@ -398,10 +403,14 @@ export default function CombatantCard({
               <GiLightningTear className="w-3 h-3" /> MP
             </span>
             <div className="flex-1 h-1.5 rounded-full bg-cool-shade overflow-hidden">
-              <div
-                className="h-full bg-signal-mp transition-all duration-200"
-                style={{ width: `${mpPercent}%` }}
-              />
+              {view.showHpMpNumbers ? (
+                <div
+                  className="h-full bg-signal-mp transition-all duration-200"
+                  style={{ width: `${mpPercent}%` }}
+                />
+              ) : (
+                <div className="h-full w-full bg-cool-line" title="MP 數值尚未公開" />
+              )}
             </div>
             <span className="text-t11 text-ink shrink-0">
               {view.showHpMpNumbers ? `${curMp}/${maxMp}` : '未知'}
@@ -434,7 +443,7 @@ export default function CombatantCard({
         </div>
 
         {/* 0 HP 或已退場時之快捷裁定條 */}
-        {(isZeroHp || combatant.defeatedState) && (isGmView || isPlayer) && (
+        {(isZeroHp || combatant.defeatedState) && effectiveCanControlTurn && (
           <div
             data-testid={`defeated-bar-${combatant.instanceId}`}
             className="pt-1.5 border-t border-cool-line/60 flex items-center justify-between gap-1.5 flex-wrap text-t11"
@@ -636,6 +645,18 @@ export default function CombatantCard({
                 {notableAffinities.length > 0 ? '其餘相性未知' : '屬性相性：未知'}
               </span>
             )}
+          </div>
+        )}
+
+        {/* 異常狀態免疫摘要（敵人公開情報或 GM 視角下直接顯示，防止誤上異常） */}
+        {!isPlayer && (isGmView || view.showStatsAndDef) && statusImmunities.length > 0 && (
+          <div
+            data-testid={`status-immunities-${combatant.instanceId}`}
+            className="flex items-center gap-1 flex-wrap text-t10 font-bold text-[#1e4b39]"
+          >
+            <span className="px-1.5 py-0.5 rounded border border-signal-ok/50 bg-signal-ok/10">
+              免疫異常：{statusImmunities.join('、')}
+            </span>
           </div>
         )}
 

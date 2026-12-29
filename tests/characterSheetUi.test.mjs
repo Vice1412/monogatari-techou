@@ -3371,7 +3371,7 @@ section('CY. 立繪是主體（P12-b，2026-11-02：使用者原話「照片太�
    第一個 `>` 就是箭頭函式的 `>`，切片會停在 className 之前——
    於是 `flex-1` 與 `aspectRatio` 永遠掃不到，兩條斷言紅在「切錯地方」而不是「寫錯」。
    改用 tag 內唯一、而且位在 `style` **之後**的 `title` 當右界。 */
-const portraitTag = (hudCode.match(/data-testid="hud-portrait"[\s\S]{0,900}?title="點擊前往/) || [''])[0];
+const portraitTag = (hudCode.match(/data-testid="hud-portrait"[\s\S]{0,900}?title=\{?readOnly \? undefined : '點擊前往|data-testid="hud-portrait"[\s\S]{0,900}?title="點擊前往/) || [''])[0];
 /* 2026-11-03（第二版）：框從「用 `flex-1` 吃滿中欄剩餘高度」改成「高度跟著圖片比例」。
    舊契約（`flex-1`）在照片不是直幅時會留下一大塊底色——那正是使用者說的
    「空白的格子很醜」。新契約三件事：① 不再被拉伸（`shrink-0`）；
@@ -3690,10 +3690,12 @@ check('（DB-2）QuirkPickerModal 不再外露原始 Markdown **選用規則**�
   !quirkPickerBlankHtml.includes('**選用規則**') && quirkPickerBlankHtml.includes('選用規則</strong>'),
   true);
 
-check('（DB-3）CharacterSheet Toast 依 toastType 區分圖示並貼高於 footer（bottom-14）',
+// 2026-12-26：Toast 從右下 bottom-14 移到頂部置中並加 pointer-events-none，避免壓住表單輸入框與按鈕。
+check('（DB-3）CharacterSheet Toast 依 toastType 區分圖示、頂部置中且不攔截點擊',
   sheetSrc.includes('toastType') &&
   sheetSrc.includes('GiHazardSign') &&
-  sheetSrc.includes('bottom-14') &&
+  sheetSrc.includes('top-[calc(var(--chapter-header-h,52px)+12px)]') &&
+  sheetSrc.includes('pointer-events-none') &&
   /className=\{[\s\S]{0,40}?toastMessage\s*\?/.test(sheetSrc),
   true);
 

@@ -22,6 +22,8 @@ export const formatDamageResult = (outcome) => {
 
 const typeLabel = (damageType) => (damageType ? `${damageType}` : '物理');
 
+import { projectCombatantForViewer } from './combatEngine';
+
 /** 戰鬥紀錄的一行：「第 2 輪　哥布林 A 受到 10 點火傷害（弱點）　40 ➔ 20」。 */
 export const formatCombatLogEntry = (entry) => {
   if (!entry) return '';
@@ -37,8 +39,45 @@ export const formatCombatLogEntry = (entry) => {
   return '';
 };
 
+/**
+ * 依檢視者身分過濾戰鬥紀錄（防止玩家視角透過紀錄反推未公開敵人的總血量與弱點）。
+ */
+export const formatCombatLogEntryForViewer = (entry, { isGmView = true, combatants = [], battleRules = {} } = {}) => {
+  if (!entry) return '';
+  if (isGmView) return formatCombatLogEntry(entry);
+
+  const list = Array.isArray(combatants) ? combatants : [];
+  const target = (entry.targetId && list.find((c) => c && c.instanceId === entry.targetId))
+    || list.find((c) => c && c.name === entry.name)
+    || null;
+  if (!target) return formatCombatLogEntry(entry);
+
+  const view = projectCombatantForViewer(target, { isGmView: false, battleRules });
+  if (view.isPlayer) return formatCombatLogEntry(entry);
+
+  const round = `第 ${entry.round ?? 1} 輪`;
+  if (entry.kind === 'damage') {
+    const dmgType = typeLabel(entry.damageType);
+    const affKnown = view.visibleAffinities?.[dmgType] && view.visibleAffinities[dmgType] !== 'unknown';
+    const tag = affKnown && AFFINITY_TAG[entry.affinity] ? `（${AFFINITY_TAG[entry.affinity]}）` : '';
+    const hpTail = view.showHpMpNumbers ? `　${entry.hpBefore} ➔ ${entry.hpAfter}` : '';
+    return `${round}　${entry.name} 受到 ${entry.amount} 點${dmgType}傷害${tag}${hpTail}`;
+  }
+  if (entry.kind === 'heal') {
+    const res = entry.resource === 'mp' ? 'MP' : 'HP';
+    const valTail = view.showHpMpNumbers ? `　${entry.before} ➔ ${entry.after}` : '';
+    return `${round}　${entry.name} 回復 ${entry.amount} ${res}${valTail}`;
+  }
+  return '';
+};
+
 /** 「複製成文字」：整份紀錄一行一筆，可直接貼到 Discord。 */
 export const formatCombatLogText = (log) => (Array.isArray(log) ? log : [])
   .map(formatCombatLogEntry)
+  .filter(Boolean)
+  .join('\n');
+
+export const formatCombatLogTextForViewer = (log, options = {}) => (Array.isArray(log) ? log : [])
+  .map((entry) => formatCombatLogEntryForViewer(entry, options))
   .filter(Boolean)
   .join('\n');

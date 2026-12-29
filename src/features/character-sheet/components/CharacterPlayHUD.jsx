@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useRef } from 'react';
+import React, { useState, useMemo, useRef, useEffect } from 'react';
 import {
   ArrowLeft,
   Plus,
@@ -113,7 +113,16 @@ import { specFor, readEntry, setRecord, addRecord, removeRecord, planBuffUse, pl
 import FlowDataPanel from './FlowDataPanel';
 import SummonEntityCard from './SummonEntityCard';
 import { getCharacterTheme } from '../utils/characterThemes';
-import { getDualShieldState, withHrBonus, EQUIPMENT_SLOTS, applyEquipmentChoice } from '../utils/equipmentRules';
+import {
+  getDualShieldState,
+  withHrBonus,
+  EQUIPMENT_SLOTS,
+  applyEquipmentChoice,
+  formatArmorDefDisplay,
+  formatShieldDefDisplay,
+  getSkillSL,
+  getWeaponMasteryAccuracyBonus,
+} from '../utils/equipmentRules';
 // 金錢回饋（P9，2026-10-31）：判定與金額格式的唯一來源。
 // 面板只負責畫，不在這裡自己拼 `…z` 或自己算「還差多少」。
 import { formatZenit, describePurchase, MONEY_DIRECTIONS } from '../utils/zenitFeedback';
@@ -389,6 +398,8 @@ export default function CharacterPlayHUD({
   onOpenEditor,
   onOpenLog = null,
   onOpenDice = null,
+  onOpenCombat = null,
+  readOnly = false,
   roster = [],
   // NPC 檔案庫（羈絆可以連到名冊上的某張卡）。
   // 不傳時自己從 store 讀——生產端不傳，SSR 測試可以注入一組固定的名冊，
@@ -628,7 +639,7 @@ export default function CharacterPlayHUD({
   // Bond creator & editor modal
   const [isBondModalOpen, setIsBondModalOpen] = useState(initialBondModalOpen);
   const [newBondTarget, setNewBondTarget] = useState('');
-  const [newBondFeelings, setNewBondFeelings] = useState(['admiration']);
+  const [newBondFeelings, setNewBondFeelings] = useState([]);
   // 羈絆可以指向 NPC 檔案庫上的某張卡（P3）。
   // `npcId` 是**選填**的：羈絆對象本來就可以是王國、一把劍、死去的人，
   // 那些不在名冊裡，硬要連結等於逼玩家先建一張 NPC 才能寫羈絆。
@@ -851,9 +862,16 @@ export default function CharacterPlayHUD({
    * 所以 ref 在 `commit` 就更新，不等 render。所有寫入都走這裡。
    */
   const commit = (next) => {
+    if (readOnly) return;
     characterRef.current = next;
     onChange(next);
   };
+
+  useEffect(() => {
+    if (typeof window !== 'undefined' && typeof window.scrollTo === 'function') {
+      window.scrollTo({ top: 0, behavior: 'auto' });
+    }
+  }, [character?.id]);
 
   /**
    * 所有數值變更的唯一出口。
@@ -1542,6 +1560,7 @@ export default function CharacterPlayHUD({
 
   // Send Character to Combat Tracker
   const handleSendToCombat = () => {
+    if (readOnly) return;
     try {
       const activeCombat = readJSON(STORAGE_KEYS.activeCombat, { combatants: [] });
       const combatants = activeCombat.combatants || [];
@@ -1812,14 +1831,19 @@ export default function CharacterPlayHUD({
   };
 
   // Parse weapon checks & damage
-  const mainCheck = parseCheckFormula(mainWeapon.attr, stats);
+  const mainCheckRaw = parseCheckFormula(mainWeapon.attr, stats);
+  const mainCheck = { ...mainCheckRaw, mod: mainCheckRaw.mod + getWeaponMasteryAccuracyBonus(character, mainWeapon) };
   const mainDamage = parseDamageFormula(mainWeapon.damage);
 
-  const offCheck = offWeapon ? parseCheckFormula(offWeapon.attr, stats) : null;
+  const offCheckRaw = offWeapon ? parseCheckFormula(offWeapon.attr, stats) : null;
+  const offCheck = offCheckRaw ? { ...offCheckRaw, mod: offCheckRaw.mod + getWeaponMasteryAccuracyBonus(character, offWeapon) } : null;
   const offDamage = offWeapon ? parseDamageFormula(offWeapon.damage) : null;
 
   // Unarmed check
-  const unarmedCheck = parseCheckFormula('DEX + MIG', stats);
+  const unarmedCheckRaw = parseCheckFormula('DEX + MIG', stats);
+  const unarmedCheck = { ...unarmedCheckRaw, mod: unarmedCheckRaw.mod + getWeaponMasteryAccuracyBonus(character, { range: '近戰' }) };
+  const spellbladeSL = getSkillSL(character, '咒語之刃');
+  const canUseSpellbladeWeapon = spellbladeSL > 0 && mainWeapon && mainWeapon.category !== '奧術';
   // 徒手打擊的傷害式不再在這裡寫死。原本這裡有一行
   // `const unarmedDamage = parseDamageFormula('【HR + 0】物理')`，宣告了卻從沒被用過——
   // 真正顯示的地方自己又寫了一次 `[HR + 0]`。兩份寫死的字串就是 F-024 的成因，
@@ -1888,7 +1912,7 @@ export default function CharacterPlayHUD({
     // 名冊要在玩家挑選的那一刻是新鮮的（可能剛從 NPC 工坊回來）。
     refreshNpcPool();
     setNewBondTarget('');
-    setNewBondFeelings(['admiration']);
+    setNewBondFeelings([]);
     setNewBondNpcId('');
     setIsBondModalOpen(true);
   };
@@ -1917,7 +1941,7 @@ export default function CharacterPlayHUD({
       fields: []
     });
     setNewBondTarget('');
-    setNewBondFeelings(['admiration']);
+    setNewBondFeelings([]);
     setNewBondNpcId('');
     setIsBondModalOpen(false);
     showToast('已新增羈絆');
@@ -2099,6 +2123,15 @@ export default function CharacterPlayHUD({
           style={{ backgroundColor: theme.accent }}
         />
         {/* Top Utility & Sync Bar */}
+        {readOnly && (
+          <div
+            data-testid="hud-readonly-banner"
+            className="-mx-4 sm:-mx-5 -mt-4 px-4 sm:px-5 py-2 border-b bg-[#f4ebd9] text-xs font-bold text-[#3c2415] flex items-center gap-2"
+            style={{ borderColor: theme.border }}
+          >
+            <span>目前正在檢視隊友的角色卡（僅供檢視，無法修改）</span>
+          </div>
+        )}
         <div
           data-testid="hud-utility-bar"
           className="flex items-center justify-between flex-wrap gap-2 border-b -mx-4 sm:-mx-5 -mt-4 px-4 sm:px-5 py-2.5 transition-colors duration-200"
@@ -2107,21 +2140,33 @@ export default function CharacterPlayHUD({
           <div className="flex items-center gap-2 flex-wrap">
             <span className="font-serif font-black text-sm tracking-wider flex items-center gap-1.5" style={{ color: theme.textDark }}>
               <GiSparkles className="w-4 h-4" style={{ color: theme.accent }} />
-              <span>跑團中</span>
+              <span>{readOnly ? '檢視隊友' : '跑團中'}</span>
             </span>
             {isInActiveCombat && (
-              <span
-                data-testid="combat-sync-badge"
-                className="px-2 py-0.5 rounded bg-[#fffdf9] border border-[#d6c7ab] text-t11 font-bold text-[#3c2415]"
-                title="這個角色在戰鬥輪次裡，HP、MP、IP、物語點和異常狀態兩邊同步"
-              >
-                ● 已連動戰鬥輪次
-              </span>
+              onOpenCombat ? (
+                <button
+                  type="button"
+                  data-testid="combat-sync-badge"
+                  onClick={() => onOpenCombat()}
+                  className="px-2 py-0.5 rounded bg-[#fffdf9] hover:bg-[#f4ebd9] border border-[#d6c7ab] text-t11 font-bold text-[#3c2415] cursor-pointer transition-colors"
+                  title="點擊前往戰鬥輪次（HP、MP、IP、物語點和異常狀態兩邊同步）"
+                >
+                  ● 已連動戰鬥輪次
+                </button>
+              ) : (
+                <span
+                  data-testid="combat-sync-badge"
+                  className="px-2 py-0.5 rounded bg-[#fffdf9] border border-[#d6c7ab] text-t11 font-bold text-[#3c2415]"
+                  title="這個角色在戰鬥輪次裡，HP、MP、IP、物語點和異常狀態兩邊同步"
+                >
+                  ● 已連動戰鬥輪次
+                </span>
+              )
             )}
           </div>
 
           <div className="flex items-center gap-2 flex-wrap ml-auto">
-            {isReadyToLevelUp && (
+            {!readOnly && isReadyToLevelUp && (
               <button
                 type="button"
                 onClick={() => setIsLevelUpModalOpen(true)}
@@ -2132,43 +2177,64 @@ export default function CharacterPlayHUD({
               </button>
             )}
 
-            <button
-              type="button"
-              onClick={handleCampRest}
-              className="px-3 py-1.5 rounded bg-[#fffdf9] hover:bg-[#f4ebd9] border text-xs font-bold transition-colors flex items-center gap-1.5"
-              style={{ borderColor: theme.border, color: theme.textDark }}
-              title="回滿 HP 和 MP，解除所有異常狀態"
-            >
-              <GiCampfire className="w-3.5 h-3.5" style={{ color: theme.accent }} />
-              <span>營地休整</span>
-            </button>
+            {!readOnly && (
+              <button
+                type="button"
+                onClick={handleCampRest}
+                className="px-3 py-1.5 rounded bg-[#fffdf9] hover:bg-[#f4ebd9] border text-xs font-bold transition-colors flex items-center gap-1.5"
+                style={{ borderColor: theme.border, color: theme.textDark }}
+                title="回滿 HP 和 MP，解除所有異常狀態"
+              >
+                <GiCampfire className="w-3.5 h-3.5" style={{ color: theme.accent }} />
+                <span>營地休整</span>
+              </button>
+            )}
 
             {/* 2026-12-09（使用者確認用字）：原本一排八顆同級按鈕。
                 跑團節奏（三種「結束」）收進「結束…」；管理動作（編輯／履歷／列印）收進「更多」。
                 項目清單在 `utils/playToolbarMenus.js`，這裡只接上處理函式。 */}
-            <MenuButton
-              testId="hud-end-menu"
-              label="結束…"
-              items={buildEndScopeItems((scope) => handleResetScope(scope))}
-              defaultOpen={initialEndMenuOpen}
-              buttonClassName="px-3 py-1.5 rounded bg-[#fffdf9] hover:bg-[#f4ebd9] border text-xs font-bold transition-colors flex items-center gap-1.5"
-              buttonStyle={{ borderColor: theme.border, color: theme.textDark }}
-            />
+            {!readOnly && (
+              <MenuButton
+                testId="hud-end-menu"
+                label="結束…"
+                items={buildEndScopeItems((scope) => handleResetScope(scope))}
+                defaultOpen={initialEndMenuOpen}
+                buttonClassName="px-3 py-1.5 rounded bg-[#fffdf9] hover:bg-[#f4ebd9] border text-xs font-bold transition-colors flex items-center gap-1.5"
+                buttonStyle={{ borderColor: theme.border, color: theme.textDark }}
+              />
+            )}
 
-            <button
-              onClick={handleSendToCombat}
-              className="px-3 py-1.5 rounded bg-[#a63d40] hover:bg-[#8c3235] text-[#fffdf9] font-bold text-xs flex items-center gap-1.5 transition-colors"
-              title="把這個角色加進戰鬥輪次，HP 等數值會兩邊同步"
-            >
-              <GiCrossedSwords className="w-3.5 h-3.5" />
-              <span>加入戰鬥輪次</span>
-            </button>
+            {!readOnly && (
+              cloud.isPlayerInCampaign() ? (
+                onOpenCombat && (
+                  <button
+                    type="button"
+                    onClick={() => onOpenCombat()}
+                    className="px-3 py-1.5 rounded bg-[#fffdf9] hover:bg-[#f4ebd9] border font-bold text-xs flex items-center gap-1.5 transition-colors cursor-pointer"
+                    style={{ borderColor: theme.border, color: theme.textDark }}
+                    title="聯機模式請由 GM 將角色加進戰鬥輪次"
+                  >
+                    <GiCrossedSwords className="w-3.5 h-3.5" style={{ color: theme.accent }} />
+                    <span>前往戰鬥輪次</span>
+                  </button>
+                )
+              ) : (
+                <button
+                  onClick={handleSendToCombat}
+                  className="px-3 py-1.5 rounded bg-[#a63d40] hover:bg-[#8c3235] text-[#fffdf9] font-bold text-xs flex items-center gap-1.5 transition-colors"
+                  title="把這個角色加進戰鬥輪次，HP 等數值會兩邊同步"
+                >
+                  <GiCrossedSwords className="w-3.5 h-3.5" />
+                  <span>加入戰鬥輪次</span>
+                </button>
+              )
+            )}
 
             <MenuButton
               testId="hud-more-menu"
               label="更多"
               items={buildMoreItems({
-                onEdit: () => onOpenEditor(),
+                onEdit: readOnly ? null : () => onOpenEditor(),
                 onOpenLog,
                 onPreview: () => setIsPreviewOpen(true)
               })}
@@ -2181,87 +2247,91 @@ export default function CharacterPlayHUD({
         {/* 本場狀態帶（2026-10-30）：長期跑團唯一的分段單位。
             玩家記得的是「第七場我們在鐘塔上」，而履歷原本只記得「HP 12 → 8」。
             沒開場時這條帶子只教一件事：按「開場」之後，變動才會歸在一起。 */}
-        <div
-          data-testid="session-strip"
-          className="rounded border px-3 py-2 flex items-center justify-between flex-wrap gap-2"
-          style={{ backgroundColor: theme.cardBg, borderColor: theme.border }}
-        >
-          <div className="flex items-center gap-2 flex-wrap min-w-0">
-            <span className="text-t11 font-bold flex items-center gap-1" style={{ color: theme.textDark }}>
-              <GiScrollUnfurled className="w-3.5 h-3.5 shrink-0" style={{ color: theme.accent }} />
-              <span>{activeSessionNumber === null ? '尚未開場' : `第 ${activeSessionNumber} 場 · 進行中`}</span>
-            </span>
-            {activeSessionNumber === null ? (
-              <span className="text-t11" style={{ color: theme.textMuted }}>
-                按「開場」之後，這一場的變動會自動歸在一起，收場時寫成一頁小結
+        {!readOnly && (
+          <div
+            data-testid="session-strip"
+            className="rounded border px-3 py-2 flex items-center justify-between flex-wrap gap-2"
+            style={{ backgroundColor: theme.cardBg, borderColor: theme.border }}
+          >
+            <div className="flex items-center gap-2 flex-wrap min-w-0">
+              <span className="text-t11 font-bold flex items-center gap-1" style={{ color: theme.textDark }}>
+                <GiScrollUnfurled className="w-3.5 h-3.5 shrink-0" style={{ color: theme.accent }} />
+                <span>{activeSessionNumber === null ? '尚未開場' : `第 ${activeSessionNumber} 場 · 進行中`}</span>
               </span>
-            ) : (
-              <>
+              {activeSessionNumber === null ? (
                 <span className="text-t11" style={{ color: theme.textMuted }}>
-                  自 {formatLogDate(character.activeSession?.startedAt)} 起
+                  按「開場」之後，這一場的變動會自動歸在一起，收場時寫成一頁小結
                 </span>
-                <span
-                  className="text-t10 px-1.5 py-0.5 rounded border"
-                  style={{ backgroundColor: theme.panelBg, borderColor: theme.border, color: theme.textDark }}
-                >
-                  {sessionSummary.count} 筆
-                </span>
-                <span
-                  className="text-t10 px-1.5 py-0.5 rounded border"
-                  style={{ backgroundColor: theme.panelBg, borderColor: theme.border, color: theme.textDark }}
-                >
-                  物語點 {sessionSummary.fpDelta >= 0 ? '+' : ''}{sessionSummary.fpDelta}
-                </span>
-                <span
-                  className="text-t10 px-1.5 py-0.5 rounded border"
-                  style={{ backgroundColor: theme.panelBg, borderColor: theme.border, color: theme.textDark }}
-                >
-                  受傷 {sessionSummary.hpLost}
-                </span>
-                <span
-                  className="text-t10 px-1.5 py-0.5 rounded border"
-                  style={{ backgroundColor: theme.panelBg, borderColor: theme.border, color: theme.textDark }}
-                >
-                  命刻 {sessionSummary.clockSteps} 格
-                </span>
-              </>
-            )}
-          </div>
+              ) : (
+                <>
+                  <span className="text-t11" style={{ color: theme.textMuted }}>
+                    自 {formatLogDate(character.activeSession?.startedAt)} 起
+                  </span>
+                  <span
+                    className="text-t10 px-1.5 py-0.5 rounded border"
+                    style={{ backgroundColor: theme.panelBg, borderColor: theme.border, color: theme.textDark }}
+                  >
+                    {sessionSummary.count} 筆
+                  </span>
+                  <span
+                    className="text-t10 px-1.5 py-0.5 rounded border"
+                    style={{ backgroundColor: theme.panelBg, borderColor: theme.border, color: theme.textDark }}
+                  >
+                    物語點 {sessionSummary.fpDelta >= 0 ? '+' : ''}{sessionSummary.fpDelta}
+                  </span>
+                  <span
+                    className="text-t10 px-1.5 py-0.5 rounded border"
+                    style={{ backgroundColor: theme.panelBg, borderColor: theme.border, color: theme.textDark }}
+                  >
+                    受傷 {sessionSummary.hpLost}
+                  </span>
+                  <span
+                    className="text-t10 px-1.5 py-0.5 rounded border"
+                    style={{ backgroundColor: theme.panelBg, borderColor: theme.border, color: theme.textDark }}
+                  >
+                    命刻 {sessionSummary.clockSteps} 格
+                  </span>
+                </>
+              )}
+            </div>
 
-          <div className="flex items-center gap-1.5 shrink-0">
-            {activeSessionNumber === null ? (
-              <button
-                type="button"
-                onClick={handleStartSession}
-                className="px-3 py-1.5 rounded bg-[#a63d40] hover:bg-[#8c3235] text-[#fffdf9] font-bold text-t11 transition-colors"
-              >
-                開場
-              </button>
-            ) : (
-              <button
-                type="button"
-                onClick={() => setIsSessionModalOpen(true)}
-                className="px-3 py-1.5 rounded bg-[#a63d40] hover:bg-[#8c3235] text-[#fffdf9] font-bold text-t11 transition-colors"
-              >
-                收場
-              </button>
-            )}
+            <div className="flex items-center gap-1.5 shrink-0">
+              {activeSessionNumber === null ? (
+                <button
+                  type="button"
+                  onClick={handleStartSession}
+                  className="px-3 py-1.5 rounded bg-[#a63d40] hover:bg-[#8c3235] text-[#fffdf9] font-bold text-t11 transition-colors"
+                >
+                  開場
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => setIsSessionModalOpen(true)}
+                  className="px-3 py-1.5 rounded bg-[#a63d40] hover:bg-[#8c3235] text-[#fffdf9] font-bold text-t11 transition-colors"
+                >
+                  收場
+                </button>
+              )}
+            </div>
           </div>
-        </div>
+        )}
 
         {/* 3-Column JRPG Hub Stage: Left Vitals & IP | Center Portrait & Command Ring | Right Attributes & Resources */}
         {/* P14 的副作用：左欄不再撐高之後，這一列的列高變成由中欄自己決定，
             立繪就從 813px 塌回 459px（寬 344 × 3:4）——那違反上一輪「圖必須是主體」
             的裁定（CY 段）。所以給這一列一個下限，圖才回得去。
             這也順便給指令窗留出 sticky 的移動距離。 */}
-        <MobileVitalsBar
-          theme={theme}
-          vitals={{
-            hp: { current: curHp, max: stats.maxHp, onDelta: adjustHp },
-            mp: { current: curMp, max: stats.maxMp, onDelta: adjustMp },
-            ip: { current: curIp, max: stats.maxIp, onDelta: adjustIp }
-          }}
-        />
+        {!readOnly && (
+          <MobileVitalsBar
+            theme={theme}
+            vitals={{
+              hp: { current: curHp, max: stats.maxHp, onDelta: adjustHp },
+              mp: { current: curMp, max: stats.maxMp, onDelta: adjustMp },
+              ip: { current: curIp, max: stats.maxIp, onDelta: adjustIp }
+            }}
+          />
+        )}
         <div className="grid grid-cols-1 lg:grid-cols-12 lg:auto-rows-[minmax(0,1fr)] gap-4 items-stretch lg:flex-1 lg:min-h-0">
           {/* LEFT WING（col-span-2）：DQ 指令窗
               ────────────────────────────────────────────────────────────
@@ -2350,21 +2420,28 @@ export default function CharacterPlayHUD({
             <div className="w-full gap-2 flex-1 flex flex-col min-h-0 justify-start">
               <div
                 data-testid="hud-portrait"
-                onClick={() => onOpenEditor()}
-                className="relative w-full rounded border-2 overflow-hidden cursor-pointer group shadow-inner shrink-0"
+                onClick={readOnly ? undefined : () => onOpenEditor()}
+                className={`relative w-full rounded border-2 overflow-hidden group shadow-inner shrink-0 ${readOnly ? '' : 'cursor-pointer'}`}
                 style={{
                   borderColor: theme.accent,
                   backgroundColor: theme.accentLight,
-                  aspectRatio: portraitRatio || '3 / 4',
-                  /* 極端比例（超寬或超長）會把中欄撐壞，所以兩端各夾一個界線。
-                     上限用 `min(62vh, 100%)`：`100%` 是**這一欄分到的實際高度**
-                     （2026-11-03 之後中欄不再被頁面捲動，高度是確定的），
-                     `62vh` 是沒有父層約束時的兜底。被夾住時 `contain` 必然留白
-                     ——那才輪到暈染上場。 */
-                  minHeight: '240px',
-                  maxHeight: 'min(62vh, calc(100% - 240px))'
+                  ...(portraitIsImage
+                    ? {
+                      aspectRatio: portraitRatio || '3 / 4',
+                      /* 極端比例（超寬或超長）會把中欄撐壞，所以兩端各夾一個界線。
+                         上限用 `min(62vh, 100%)`：`100%` 是**這一欄分到的實際高度**
+                         （2026-11-03 之後中欄不再被頁面捲動，高度是確定的），
+                         `62vh` 是沒有父層約束時的兜底。被夾住時 `contain` 必然留白
+                         ——那才輪到暈染上場。 */
+                      minHeight: '240px',
+                      maxHeight: 'min(62vh, calc(100% - 240px))'
+                    }
+                    : {
+                      minHeight: '148px',
+                      maxHeight: '180px'
+                    })
                 }}
-                title="點擊前往「編輯」更換或調整角色立繪"
+                title={readOnly ? undefined : '點擊前往「編輯」更換或調整角色立繪'}
               >
                 {portraitIsImage ? (
                   <div className="absolute inset-0">
@@ -2396,14 +2473,16 @@ export default function CharacterPlayHUD({
                     />
                   </div>
                 ) : (
-                  <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 px-4 text-center">
+                  <div className="absolute inset-0 flex flex-col items-center justify-center gap-1.5 px-4 text-center">
                     <GameIcon
                       name={portraitSrc || character.classes?.[0]?.className || 'sword'}
-                      className="w-20 h-20"
+                      className="w-16 h-16"
                       style={{ color: theme.accent }}
                     />
                     <span className="text-t12 font-bold" style={{ color: theme.accent }}>尚未上傳立繪</span>
-                    
+                    {!readOnly && (
+                      <span className="text-t11 text-[#6b5a4b] group-hover:text-[#2c221e] transition-colors">點擊前往編輯上傳</span>
+                    )}
                   </div>
                 )}
 
@@ -2422,9 +2501,11 @@ export default function CharacterPlayHUD({
                   </div>
                 )}
 
-                <div className="absolute inset-0 bg-black/35 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center text-white text-t12 font-bold">
-                  更換立繪
-                </div>
+                {portraitIsImage && (
+                  <div className="absolute inset-0 bg-black/35 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center text-white text-t12 font-bold">
+                    更換立繪
+                  </div>
+                )}
               </div>
 
               {/* 常駐狀態條（P14）
@@ -2663,7 +2744,9 @@ export default function CharacterPlayHUD({
                     <ResourceDeltaBadge flash={hpDelta} />
                   </div>
                   <div className="flex items-center justify-between gap-1">
-                    <NumberStepper value={curHp} onDelta={adjustHp} ariaLabel="生命值" width="w-14" inputClassName="text-[#8c3235]" />
+                    {!readOnly && (
+                      <NumberStepper value={curHp} onDelta={adjustHp} ariaLabel="生命值" width="w-14" inputClassName="text-[#8c3235]" />
+                    )}
                     <div className="flex items-center gap-1.5">
                       <button
                         type="button"
@@ -2673,22 +2756,26 @@ export default function CharacterPlayHUD({
                       >
                         危機門檻 {statsUnset ? '—' : stats.crisisThreshold}
                       </button>
-                      <button
-                        onClick={() => updateField('currentHp', stats.maxHp)}
-                        className="px-2 py-1 rounded bg-[#e8dcc4] hover:bg-[#d6c7ab] text-[#8c3235] font-bold text-t11"
-                      >
-                        全滿
-                      </button>
+                      {!readOnly && (
+                        <button
+                          onClick={() => updateField('currentHp', stats.maxHp)}
+                          className="px-2 py-1 rounded bg-[#e8dcc4] hover:bg-[#d6c7ab] text-[#8c3235] font-bold text-t11"
+                        >
+                          全滿
+                        </button>
+                      )}
                     </div>
                   </div>
-                  <QuickVitalAdjust
-                    onDelta={adjustHp}
-                    downLabel="受傷"
-                    ariaLabel="生命值"
-                    testId="hp-quick"
-                    accentClassName="text-[#8c3235]"
-                    disabled={statsUnset}
-                  />
+                  {!readOnly && (
+                    <QuickVitalAdjust
+                      onDelta={adjustHp}
+                      downLabel="受傷"
+                      ariaLabel="生命值"
+                      testId="hp-quick"
+                      accentClassName="text-[#8c3235]"
+                      disabled={statsUnset}
+                    />
+                  )}
                   <StatFormulaPanel
                     isOpen={openFormula === 'hp'}
                     title="最大生命值"
@@ -2728,22 +2815,26 @@ export default function CharacterPlayHUD({
                     />
                     <ResourceDeltaBadge flash={mpDelta} />
                   </div>
-                  <div className="flex items-center justify-between gap-1">
-                    <NumberStepper value={curMp} onDelta={adjustMp} ariaLabel="魔力值" width="w-14" inputClassName="text-[#3c2415]" />
-                    <button
-                      onClick={() => updateField('currentMp', stats.maxMp)}
-                      className="px-2 py-1 rounded bg-[#e8dcc4] hover:bg-[#d6c7ab] text-[#3c2415] font-bold text-t11"
-                    >
-                      全滿
-                    </button>
-                  </div>
-                  <QuickVitalAdjust
-                    onDelta={adjustMp}
-                    downLabel="消耗"
-                    ariaLabel="魔力值"
-                    testId="mp-quick"
-                    disabled={statsUnset}
-                  />
+                  {!readOnly && (
+                    <>
+                      <div className="flex items-center justify-between gap-1">
+                        <NumberStepper value={curMp} onDelta={adjustMp} ariaLabel="魔力值" width="w-14" inputClassName="text-[#3c2415]" />
+                        <button
+                          onClick={() => updateField('currentMp', stats.maxMp)}
+                          className="px-2 py-1 rounded bg-[#e8dcc4] hover:bg-[#d6c7ab] text-[#3c2415] font-bold text-t11"
+                        >
+                          全滿
+                        </button>
+                      </div>
+                      <QuickVitalAdjust
+                        onDelta={adjustMp}
+                        downLabel="消耗"
+                        ariaLabel="魔力值"
+                        testId="mp-quick"
+                        disabled={statsUnset}
+                      />
+                    </>
+                  )}
                   <StatFormulaPanel
                     isOpen={openFormula === 'mp'}
                     title="最大魔力值"
@@ -2783,7 +2874,9 @@ export default function CharacterPlayHUD({
                     <ResourceDeltaBadge flash={ipDelta} />
                   </div>
                   <div className="flex items-center justify-between gap-1">
-                    <NumberStepper value={curIp} onDelta={adjustIp} ariaLabel="道具點" width="w-14" />
+                    {!readOnly ? (
+                      <NumberStepper value={curIp} onDelta={adjustIp} ariaLabel="道具點" width="w-14" />
+                    ) : <span />}
                     <div className="flex items-center gap-1.5">
                       <button
                         type="button"
@@ -2793,12 +2886,14 @@ export default function CharacterPlayHUD({
                       >
                         消耗品
                       </button>
-                      <button
-                        onClick={() => updateField('currentIp', stats.maxIp)}
-                        className="px-2 py-1 rounded bg-[#e8dcc4] hover:bg-[#d6c7ab] text-[#3c2415] font-bold text-t11"
-                      >
-                        全滿
-                      </button>
+                      {!readOnly && (
+                        <button
+                          onClick={() => updateField('currentIp', stats.maxIp)}
+                          className="px-2 py-1 rounded bg-[#e8dcc4] hover:bg-[#d6c7ab] text-[#3c2415] font-bold text-t11"
+                        >
+                          全滿
+                        </button>
+                      )}
                     </div>
                   </div>
                   <StatFormulaPanel
@@ -2908,7 +3003,13 @@ export default function CharacterPlayHUD({
                           </div>
                           {/* 第三行平常是空的，但要**佔位**：不然選首骰時整排卡片會跳一下。 */}
                           <span className={`text-t10 font-bold h-3 leading-none ${isFirstSelected ? 'text-[#fffdf9]/85' : 'text-[#7c6a58]'}`}>
-                            {isFirstSelected ? '已選，再點一個' : comboFirstAttr ? '+ 配對' : ''}
+                            {isFirstSelected
+                              ? '已選，再點一個'
+                              : comboFirstAttr
+                                ? '+ 配對'
+                                : (attr.cur === 6 && attr.base === 6 && Object.entries(character.statusAfflictions || {}).some(([id, active]) => active && STATUS_AFFLICTIONS[id]?.affectedStats?.includes(attr.key)))
+                                  ? '已達最低 d6'
+                                  : ''}
                           </span>
                         </button>
 
@@ -3008,7 +3109,7 @@ export default function CharacterPlayHUD({
                       <GiHazardSign className="w-3.5 h-3.5 text-[#6b5a4b]" />
                       <span>異常狀態</span>
                     </span>
-                    <span className="text-t10 text-[#7c6a58]">點擊切換</span>
+                    <span className="text-t10 text-[#7c6a58]">{readOnly ? '唯讀檢視' : '點擊切換'}</span>
                   </div>
 
                   <div className="grid grid-cols-4 gap-1.5">
@@ -3020,13 +3121,14 @@ export default function CharacterPlayHUD({
                         <button
                           key={row.key}
                           type="button"
+                          disabled={readOnly}
                           data-testid={`affliction-${row.key}`}
                           aria-pressed={isActive}
-                          onClick={() => handleToggleAffliction(row.key)}
-                          className={`${span} py-1 px-1 rounded border text-center transition-all ${
+                          onClick={() => !readOnly && handleToggleAffliction(row.key)}
+                          className={`${span} py-1 px-1 rounded border text-center transition-all ${readOnly ? 'cursor-default' : ''} ${
                             isActive
                               ? 'bg-[#a63d40] border-[#8c3235] text-[#fffdf9]'
-                              : 'bg-[#f4ebd9] border-[#d6c7ab] text-[#6b5a4b] hover:bg-[#e8dcc4]'
+                              : `bg-[#f4ebd9] border-[#d6c7ab] text-[#6b5a4b] ${readOnly ? '' : 'hover:bg-[#e8dcc4]'}`
                           }`}
                           title={`${row.name}：${row.desc}`}
                         >
@@ -3057,13 +3159,15 @@ export default function CharacterPlayHUD({
                       <GiUpgrade className="w-3.5 h-3.5 text-[#6b5a4b]" />
                       經驗值 {character.exp || 0} / 10
                     </span>
-                    <button
-                      type="button"
-                      onClick={() => setIsExpSettlementOpen(prev => !prev)}
-                      className="text-t11 font-bold text-[#8c3235] hover:underline"
-                    >
-                      {isExpSettlementOpen ? '收合結算' : '✦ 聚會結算'}
-                    </button>
+                    {!readOnly && (
+                      <button
+                        type="button"
+                        onClick={() => setIsExpSettlementOpen(prev => !prev)}
+                        className="text-t11 font-bold text-[#8c3235] hover:underline"
+                      >
+                        {isExpSettlementOpen ? '收合結算' : '✦ 聚會結算'}
+                      </button>
+                    )}
                   </div>
                   <div className="relative">
                     <GaugeBar
@@ -3075,12 +3179,14 @@ export default function CharacterPlayHUD({
                     <ResourceDeltaBadge flash={expDelta} />
                   </div>
                   <div className="flex items-center justify-between gap-1">
-                    <NumberStepper
-                      value={character.exp || 0}
-                      onDelta={adjustExp}
-                      ariaLabel="經驗值"
-                      width="w-14"
-                    />
+                    {!readOnly ? (
+                      <NumberStepper
+                        value={character.exp || 0}
+                        onDelta={adjustExp}
+                        ariaLabel="經驗值"
+                        width="w-14"
+                      />
+                    ) : <span />}
                     <span className="text-t11 text-[#6b5a4b] font-mono">10 EXP 升 1 級</span>
                   </div>
 
@@ -3548,14 +3654,17 @@ export default function CharacterPlayHUD({
                               )}
                             </div>
                             <strong className="text-[#3c2415] block">{offHandName || '無'}</strong>
-                            {shieldDef && (
-                              <div className="font-sans text-t11 text-[#6b5a4b] leading-snug">
-                                <span>物防 {shieldDef.def || '+0'} / 魔防 {shieldDef.mdef || '+0'}</span>
-                                {shieldDef.desc && shieldDef.desc !== '無特殊效果' && (
-                                  <p className="mt-0.5 text-[#3c2415]">{renderTextWithAffinities(shieldDef.desc)}</p>
-                                )}
-                              </div>
-                            )}
+                            {shieldDef && (() => {
+                              const shieldFmt = formatShieldDefDisplay(shieldDef);
+                              return (
+                                <div className="font-sans text-t11 text-[#6b5a4b] leading-snug">
+                                  <span>物防 {shieldFmt.def} / 魔防 {shieldFmt.mdef}</span>
+                                  {shieldDef.desc && shieldDef.desc !== '無特殊效果' && (
+                                    <p className="mt-0.5 text-[#3c2415]">{renderTextWithAffinities(shieldDef.desc)}</p>
+                                  )}
+                                </div>
+                              );
+                            })()}
                           </div>
                           <div className="p-2.5 rounded bg-[#fbf7ee] border border-[#e8dcc4] space-y-1">
                             <div className="flex items-center justify-between gap-1">
@@ -3565,25 +3674,29 @@ export default function CharacterPlayHUD({
                                   testId="copy-armor"
                                   toastLabel={armorName}
                                   showToast={showToast}
-                                  getText={() =>
-                                    formatEquipmentCopyText({
+                                  getText={() => {
+                                    const armorStats = formatArmorDefDisplay(armorDef, { initiativeVariant });
+                                    return formatEquipmentCopyText({
                                       slotLabel: '防具裝甲',
-                                      item: armorDef,
+                                      item: { ...armorDef, def: armorStats.def, mdef: armorStats.mdef },
                                       characterName: character.name
-                                    })
-                                  }
+                                    });
+                                  }}
                                 />
                               )}
                             </div>
                             <strong className="text-[#3c2415] block">{armorName || '無'}</strong>
-                            {armorDef && (
-                              <div className="font-sans text-t11 text-[#6b5a4b] leading-snug">
-                                <span>物防 {armorDef.def} / 魔防 {armorDef.mdef}</span>
-                                {armorDef.desc && armorDef.desc !== '無特殊效果' && (
-                                  <p className="mt-0.5 text-[#3c2415]">{renderTextWithAffinities(armorDef.desc)}</p>
-                                )}
-                              </div>
-                            )}
+                            {armorDef && (() => {
+                              const armorStats = formatArmorDefDisplay(armorDef, { initiativeVariant });
+                              return (
+                                <div className="font-sans text-t11 text-[#6b5a4b] leading-snug">
+                                  <span>物防 {armorStats.def || '—'} / 魔防 {armorStats.mdef || '—'}</span>
+                                  {armorDef.desc && armorDef.desc !== '無特殊效果' && (
+                                    <p className="mt-0.5 text-[#3c2415]">{renderTextWithAffinities(armorDef.desc)}</p>
+                                  )}
+                                </div>
+                              );
+                            })()}
                           </div>
                           <div className="p-2.5 rounded bg-[#fbf7ee] border border-[#e8dcc4] space-y-1">
                             <div className="flex items-center justify-between gap-1">
@@ -3726,7 +3839,6 @@ export default function CharacterPlayHUD({
                                     <FUIcon name={isOffensive ? 'offensive' : 'spell'} className="text-sm" />
                                   </div>
                                   <h4 className="font-serif font-black text-sm text-[#3c2415] flex items-center gap-1.5">
-                                    {isOffensive && <span className="fu-icon text-[#8c3235] font-bold" title="攻擊性咒語">o</span>}
                                     <span>{sp.name}</span>
                                   </h4>
                                   <span className="text-t12 px-1.5 py-0.5 rounded bg-[#f4ebd9] text-[#6b5a4b] border border-[#d6c7ab] font-bold">
@@ -3758,26 +3870,32 @@ export default function CharacterPlayHUD({
                                   <button
                                     type="button"
                                     onClick={() => handleCastSpell(sp)}
-                                    className={`px-2.5 py-1 rounded bg-[#e8dcc4] hover:bg-[#d6c7ab] text-[#3c2415] font-bold text-xs transition-colors flex items-center gap-1 ${spellGate.blocked ? GATED_BUTTON_CLASS : ''}`}
+                                    disabled={readOnly}
+                                    className={`px-2.5 py-1 rounded bg-[#e8dcc4] hover:bg-[#d6c7ab] text-[#3c2415] font-bold text-xs transition-colors flex items-center gap-1 ${(spellGate.blocked || readOnly) ? GATED_BUTTON_CLASS : ''}`}
                                     {...gateButtonAttrs(spellGate)}
                                   >
                                     <span>施放 (-{sp.mp})</span>
                                   </button>
-                                  <button
-                                    type="button"
-                                    onClick={() => handleForgetSpell(sp.name)}
-                                    className="p-1 rounded text-[#7c6a58] hover:text-[#8c3235] transition-colors"
-                                    title="遺忘咒語"
-                                  >
-                                    <Trash2 className="w-3.5 h-3.5" />
-                                  </button>
+                                  {!readOnly && (
+                                    <button
+                                      type="button"
+                                      onClick={() => handleForgetSpell(sp.name)}
+                                      className="p-1 rounded text-[#7c6a58] hover:text-[#8c3235] transition-colors"
+                                      title="遺忘咒語"
+                                    >
+                                      <Trash2 className="w-3.5 h-3.5" />
+                                    </button>
+                                  )}
                                 </div>
                               </div>
 
                               {/* Formula Pills Row */}
                               <div className="flex items-center gap-2 flex-wrap font-mono text-t12">
-                                <span className="px-2 py-0.5 rounded bg-[#f4ebd9] text-[#6b5a4b] border border-[#e8dcc4] font-bold">
-                                  {sp.mp} MP
+                                <span
+                                  className="px-2 py-0.5 rounded bg-[#f4ebd9] text-[#6b5a4b] border border-[#e8dcc4] font-bold"
+                                  title={/×\s*T/i.test(String(sp.mp || '')) ? 'T = 目標數（例如對 2 個目標施放則消耗 2 倍 MP）' : undefined}
+                                >
+                                  {sp.mp} MP{/×\s*T/i.test(String(sp.mp || '')) && <span className="font-sans font-normal text-t10 ml-1">（T=目標數）</span>}
                                 </span>
                                 <span className="px-2 py-0.5 rounded bg-[#fbf7ee] text-[#3c2415] border border-[#e8dcc4] font-sans">
                                   {sp.target || '單體'}
@@ -3806,6 +3924,32 @@ export default function CharacterPlayHUD({
                                     <span className="text-t12 text-[#6b5a4b] font-normal">(d{spellCheck.die1}+d{spellCheck.die2})</span>
                                   </button>
                                 )}
+
+                                {isOffensive && canUseSpellbladeWeapon && (() => {
+                                  const baseCost = parseInt(String(sp.mp).match(/\d+/)?.[0] || '0', 10);
+                                  if (baseCost > spellbladeSL * 20) return null;
+                                  const sbRaw = parseCheckFormula(mainWeapon.attr, stats);
+                                  const sbMod = sbRaw.mod + (/DEX/i.test(String(mainWeapon.attr || '')) ? spellbladeSL : 0);
+                                  return (
+                                    <button
+                                      type="button"
+                                      onClick={() => openCharacterDice({
+                                        die1: sbRaw.die1,
+                                        die2: sbRaw.die2,
+                                        modifier: sbMod,
+                                        damageBonus: spellDamage.hrBonus,
+                                        damageType: spellDamage.damageType || '無',
+                                        label: `${sp.name} 咒語之刃判定 [${mainWeapon.name}]`
+                                      })}
+                                      className="px-2.5 py-0.5 rounded bg-[#fffdf9] hover:bg-[#f4ebd9] text-[#3c2415] border border-[#8c3235]/40 font-bold flex items-center gap-1 transition-colors font-sans"
+                                      title={`以主手非奧術武器「${mainWeapon.name}」發動單體攻擊性咒語（咒語之刃 SL ${spellbladeSL}）`}
+                                    >
+                                      <GiBroadsword className="w-3.5 h-3.5 text-[#8c3235]" />
+                                      <span>咒語之刃擲骰</span>
+                                      <span className="text-t11 font-mono text-[#6b5a4b]">({sbMod >= 0 ? `+${sbMod}` : sbMod})</span>
+                                    </button>
+                                  );
+                                })()}
 
                                 {isOffensive && spellDamage.damageType && (
                                   <span className="px-2 py-0.5 rounded bg-[#f4ebd9] text-[#8c3235] border border-[#e8dcc4] font-bold flex items-center gap-1">
@@ -4876,7 +5020,7 @@ export default function CharacterPlayHUD({
                         <GiHeartShield className="w-4 h-4 text-[#8c3235]" />
                         <span>羈絆（最多 6 個）</span>
                       </span>
-                      {(character.bonds || []).length < 6 && (
+                      {!readOnly && (character.bonds || []).length < 6 && (
                         <button
                           type="button"
                           onClick={handleOpenBondModal}
@@ -4992,16 +5136,18 @@ export default function CharacterPlayHUD({
                                 className="flex-1 px-2 py-1 rounded border border-[#d6c7ab] bg-[#fffdf9] text-xs font-bold text-[#3c2415]"
                               />
                             </div>
-                            <div className="space-y-1">
-                              <span className="text-t11 font-bold text-[#6b5a4b] block">連結 NPC（選填）</span>
-                              <BondNpcSelect
-                                testId="bond-edit-npc"
-                                value={editBondNpcId}
-                                pool={npcPool}
-                                onChange={setEditBondNpcId}
-                                onPick={(npc) => setEditBondTarget(npc.name || '')}
-                              />
-                            </div>
+                            {!cloud.isPlayerInCampaign() && (
+                              <div className="space-y-1">
+                                <span className="text-t11 font-bold text-[#6b5a4b] block">連結 NPC（選填）</span>
+                                <BondNpcSelect
+                                  testId="bond-edit-npc"
+                                  value={editBondNpcId}
+                                  pool={npcPool}
+                                  onChange={setEditBondNpcId}
+                                  onPick={(npc) => setEditBondTarget(npc.name || '')}
+                                />
+                              </div>
+                            )}
                             <div className="space-y-1">
                               <span className="text-t11 font-bold text-[#6b5a4b] block">情感（每組對立的情感最多選 1 個）</span>
                               <div className="grid grid-cols-1 sm:grid-cols-3 gap-1.5">
@@ -5106,14 +5252,16 @@ export default function CharacterPlayHUD({
                         <GiPocketWatch className="w-4 h-4 text-[#6b5a4b]" />
                         <span>個人命刻</span>
                       </span>
-                      <button
-                        type="button"
-                        onClick={() => setIsClockModalOpen(true)}
-                        className="px-3 py-1.5 rounded bg-[#a63d40] hover:bg-[#8c3235] text-[#fffdf9] font-bold text-xs flex items-center gap-1 transition-colors"
-                      >
-                        <Plus className="w-3.5 h-3.5" />
-                        <span>新增命刻</span>
-                      </button>
+                      {!readOnly && (
+                        <button
+                          type="button"
+                          onClick={() => setIsClockModalOpen(true)}
+                          className="px-3 py-1.5 rounded bg-[#a63d40] hover:bg-[#8c3235] text-[#fffdf9] font-bold text-xs flex items-center gap-1 transition-colors"
+                        >
+                          <Plus className="w-3.5 h-3.5" />
+                          <span>新增命刻</span>
+                        </button>
+                      )}
                     </div>
 
                     <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3">
@@ -5204,27 +5352,31 @@ export default function CharacterPlayHUD({
                       </span>
 
                       {/* 三顆按鈕：收入／支出／明細。點擊高度 `py-2`（原本 0.5），字級 t12（原本 t10）。 */}
-                      <div className="grid grid-cols-3 gap-1.5">
-                        <button
-                          type="button"
-                          data-testid="wallet-income"
-                          onClick={() => openMoneyFlow(MONEY_DIRECTIONS.gain)}
-                          title="記一筆進帳（報酬、戰利品、借貸……）"
-                          className="py-2 rounded border border-[#245c45] bg-[#245c45] hover:bg-[#1e4b39] text-[#fffdf9] font-bold text-t12 flex items-center justify-center gap-1 transition-colors"
-                        >
-                          <GiReceiveMoney className="w-3.5 h-3.5" />
-                          收入
-                        </button>
-                        <button
-                          type="button"
-                          data-testid="wallet-expense"
-                          onClick={() => openMoneyFlow(MONEY_DIRECTIONS.spend)}
-                          title="記一筆花費（住宿、餐費、修裝……）"
-                          className="py-2 rounded border border-[#a63d40] bg-[#a63d40] hover:bg-[#8c3235] text-[#fffdf9] font-bold text-t12 flex items-center justify-center gap-1 transition-colors"
-                        >
-                          <GiPayMoney className="w-3.5 h-3.5" />
-                          支出
-                        </button>
+                      <div className={`grid gap-1.5 ${readOnly ? 'grid-cols-1' : 'grid-cols-3'}`}>
+                        {!readOnly && (
+                          <>
+                            <button
+                              type="button"
+                              data-testid="wallet-income"
+                              onClick={() => openMoneyFlow(MONEY_DIRECTIONS.gain)}
+                              title="記一筆進帳（報酬、戰利品、借貸……）"
+                              className="py-2 rounded border border-[#245c45] bg-[#245c45] hover:bg-[#1e4b39] text-[#fffdf9] font-bold text-t12 flex items-center justify-center gap-1 transition-colors"
+                            >
+                              <GiReceiveMoney className="w-3.5 h-3.5" />
+                              收入
+                            </button>
+                            <button
+                              type="button"
+                              data-testid="wallet-expense"
+                              onClick={() => openMoneyFlow(MONEY_DIRECTIONS.spend)}
+                              title="記一筆花費（住宿、餐費、修裝……）"
+                              className="py-2 rounded border border-[#a63d40] bg-[#a63d40] hover:bg-[#8c3235] text-[#fffdf9] font-bold text-t12 flex items-center justify-center gap-1 transition-colors"
+                            >
+                              <GiPayMoney className="w-3.5 h-3.5" />
+                              支出
+                            </button>
+                          </>
+                        )}
                         <button
                           type="button"
                           data-testid="wallet-ledger"
@@ -5260,27 +5412,31 @@ export default function CharacterPlayHUD({
                       </div>
                       {/* 三顆按鈕與錢包同一個排法：獲得（綠）／消耗（紅）／明細（米）。
                           高度 `py-1.5` 比錢包的 `py-2` 矮一級——物語點不搶錢包的重量。 */}
-                      <div className="grid grid-cols-3 gap-1.5">
-                        <button
-                          type="button"
-                          data-testid="fp-gain"
-                          onClick={() => openFpFlow(FP_DIRECTIONS.gain)}
-                          title="記一筆獲得（反派登場、大失敗、投降……）"
-                          className="py-1.5 rounded border border-[#245c45] bg-[#245c45] hover:bg-[#1e4b39] text-[#fffdf9] font-bold text-t12 flex items-center justify-center gap-1 transition-colors"
-                        >
-                          <GiReceiveMoney className="w-3.5 h-3.5" />
-                          獲得
-                        </button>
-                        <button
-                          type="button"
-                          data-testid="fp-spend"
-                          onClick={() => openFpFlow(FP_DIRECTIONS.spend)}
-                          title="記一筆消耗（重擲、激勵羈絆、改變故事）"
-                          className="py-1.5 rounded border border-[#a63d40] bg-[#a63d40] hover:bg-[#8c3235] text-[#fffdf9] font-bold text-t12 flex items-center justify-center gap-1 transition-colors"
-                        >
-                          <GiPayMoney className="w-3.5 h-3.5" />
-                          消耗
-                        </button>
+                      <div className={`grid gap-1.5 ${readOnly ? 'grid-cols-1' : 'grid-cols-3'}`}>
+                        {!readOnly && (
+                          <>
+                            <button
+                              type="button"
+                              data-testid="fp-gain"
+                              onClick={() => openFpFlow(FP_DIRECTIONS.gain)}
+                              title="記一筆獲得（反派登場、大失敗、投降……）"
+                              className="py-1.5 rounded border border-[#245c45] bg-[#245c45] hover:bg-[#1e4b39] text-[#fffdf9] font-bold text-t12 flex items-center justify-center gap-1 transition-colors"
+                            >
+                              <GiReceiveMoney className="w-3.5 h-3.5" />
+                              獲得
+                            </button>
+                            <button
+                              type="button"
+                              data-testid="fp-spend"
+                              onClick={() => openFpFlow(FP_DIRECTIONS.spend)}
+                              title="記一筆消耗（重擲、激勵羈絆、改變故事）"
+                              className="py-1.5 rounded border border-[#a63d40] bg-[#a63d40] hover:bg-[#8c3235] text-[#fffdf9] font-bold text-t12 flex items-center justify-center gap-1 transition-colors"
+                            >
+                              <GiPayMoney className="w-3.5 h-3.5" />
+                              消耗
+                            </button>
+                          </>
+                        )}
                         <button
                           type="button"
                           data-testid="fp-ledger"
@@ -5430,27 +5586,31 @@ export default function CharacterPlayHUD({
                           2026-11-03：使用者裁定「支出與購入意思重複」——「購入」那顆整個拿掉，
                           改由「支出」在對話框裡勾「這筆有拿到東西」帶回物品（裝備／非裝備兩條路）。
                           所以這一列只剩三顆：收入／支出／明細。 */}
-                      <div className="grid grid-cols-3 gap-1.5">
-                        <button
-                          type="button"
-                          data-testid="pack-money-flow"
-                          onClick={() => openMoneyFlow(MONEY_DIRECTIONS.gain)}
-                          title="記一筆進帳（報酬、戰利品、借貸……）"
-                          className="py-1.5 rounded border border-[#245c45] bg-[#245c45] hover:bg-[#1e4b39] text-[#fffdf9] font-bold text-t11 flex items-center justify-center gap-1 transition-colors"
-                        >
-                          <GiReceiveMoney className="w-3 h-3" />
-                          收入
-                        </button>
-                        <button
-                          type="button"
-                          data-testid="pack-money-spend"
-                          onClick={() => openMoneyFlow(MONEY_DIRECTIONS.spend)}
-                          title="記一筆花費（住宿、餐費、修裝……）"
-                          className="py-1.5 rounded border border-[#a63d40] bg-[#a63d40] hover:bg-[#8c3235] text-[#fffdf9] font-bold text-t11 flex items-center justify-center gap-1 transition-colors"
-                        >
-                          <GiPayMoney className="w-3 h-3" />
-                          支出
-                        </button>
+                      <div className={`grid gap-1.5 ${readOnly ? 'grid-cols-1' : 'grid-cols-3'}`}>
+                        {!readOnly && (
+                          <>
+                            <button
+                              type="button"
+                              data-testid="pack-money-flow"
+                              onClick={() => openMoneyFlow(MONEY_DIRECTIONS.gain)}
+                              title="記一筆進帳（報酬、戰利品、借貸……）"
+                              className="py-1.5 rounded border border-[#245c45] bg-[#245c45] hover:bg-[#1e4b39] text-[#fffdf9] font-bold text-t11 flex items-center justify-center gap-1 transition-colors"
+                            >
+                              <GiReceiveMoney className="w-3 h-3" />
+                              收入
+                            </button>
+                            <button
+                              type="button"
+                              data-testid="pack-money-spend"
+                              onClick={() => openMoneyFlow(MONEY_DIRECTIONS.spend)}
+                              title="記一筆花費（住宿、餐費、修裝……）"
+                              className="py-1.5 rounded border border-[#a63d40] bg-[#a63d40] hover:bg-[#8c3235] text-[#fffdf9] font-bold text-t11 flex items-center justify-center gap-1 transition-colors"
+                            >
+                              <GiPayMoney className="w-3 h-3" />
+                              支出
+                            </button>
+                          </>
+                        )}
                         <button
                           type="button"
                           data-testid="pack-ledger"
@@ -5734,7 +5894,6 @@ export default function CharacterPlayHUD({
                     <div className="flex items-center gap-2 flex-wrap">
                       <FUIcon name={isOffensive ? 'offensive' : 'spell'} className="text-sm" />
                       <span className="font-bold text-sm text-[#3c2415] flex items-center gap-1.5">
-                        {isOffensive && <span className="fu-icon text-[#8c3235] font-bold" title="攻擊性咒語">o</span>}
                         <span>{sp.name}</span>
                       </span>
                       <span className="text-t12 px-1.5 py-0.5 rounded bg-[#f4ebd9] text-[#6b5a4b] border border-[#d6c7ab] font-bold">
@@ -6130,16 +6289,18 @@ export default function CharacterPlayHUD({
             />
           </div>
 
-          <div>
-            <label className="font-bold text-[#3c2415] block mb-1">連結 NPC（選填）</label>
-            <BondNpcSelect
-              testId="bond-new-npc"
-              value={newBondNpcId}
-              pool={npcPool}
-              onChange={setNewBondNpcId}
-              onPick={(npc) => setNewBondTarget(npc.name || '')}
-            />
-          </div>
+          {!cloud.isPlayerInCampaign() && (
+            <div>
+              <label className="font-bold text-[#3c2415] block mb-1">連結 NPC（選填）</label>
+              <BondNpcSelect
+                testId="bond-new-npc"
+                value={newBondNpcId}
+                pool={npcPool}
+                onChange={setNewBondNpcId}
+                onPick={(npc) => setNewBondTarget(npc.name || '')}
+              />
+            </div>
+          )}
 
           <div>
             <label className="font-bold text-[#3c2415] block mb-1.5">情感（選 1~3 個）</label>

@@ -55,6 +55,7 @@ import {
 
 import EmptyState from '../../components/ui/EmptyState';
 import WarningNote from '../../components/ui/WarningNote';
+import ThemeColorPicker from '../../components/ui/ThemeColorPicker';
 
 import {
   DAMAGE_TYPES,
@@ -99,6 +100,8 @@ import {
   togglePressurePoint,
   DEFAULT_NPC_NAME,
   isPlaceholderNpcName,
+  createSampleNpc,
+  mergeAffinitiesOnSpeciesChange,
 } from './utils/npcEngine';
 import { resolveDragDirection } from './utils/dragDirection';
 // 顯示用文字工具（2026-10-16 抽出）：純函式，原本埋在下面，抽出去才測得到。
@@ -109,6 +112,7 @@ import { STORAGE_KEYS, LEGACY_KEYS } from '../../data/keys';
 import { ATTRIBUTE_COLORS } from '../character-sheet/data/sourcebookConfig';
 import { readJSON, writeJSON, readRaw, writeRaw, removeKey, subscribeRemote } from '../../data/store';
 import { cloud } from '../../data/cloudController';
+import { useCloud } from '../../data/useCloud';
 import { CLOUD_TEXT } from '../../utils/cloudMenu';
 
 // 以下 8 個元件與 1 份卡片配色表已抽到獨立檔案（2026-10-16 拆檔第一批）。
@@ -162,6 +166,8 @@ export default function App({
   setHeaderExtraLeft, setHeaderExtraRight, onSubNavChange = null,
   initialDraft = null, initialMainTab = 'library', initialStep = 1,
 }) {
+  const cloudState = useCloud();
+  const isOnlinePlayer = Boolean(cloudState.campaignId && cloudState.role === 'player');
   const sheetRef = useRef(null);
 
   const [library, setLibrary] = useState(() => {
@@ -174,7 +180,10 @@ export default function App({
     return Array.isArray(parsed) ? parsed.filter((n) => n && typeof n === 'object' && !Array.isArray(n)).map(migrateNpcState) : [];
   });
 
-  useEffect(() => { writeJSON(STORAGE_KEYS.npcLibrary, library); }, [library]);
+  useEffect(() => {
+    if (isOnlinePlayer) return;
+    writeJSON(STORAGE_KEYS.npcLibrary, library);
+  }, [library, isOnlinePlayer]);
 
   // 聯機：GM 在別台裝置改了 NPC 名冊，這裡跟著換。
   useEffect(() => subscribeRemote(STORAGE_KEYS.npcLibrary, (next) => {
@@ -337,7 +346,7 @@ export default function App({
   // 而 600ms 的視窗遠小於「切章節／關分頁」的操作間隔，實務上等於不會漏。
   // 這裡刻意不擋「已存進檔案庫」的草稿：留著它，下次進來才接得回同一個工作現場。
   useEffect(() => {
-    if (!state) return;
+    if (!state || activeMainTab === 'library' || isOnlinePlayer) return undefined;
     const timer = setTimeout(() => {
       writeJSON(STORAGE_KEYS.npcDraft, {
         npc: state,
@@ -348,7 +357,7 @@ export default function App({
       });
     }, 600);
     return () => clearTimeout(timer);
-  }, [state, activeMainTab, currentStep, step4SubTab]);
+  }, [state, activeMainTab, currentStep, step4SubTab, isOnlinePlayer]);
   const [roleSkillSearch, setRoleSkillSearch] = useState('');
   const [spellSearch, setSpellSearch] = useState('');
   const [copyFormatDropdownOpen, setCopyFormatDropdownOpen] = useState(false);
@@ -536,36 +545,16 @@ export default function App({
       } else {
         setHeaderExtraRight(
           <div className="flex items-center gap-1.5 sm:gap-2">
-            {/* 6 色卡片主題切換圓圈 (與角色卡助手完全對齊) */}
-            <div className="flex items-center gap-1.5 px-2 py-1 rounded bg-white/80 border border-[#d6c7ab]">
-              {Object.keys(THEMES).map(t => {
-                const themeObj = THEMES[t];
-                const isSelected = cardTheme === t;
-                return (
-                  <button
-                    key={t}
-                    type="button"
-                    onClick={() => {
-                      setCardTheme(t);
-                      writeRaw(STORAGE_KEYS.npcCardTheme, t);
-                    }}
-                    className={`w-5 h-5 rounded-full transition-all relative flex items-center justify-center cursor-pointer ${
-                      isSelected
-                        ? 'shadow-e1 ring-2 ring-offset-1'
-                        : 'opacity-70 hover:opacity-100'
-                    }`}
-                    style={{
-                      backgroundColor: themeObj.accent,
-                      borderColor: themeObj.accentDark,
-                      ringColor: themeObj.accent
-                    }}
-                    title={`卡片風格：${themeObj.name}`}
-                  >
-                    {isSelected && <span className="w-1.5 h-1.5 rounded-full bg-white block shadow-e1" />}
-                  </button>
-                );
-              })}
-            </div>
+            {/* 主題色選擇器：xl+ 平鋪 6 色小圓點，窄螢幕收為 1 顆圓球下拉 */}
+            <ThemeColorPicker
+              themes={Object.entries(THEMES).map(([id, obj]) => ({ id, name: obj.name, accent: obj.accent }))}
+              selectedId={cardTheme}
+              onSelect={(t) => {
+                setCardTheme(t);
+                writeRaw(STORAGE_KEYS.npcCardTheme, t);
+              }}
+              borderColor="#d6c7ab"
+            />
 
             {/* 即時預覽抽屜開關（xl+ 桌機編輯時可收合以撐滿表單） */}
             {activeMainTab === 'build' && (
@@ -909,9 +898,28 @@ export default function App({
       toastTimerRef.current = null;
     }, 3000);
   };
+  useEffect(() => () => {
+    if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+  }, []);
+
+  const handleLoadSampleNpc = () => {
+    const sample = createSampleNpc();
+    setLibrary((prev) => [sample, ...prev]);
+    showToast(`已載入範例 NPC「${sample.name}」`, 'success');
+  };
+
+  const seedDefaultSkillSelections = (s) => {
+    const base = { ...s, id: `${s.id}_${Date.now()}`, libId: s.id, isDefault: true };
+    const cfgKeys = new Set((s.selectionsConfig || []).map(c => c.key));
+    const defaults = {};
+    if (cfgKeys.has('distance')) defaults.distance = '近戰';
+    if (cfgKeys.has('type')) defaults.type = '物理';
+    if (Object.keys(defaults).length > 0) base.selections = { ...defaults, ...(s.selections || {}) };
+    return base;
+  };
 
   const createNewNPC = () => {
-    let initialSkills = ROLES_DATA["暴徒"].defaultSkills.map(s => ({ ...s, id: `${s.id}_${Date.now()}`, libId: s.id, isDefault: true }));
+    let initialSkills = ROLES_DATA["暴徒"].defaultSkills.map(seedDefaultSkillSelections);
     initialSkills = syncLevelPassives("暴徒", 5, initialSkills);
     const newNpc = {
       id: `npc_${Date.now()}`,
@@ -974,7 +982,10 @@ export default function App({
     // 存檔時蓋章，排序標籤才對得上它承諾的行為。
     const stamped = { ...latest, updatedAt: new Date().toISOString() };
     setRoleDrafts({});
+    setState(stamped);
     setLibrary(prevLib => getReconciledLibrary(stamped, prevLib));
+    removeKey(STORAGE_KEYS.npcDraft);
+    setDraftOffer(null);
     showToast(`已儲存「${latest.name || DEFAULT_NPC_NAME}」`, 'success');
   };
 
@@ -985,10 +996,12 @@ export default function App({
     if (!offer?.npc) return false;
     const strip = (o) => {
       if (!o) return '';
-      const { updatedAt, ...rest } = o;
+      const migrated = migrateNpcState(o);
+      const { updatedAt, ...rest } = migrated;
       return JSON.stringify(rest);
     };
     const saved = library.find((n) => n.id === offer.npc.id);
+    if (!saved) return true;
     return strip(saved) !== strip(offer.npc);
   };
 
@@ -1235,19 +1248,18 @@ export default function App({
   const handleSpeciesChange = (speciesId) => {
     if (!state || speciesId === state.selectedSpeciesId) return;
     const cfg = state.speciesConfig || {};
-    const hasSpeciesConfig = (cfg.selectedBenefits || []).length > 0
+    const hasSpeciesConfig = Boolean(state.selectedSpeciesId) && (
+      (cfg.selectedBenefits || []).length > 0
       || Object.entries(cfg).some(([k, v]) => (
         k !== 'selectedBenefits'
         && v !== undefined && v !== null && v !== ''
         && !(Array.isArray(v) && v.length === 0)
-      ));
-    const hasManualAffinity = Object.values(state.affinities || {}).some(v => v && v !== 'normal');
-    if (hasSpeciesConfig || hasManualAffinity) {
-      const what = [hasSpeciesConfig ? '物種設定' : null, hasManualAffinity ? '手動分配的抗性' : null]
-        .filter(Boolean).join('與');
+      ))
+    );
+    if (hasSpeciesConfig) {
       // SSR 沒有 window.confirm：那裡本來就不會執行 onClick，回 true 讓行為維持不變。
       const ok = typeof window !== 'undefined' && typeof window.confirm === 'function'
-        ? window.confirm(`切換物種會清空目前的${what}，而且切換回來不會恢復。要繼續嗎？`)
+        ? window.confirm('切換物種會清空目前的物種設定（與新物種衝突的固定相性也會自動清除），而且切換回來不會恢復。要繼續嗎？')
         : true;
       if (!ok) return;
     }
@@ -1255,7 +1267,7 @@ export default function App({
       ...prev,
       selectedSpeciesId: speciesId,
       speciesConfig: { selectedBenefits: [] },
-      affinities: getInitialAffinities()
+      affinities: mergeAffinitiesOnSpeciesChange(prev.affinities, speciesId, { selectedBenefits: [] })
     }));
   };
 
@@ -1683,7 +1695,7 @@ export default function App({
       if (roleDrafts[newRole]) {
         newRoleSkills = roleDrafts[newRole];
       } else {
-        newRoleSkills = ROLES_DATA[newRole].defaultSkills.map(s => ({ ...s, id: `${s.id}_${Date.now()}`, libId: s.id, isDefault: true }));
+        newRoleSkills = ROLES_DATA[newRole].defaultSkills.map(seedDefaultSkillSelections);
       }
 
       let newSkills = syncLevelPassives(newRole, prev.level, [...genericSkills, ...newRoleSkills]);
@@ -2821,25 +2833,29 @@ export default function App({
                       <div className="pt-3 border-t border-[#e8dcc4] space-y-1.5">
                         <div className="text-t11 font-bold text-[#6b5a4b]">Lv 5 士兵的起始數值</div>
                         <div className="flex flex-wrap items-stretch gap-1.5">
-                          <div className="flex-1 min-w-[210px] grid grid-cols-4 border border-[#d6c7ab] divide-x divide-[#e8dcc4] bg-[#f9f5eb]">
+                          <div className="w-full grid grid-cols-2 sm:grid-cols-4 border border-[#d6c7ab] divide-x divide-[#e8dcc4] bg-[#f9f5eb]">
                             {[
                               ['DEX', activeRoleData.base.DEX, ATTRIBUTE_COLORS.dex],
                               ['INS', activeRoleData.base.INS, ATTRIBUTE_COLORS.ins],
                               ['MIG', activeRoleData.base.MIG, ATTRIBUTE_COLORS.mig],
                               ['WLP', activeRoleData.base.WLP, ATTRIBUTE_COLORS.wlp],
                             ].map(([lbl, val, col]) => (
-                              <div key={lbl} className="px-1.5 py-1 flex items-baseline justify-center gap-1 whitespace-nowrap">
+                              <div key={lbl} className="min-w-0 px-1.5 py-1 flex items-baseline justify-center gap-1 whitespace-nowrap">
                                 <span className="text-t10 font-black text-[#3c2415]">{lbl}</span>
                                 <span className={`text-t12 font-black ${col}`}>{val}</span>
                               </div>
                             ))}
                           </div>
-                          <div className="flex items-stretch border border-[#d6c7ab] overflow-hidden bg-[#fffdf9] text-t11 font-black whitespace-nowrap">
-                            <span className="px-1.5 py-1 text-[#3c2415]">HP</span>
-                            <span className="px-2 py-1 bg-[#a63d40] text-[#fffdf9]">{lv5Base.hp ?? '—'}</span>
-                            <span className="px-1.5 py-1 text-[#3c2415]">MP</span>
-                            <span className="px-2 py-1 bg-[#3c2415] text-[#fffdf9]">{lv5Base.mp ?? '—'}</span>
-                            <span className="px-2 py-1 bg-[#f9f5eb] text-[#2c221e] border-l border-[#e8dcc4]">
+                          <div className="flex flex-wrap items-stretch border border-[#d6c7ab] bg-[#fffdf9] text-t11 font-black">
+                            <span className="inline-flex items-stretch whitespace-nowrap">
+                              <span className="px-1.5 py-1 text-[#3c2415]">HP</span>
+                              <span className="px-2 py-1 bg-[#a63d40] text-[#fffdf9]">{lv5Base.hp ?? '—'}</span>
+                            </span>
+                            <span className="inline-flex items-stretch whitespace-nowrap">
+                              <span className="px-1.5 py-1 text-[#3c2415]">MP</span>
+                              <span className="px-2 py-1 bg-[#3c2415] text-[#fffdf9]">{lv5Base.mp ?? '—'}</span>
+                            </span>
+                            <span className="px-2 py-1 bg-[#f9f5eb] text-[#2c221e] border-l border-[#e8dcc4] whitespace-nowrap">
                               DEF +{activeRoleData.base.def || 0} · M.DEF +{activeRoleData.base.mdef || 0}
                             </span>
                           </div>
@@ -2886,9 +2902,9 @@ export default function App({
                   <div className="h-px bg-[#d6c7ab] flex-1"></div>
                 </div>
                 <div className="flex flex-col gap-3">
-                  <div className="grid grid-cols-4 gap-2">
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
                     {[{ label: 'DEX', val: finalStats.DEX, c: ATTRIBUTE_COLORS.dex }, { label: 'INS', val: finalStats.INS, c: ATTRIBUTE_COLORS.ins }, { label: 'MIG', val: finalStats.MIG, c: ATTRIBUTE_COLORS.mig }, { label: 'WLP', val: finalStats.WLP, c: ATTRIBUTE_COLORS.wlp }].map(s => (
-                      <div key={s.label} className="bg-[#f7f3e8] border border-[#e8dcc4] p-2 text-center rounded"><div className="text-t10 text-[#7c6a58] font-bold tracking-widest">{s.label}</div><div className={`text-lg md:text-xl font-bold ${s.c} drop- leading-none mt-1`}>{s.val}</div></div>
+                      <div key={s.label} className="min-w-0 bg-[#f7f3e8] border border-[#e8dcc4] p-2 text-center rounded"><div className="text-t10 text-[#7c6a58] font-bold tracking-widest">{s.label}</div><div className={`text-lg md:text-xl font-bold ${s.c} drop- leading-none mt-1`}>{s.val}</div></div>
                     ))}
                   </div>
                   <div className="flex justify-between items-center bg-[#f7f3e8] border border-[#e8dcc4] p-3 rounded">
@@ -2971,7 +2987,7 @@ export default function App({
                         <button
                           key={r}
                           onClick={() => handleRankChange(r)}
-                          className={`flex-1 py-3 px-2 rounded text-t11 font-black transition-all duration-300 tracking-widest relative z-10 ${state.rank === r
+                          className={`flex-1 py-3 px-2 rounded text-t11 font-black transition-colors duration-150 tracking-widest relative z-10 ${state.rank === r
                             ? 'bg-[#a63d40] text-[#fffdf9] shadow-md'
                             : 'text-[#6b5a4b] hover:text-[#2c221e] hover:bg-[#f4ebd9]'
                             }`}
@@ -3763,7 +3779,7 @@ export default function App({
 
               {state.isFreeModeEnabled && (
                 <div className="mt-3 bg-[#f9f5eb] border border-[#d6c7ab] rounded p-3 space-y-1.5 text-t12 text-[#3c2415] leading-relaxed">
-                  <p><strong className="text-[#2c221e]">原書算法：</strong>依 Quick Assembly 規則，每個 NPC 至少需保留 1 個弱點（暴徒與衛士為 2 個）；抗性／免疫額度隨定位與等級解鎖，且「吸收」僅能透過特定物種增益或 Boss 技能取得。</p>
+                  <p><strong className="text-[#2c221e]">原書算法：</strong>依《怪物圖鑑》規則，每個 NPC 至少需保留 1 個弱點（暴徒與衛士為 2 個）；抗性／免疫額度隨定位與等級解鎖，且「吸收」僅能透過特定物種增益或 Boss 技能取得。</p>
                   <p><strong className="text-[#8c2d36]">平衡尺度建議：</strong>務必為敵人保留至少 1–2 個玩家隊伍能觸及的弱點；過度堆疊免疫或吸收會讓特定輸出職業整場無所事事，建議改用「特定條件下才觸發免疫」的特殊規則替代。</p>
                 </div>
               )}
@@ -4763,8 +4779,30 @@ export default function App({
     }
   };
 
+  if (isOnlinePlayer) {
+    return (
+      <div
+        className="min-h-[420px] w-full font-sans flex flex-col items-center justify-center p-6 bg-[#fbf7ee] text-[#3c2415]"
+        style={{ height: 'calc(100dvh - var(--chapter-header-h, 52px))' }}
+        data-testid="npc-player-locked-view"
+      >
+        <div className="max-w-md w-full">
+          <EmptyState
+            kind="npc-player-locked"
+            icon={GiDragonHead}
+            title="此頁為 GM 備團專用"
+            teach="聯機跑團時，NPC 與敵人資料僅供 GM 檢視與編輯，以免提前看到敵人弱點與數值。"
+          />
+        </div>
+      </div>
+    );
+  }
+
   return (
-    <div className="h-[calc(100vh-53px)] min-h-[650px] w-full font-sans flex flex-col overflow-hidden relative bg-[#fbf7ee] text-[#3c2415]">
+    <div
+      className="min-h-[420px] w-full font-sans flex flex-col overflow-hidden relative bg-[#fbf7ee] text-[#3c2415]"
+      style={{ height: 'calc(100dvh - var(--chapter-header-h, 52px))' }}
+    >
 
       {/* 全域浮動提示 (Toast Notification) */}
       <AvatarCropperModal
@@ -4781,14 +4819,25 @@ export default function App({
       />
 
       {toast && (
-        <div className="fixed top-20 left-1/2 -translate-x-1/2 z-[100] duration-300 animate-fade-in">
-          <div className={`backdrop-blur px-6 py-3 rounded-full shadow-md font-bold flex items-center gap-2 border ${
+        <div className="fixed top-[calc(var(--chapter-header-h,52px)+12px)] left-1/2 -translate-x-1/2 z-[100] duration-300 animate-fade-in pointer-events-none max-w-[calc(100vw-2rem)]">
+          <div className={`pointer-events-auto backdrop-blur px-4 py-2 rounded-full shadow-md font-bold text-xs flex items-center gap-2 border ${
             toast.type === 'error' ? 'bg-[#f9f5eb] text-[#8c2d36] border-[#8c2d36]/50' :
             toast.type === 'warning' ? 'bg-[#f9f5eb] text-[#3c2415] border-[#d6c7ab]' :
             'bg-[#fffdf9] text-[#3c2415] border-[#d6c7ab]'
           }`}>
-            {toast.type === 'error' ? <AlertCircle size={18} /> : toast.type === 'warning' ? <AlertTriangle size={18} /> : <CheckCircle2 size={18} />}
-            {toast.message}
+            {toast.type === 'error' ? <AlertCircle size={16} className="shrink-0" /> : toast.type === 'warning' ? <AlertTriangle size={16} className="shrink-0" /> : <CheckCircle2 size={16} className="shrink-0" />}
+            <span className="min-w-0 break-words">{toast.message}</span>
+            <button
+              type="button"
+              aria-label="關閉提示"
+              onClick={() => {
+                if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+                setToast(null);
+              }}
+              className="ml-1 text-[#6b5a4b] hover:text-[#2c221e] shrink-0 cursor-pointer"
+            >
+              ✕
+            </button>
           </div>
         </div>
       )}
@@ -4979,13 +5028,23 @@ export default function App({
                 <p className="text-[#6b5a4b] text-t14 mt-1.5 max-w-md">
                   照步驟選定位、等級和技能，就能做出一張 NPC
                 </p>
-                <button
-                  type="button"
-                  onClick={createNewNPC}
-                  className="mt-5 bg-[#a63d40] hover:bg-[#76252d] active:bg-[#76252d] text-[#fffdf9] px-5 py-2.5 rounded font-bold flex items-center gap-2 shadow-e1 transition-colors text-t14"
-                >
-                  <PlusCircle size={18} /> 建立第一位 NPC
-                </button>
+                <div className="mt-5 flex flex-wrap items-center justify-center gap-3">
+                  <button
+                    type="button"
+                    onClick={createNewNPC}
+                    className="bg-[#a63d40] hover:bg-[#76252d] active:bg-[#76252d] text-[#fffdf9] px-5 py-2.5 rounded font-bold flex items-center gap-2 shadow-e1 transition-colors text-t14 cursor-pointer"
+                  >
+                    <PlusCircle size={18} /> 建立第一位 NPC
+                  </button>
+                  <button
+                    type="button"
+                    data-testid="load-sample-npc"
+                    onClick={handleLoadSampleNpc}
+                    className="bg-[#fffdf9] hover:bg-[#f4ebd9] text-[#3c2415] border border-[#d6c7ab] px-4 py-2.5 rounded font-bold flex items-center gap-2 transition-colors text-t14 cursor-pointer"
+                  >
+                    <GiDragonHead size={18} /> 載入範例 NPC
+                  </button>
+                </div>
               </div>
             ) : filteredLibrary.length === 0 ? (
               <div className="text-center px-6 py-12 bg-[#fffdf9] rounded border border-[#d6c7ab] border-dashed flex flex-col items-center justify-center">
@@ -5233,14 +5292,23 @@ export default function App({
                       ✦ 咒語 {usedSpells}/{maxSpells}
                     </button>
                   )}
-                  <button
-                    type="button"
-                    onClick={() => scrollToStep3Section('affinities')}
-                    className="px-1.5 py-0.5 rounded border border-[#d6c7ab] bg-[#f9f5eb] text-[#3c2415] font-bold cursor-pointer"
-                    title="手動相性額度（物種自帶相性另計）。點擊前往第 3 步相性配置"
-                  >
-                    ▽ 弱 {currentAffinities.vul} · ▼ 抗 {currentAffinities.res} · ◆ 免 {currentAffinities.imm}
-                  </button>
+                  {(() => {
+                    const vals = Object.values(mergedAffinities || {});
+                    const totalVul = vals.filter(v => v === 'vul').length;
+                    const totalRes = vals.filter(v => v === 'res').length;
+                    const totalImm = vals.filter(v => v === 'imm').length;
+                    const totalAbs = vals.filter(v => v === 'abs').length;
+                    return (
+                      <button
+                        type="button"
+                        onClick={() => scrollToStep3Section('affinities')}
+                        className="px-1.5 py-0.5 rounded border border-[#d6c7ab] bg-[#f9f5eb] text-[#3c2415] font-bold cursor-pointer"
+                        title="目前總相性（含物種自帶相性）。點擊前往第 3 步相性配置"
+                      >
+                        ▽ 弱 {totalVul} · ▼ 抗 {totalRes} · ◆ 免 {totalImm}{totalAbs > 0 ? ` · ★ 吸 ${totalAbs}` : ''}
+                      </button>
+                    );
+                  })()}
                 </div>
               </div>
 
@@ -5397,7 +5465,7 @@ export default function App({
               <div className="flex-1 overflow-hidden flex">
                 {/* 左半欄：步驟表單 */}
                 <div ref={stepScrollContainerRef} className="flex-1 overflow-y-auto custom-scrollbar relative">
-                  <div className={`mx-auto flex flex-col min-h-full px-4 py-6 md:px-8 md:py-8 relative ${isPreviewDrawerOpen ? 'max-w-4xl xl:max-w-none xl:px-6' : 'max-w-5xl'}`}>
+                  <div className={`mx-auto flex flex-col min-h-full px-4 pt-6 pb-24 md:px-8 md:pt-8 md:pb-24 relative ${isPreviewDrawerOpen ? 'max-w-4xl xl:max-w-none xl:px-6' : 'max-w-5xl'}`}>
                     {renderStepContent()}
                   </div>
                 </div>
@@ -5440,15 +5508,16 @@ export default function App({
             </div>
           </div>
 
-          {/* 移動端 Bottom Sheet 懸浮按鈕 (FAB) - 僅在大螢幕 xl 以下顯示 */}
-          <div className="xl:hidden fixed bottom-16 right-4 z-40">
+          {/* 移動端／平板 Bottom Sheet 懸浮按鈕 (FAB)：手機頂部已有「編輯／預覽」雙頁籤，故僅於 sm–lg 顯示避免壓字 */}
+          <div className={`hidden sm:block xl:hidden fixed right-4 z-40 ${currentStep === 1 ? 'bottom-4' : 'bottom-16'}`}>
             <button
+              type="button"
               onClick={() => setIsBottomSheetOpen(true)}
-              className="bg-[#8c3235] hover:bg-[#a63d40] text-[#fffdf9] p-3.5 rounded-full shadow-e3 flex items-center gap-2 font-bold transition-all duration-300 border-2 border-[#d6c7ab]"
+              className="bg-[#8c3235] hover:bg-[#a63d40] text-[#fffdf9] px-3.5 py-2.5 rounded-full shadow-e3 flex items-center gap-2 font-bold transition-all duration-300 border-2 border-[#d6c7ab] cursor-pointer"
               title="查看角色卡預覽"
             >
-              <Eye size={20} />
-              <span className="text-xs font-black hidden sm:inline">預覽卡片</span>
+              <Eye size={18} />
+              <span className="text-xs font-black">預覽卡片</span>
             </button>
           </div>
 
@@ -5525,7 +5594,7 @@ export default function App({
                     <FileText size={15} /> 複製文本 ▾
                   </button>
                   {copyFormatDropdownOpen && (
-                    <div className="absolute right-0 top-full mt-1 bg-[#fffdf9] border border-[#d6c7ab] rounded shadow-xl z-30 min-w-[170px] overflow-hidden duration-150 animate-fade-in">
+                    <div className="absolute right-0 top-full mt-1 bg-[#fffdf9] border border-[#d6c7ab] rounded shadow-xl z-50 min-w-[170px] overflow-hidden duration-150 animate-fade-in">
                       <button
                         onClick={() => { handleCopyFullNpc('discord'); setCopyFormatDropdownOpen(false); }}
                         className="w-full flex items-center gap-2 px-4 py-2.5 text-sm text-[#2c221e] hover:bg-[#f4ebd9] transition-colors text-left font-bold"
@@ -5571,6 +5640,7 @@ export default function App({
                 <span>
                   目前是研究檢定視角（<span className="font-black">{revealLevel}+</span>）：背景故事與戰術不會顯示
                   {revealLevel === '7' && <>，數值欄位中的 <span className="font-mono font-black">??</span> 代表「尚未揭示」</>}
+                  {revealLevel === '13' && <>，其餘行動與特殊規則也不會顯示</>}
                   。切回「<span className="font-black">完整</span>」可以看到全部內容。
                 </span>
               </div>

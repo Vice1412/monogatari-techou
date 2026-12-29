@@ -70,6 +70,14 @@ export const TEMPLATE_KEY_TRANSLATIONS = {
   encRes: "恢復資源",
   sp_humanoid_bg: "背景領域",
   sp_construct_domain: "加成領域",
+  _displayType: "屬性",
+  _displayTrigger: "觸發條件",
+  _displayStatus: "異常狀態",
+  bind_daze: "眩暈封鎖",
+  bind_shaken: "動搖封鎖",
+  bind_slow: "緩慢封鎖",
+  bind_weak: "虛弱封鎖",
+  attack_type: "攻擊類型",
   customName: "名稱",
   name: "名稱",
   skillName: "技能名稱",
@@ -88,20 +96,24 @@ export const TEMPLATE_KEY_TRANSLATIONS = {
 export const getChineseKeyLabel = (key) => {
   if (!key) return "項目";
   if (TEMPLATE_KEY_TRANSLATIONS[key]) return TEMPLATE_KEY_TRANSLATIONS[key];
-  if (key.includes('distance')) return "距離";
-  if (key.includes('formula')) return "命中公式";
-  if (key.includes('type')) return "屬性";
-  if (key.includes('status')) return "狀態";
-  if (key.includes('stat')) return "屬性";
-  if (key.includes('effect')) return "效果";
-  if (key.includes('trigger')) return "觸發條件";
-  if (key.includes('target')) return "目標";
-  if (key.includes('action')) return "動作";
-  if (key.includes('bonus')) return "加成";
-  if (key.includes('name')) return "名稱";
-  if (key.includes('desc')) return "說明";
-  if (key.includes('bg')) return "領域";
-  if (key.includes('imm')) return "免疫";
+  const lower = String(key).toLowerCase();
+  if (TEMPLATE_KEY_TRANSLATIONS[lower]) return TEMPLATE_KEY_TRANSLATIONS[lower];
+  if (lower.includes('distance')) return "距離";
+  if (lower.includes('formula')) return "命中公式";
+  if (lower.includes('type')) return "屬性";
+  if (lower.includes('status')) return "狀態";
+  if (lower.includes('stat')) return "屬性";
+  if (lower.includes('effect')) return "效果";
+  if (lower.includes('trigger')) return "觸發條件";
+  if (lower.includes('target')) return "目標";
+  if (lower.includes('action')) return "動作";
+  if (lower.includes('bonus')) return "加成";
+  if (lower.includes('name')) return "名稱";
+  if (lower.includes('desc')) return "說明";
+  if (lower.includes('bg')) return "領域";
+  if (lower.includes('imm')) return "免疫";
+  if (lower.includes('domain')) return "加成領域";
+  if (lower.includes('bind')) return "封鎖動作";
   return key;
 };
 
@@ -228,6 +240,17 @@ export const renderFormattedText = (text, selections, npcLevel = 5, partyLevel =
       const key = part.slice(1, -1);
       const val = selections?.[key];
       if (!val || (Array.isArray(val) && val.length === 0)) {
+        if (key === 'sp_construct_domain') {
+          return (
+            <span
+              key={i}
+              className="inline-flex items-center px-1.5 py-0.5 bg-[#f4ebd9]/90 border border-dashed border-[#7c6a58] rounded text-t11 font-bold text-[#6b5a4b] align-middle mx-0.5"
+              title={`待配置項目：${getChineseKeyLabel(key)}`}
+            >
+              待填加成領域
+            </span>
+          );
+        }
         return (
           <span
             key={i}

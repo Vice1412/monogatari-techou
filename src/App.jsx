@@ -24,6 +24,8 @@ import { readJSON, writeJSON } from './data/store';
 import { downloadFullBackup } from './utils/backupFiles';
 import { parseLocationHash, buildLocationHash, readCurrentHash, pushLocationHash } from './utils/locationHash';
 import { pickLastUsedCharacter, summarizeForCover } from './features/character-sheet/utils/rosterOps';
+import { useCloud } from './data/useCloud';
+import { cloud } from './data/cloudController';
 
 // ── 四個章節改為「按需下載」（2026-10-16）────────────────────
 //
@@ -193,11 +195,20 @@ export default function App() {
     return () => window.removeEventListener('popstate', onPop);
   }, []);
 
-  // 封面「繼續上次的角色」：每次回到封面重讀一次名冊（角色卷裡的變更此時已寫入）。
-  const lastCharacter = useMemo(
-    () => (activeChapter ? null : summarizeForCover(pickLastUsedCharacter(readJSON(STORAGE_KEYS.characterRoster, [])))),
-    [activeChapter]
-  );
+  const cloudState = useCloud();
+  // 封面「繼續上次的角色」：聯機玩家優先指向自己認領的角色，避免誤顯示隊友的卡。
+  const lastCharacter = useMemo(() => {
+    if (activeChapter) return null;
+    const roster = readJSON(STORAGE_KEYS.characterRoster, []);
+    const isOnlinePlayer = Boolean(cloudState.campaignId && cloudState.role === 'player');
+    if (isOnlinePlayer) {
+      const myCharIds = (Array.isArray(roster) ? roster : [])
+        .filter((c) => c && c.id && cloud.ownerOf(c.id) === cloudState.deviceId)
+        .map((c) => c.id);
+      return summarizeForCover(pickLastUsedCharacter(roster, { preferCharIds: myCharIds, onlyPreferred: true }));
+    }
+    return summarizeForCover(pickLastUsedCharacter(roster));
+  }, [activeChapter, cloudState.campaignId, cloudState.role, cloudState.deviceId, cloudState.shadowAt]);
 
   // 先把目標角色與畫面寫進網址，角色卷一打開就從網址還原到那張卡（見 CharacterSheet 的初始位置）。
   const handleContinueCharacter = () => {
@@ -318,6 +329,7 @@ export default function App() {
             onContinueCharacter={handleContinueCharacter}
             onCreateFirstCharacter={handleCreateFirstCharacter}
             onOpenDice={handleOpenDice}
+            onOpenCodex={handleOpenCodex}
             onBackup={handleFullBackup}
             onRestore={handleFullRestore}
             isOpening={transitionState === 'opening'}
@@ -369,6 +381,7 @@ export default function App() {
                 {activeChapter === 'character' && (
                   <CharacterSheet
                     onOpenDice={handleOpenDice}
+                    onOpenCombat={() => handleSelectChapter('combat')}
                     onSubNavChange={setCharacterSubNav}
                     startWithNewCharacter={startWithNewCharacter}
                     onStartedNewCharacter={() => setStartWithNewCharacter(false)}

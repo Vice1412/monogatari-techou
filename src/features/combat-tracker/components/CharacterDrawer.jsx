@@ -47,6 +47,8 @@ export default function CharacterDrawer({
   battleRules = {},
   superiorityPool = 0,
   isGmView = true,
+  canEdit: canEditProp = null,
+  canControlTurn: canControlTurnProp = null,
   initialTab = 'tactical',
   onResourceDelta,
   onApplyDamage,
@@ -85,7 +87,8 @@ export default function CharacterDrawer({
 
   const view = projectCombatantForViewer(combatant, { isGmView, battleRules });
   const isPlayer = view.isPlayer;
-  const canEdit = isGmView || isPlayer;
+  const canEdit = canEditProp === null ? (isGmView || isPlayer) : Boolean(canEditProp);
+  const canControlTurn = canControlTurnProp === null ? (isGmView || isPlayer) : Boolean(canControlTurnProp);
   const afflictionRows = buildAfflictionRows();
   const effStats = view.effectiveStats;
 
@@ -152,9 +155,9 @@ export default function CharacterDrawer({
       maxWidth="max-w-3xl"
     >
       <div data-testid="combat-tactical-drawer" className="space-y-4">
-        {/* 分頁切換 */}
-        <div className="flex items-center gap-2 border-b border-cool-line pb-2 flex-wrap">
-          {canEdit && (
+        {/* 分頁切換（無編輯權限時只直接顯示情報／角色卡，不顯示無效分頁鈕） */}
+        {canEdit && (
+          <div className="flex items-center gap-2 border-b border-cool-line pb-2 flex-wrap">
             <button
               type="button"
               data-testid="drawer-tab-tactical"
@@ -167,34 +170,34 @@ export default function CharacterDrawer({
             >
               數值與狀態
             </button>
-          )}
-          {!isPlayer && isGmView && (
+            {!isPlayer && isGmView && (
+              <button
+                type="button"
+                data-testid="drawer-tab-reveal"
+                onClick={() => setTab('reveal')}
+                className={`px-3 py-1.5 rounded text-xs font-bold transition-colors duration-120 border ${
+                  tab === 'reveal'
+                    ? 'bg-signal-accent text-white border-signal-accent'
+                    : 'bg-cool-panel text-ink-2 border-cool-line hover:text-ink'
+                }`}
+              >
+                情報揭露（{REVEAL_TIER_LABELS[combatant.revealTier ?? 0]}）
+              </button>
+            )}
             <button
               type="button"
-              data-testid="drawer-tab-reveal"
-              onClick={() => setTab('reveal')}
+              data-testid="drawer-tab-sheet"
+              onClick={() => setTab('sheet')}
               className={`px-3 py-1.5 rounded text-xs font-bold transition-colors duration-120 border ${
-                tab === 'reveal'
+                tab === 'sheet'
                   ? 'bg-signal-accent text-white border-signal-accent'
                   : 'bg-cool-panel text-ink-2 border-cool-line hover:text-ink'
               }`}
             >
-              情報揭露（{REVEAL_TIER_LABELS[combatant.revealTier ?? 0]}）
+              完整角色卡
             </button>
-          )}
-          <button
-            type="button"
-            data-testid="drawer-tab-sheet"
-            onClick={() => setTab('sheet')}
-            className={`px-3 py-1.5 rounded text-xs font-bold transition-colors duration-120 border ${
-              tab === 'sheet' || (!canEdit && tab === 'tactical')
-                ? 'bg-signal-accent text-white border-signal-accent'
-                : 'bg-cool-panel text-ink-2 border-cool-line hover:text-ink'
-            }`}
-          >
-            完整角色卡
-          </button>
-        </div>
+          </div>
+        )}
 
         {feedbackMsg && (
           <div
@@ -348,6 +351,7 @@ export default function CharacterDrawer({
                   </div>
                 )}
 
+                {canControlTurn && (
                 <div className="flex items-center gap-1.5 flex-wrap">
                   <span className="font-bold text-ink-2">
                     本輪行動：{combatant.turnsRemaining}/{combatant.turnsMax}
@@ -379,6 +383,7 @@ export default function CharacterDrawer({
                     </button>
                   )}
                 </div>
+                )}
               </div>
             </div>
 
@@ -430,7 +435,8 @@ export default function CharacterDrawer({
               </div>
             </div>
 
-            {/* 跨回合狀態：防禦、掩護對象、飛行、自訂暫時標籤 */}
+            {/* 跨回合狀態：防禦、掩護對象、飛行、自訂暫時標籤（由 GM／單機控場，聯機玩家不可改） */}
+            {canControlTurn && (
             <div className="p-3.5 rounded bg-cool-card border border-cool-line space-y-3">
               <div className="text-xs font-bold text-ink">跨回合狀態與暫時標籤</div>
 
@@ -540,6 +546,7 @@ export default function CharacterDrawer({
                 )}
               </div>
             </div>
+            )}
 
             {/* 敵方專屬：反派終結點與武器施壓點設定 */}
             {!isPlayer && isGmView && (

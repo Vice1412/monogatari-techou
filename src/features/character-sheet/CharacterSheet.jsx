@@ -52,9 +52,11 @@ import {
 } from './utils/rosterOps';
 import EmptyState from '../../components/ui/EmptyState';
 import JRPGBadge from '../../components/ui/JRPGBadge';
+import ThemeColorPicker from '../../components/ui/ThemeColorPicker';
 import { STORAGE_KEYS } from '../../data/keys';
 import { readJSON, writeJSON, subscribeRemote } from '../../data/store';
 import { cloud } from '../../data/cloudController';
+import { useCloud } from '../../data/useCloud';
 import { CLOUD_TEXT } from '../../utils/cloudMenu';
 import RosterCloudBar from './components/RosterCloudBar';
 import { parseLocationHash, buildLocationHash, readCurrentHash, pushLocationHash } from '../../utils/locationHash';
@@ -74,8 +76,16 @@ const loadRoster = (parsed) => (Array.isArray(parsed)
   ? repairRosterStartingFunds(normalizeRosterCharacters(normalizeRosterClassNames(parsed)))
   : []);
 
-export default function CharacterSheet({ onOpenDice = null, onSubNavChange = null, startWithNewCharacter = false, onStartedNewCharacter = null }) {
+export default function CharacterSheet({ onOpenDice = null, onOpenCombat = null, onSubNavChange = null, startWithNewCharacter = false, onStartedNewCharacter = null }) {
   const [roster, setRoster] = useState(() => loadRoster(readJSON(STORAGE_KEY, [])));
+  const cloudState = useCloud();
+  const isOtherPlayersChar = (char) => Boolean(
+    cloudState.campaignId
+    && cloudState.role === 'player'
+    && char
+    && cloud.ownerOf(char.id)
+    && cloud.ownerOf(char.id) !== cloudState.deviceId
+  );
 
   // 重新整理時回到網址記住的角色與畫面；網址裡的角色已不在名冊（被刪或換了裝置）就退回名冊。
   const [initialLocation] = useState(() => {
@@ -462,41 +472,19 @@ export default function CharacterSheet({ onOpenDice = null, onSubNavChange = nul
     handleUpdateCharacterTheme(targetId, themeId);
   };
 
-  // Persistent 6 Theme Color Circles for top right header
+  // Persistent theme color picker for top right header (collapses to 1 swatch below xl)
   const renderThemeCircles = (char) => {
     if (!char) return null;
     const currentThemeId = char.themeColor || 'amber';
-
     const currentTheme = getCharacterTheme(currentThemeId);
 
     return (
-      <div
- className="flex items-center gap-1.5 px-2 py-1 rounded bg-white/80 border transition-colors"
-        style={{ borderColor: currentTheme.border }}
-      >
-        {Object.values(CHARACTER_THEMES).map(t => {
-          const isSelected = currentThemeId === t.id;
-          return (
-            <button
-              key={t.id}
-              type="button"
-              onClick={() => handleUpdateActiveCharacterTheme(t.id)}
-              className={`w-5 h-5 rounded-full transition-all relative flex items-center justify-center cursor-pointer ${
-                isSelected
-                  ? 'shadow-e1'
-                  : 'opacity-70 hover:opacity-100'
-              }`}
-              style={{
-                backgroundColor: t.accent,
-                borderColor: t.accentDark,
-                boxShadow: isSelected ? `0 0 0 2px #fff, 0 0 0 4px ${t.accent}` : undefined
-              }}
-            >
-              {isSelected && <span className="w-1.5 h-1.5 rounded-full bg-white block shadow-e1" />}
-            </button>
-          );
-        })}
-      </div>
+      <ThemeColorPicker
+        themes={Object.values(CHARACTER_THEMES)}
+        selectedId={currentThemeId}
+        onSelect={handleUpdateActiveCharacterTheme}
+        borderColor={currentTheme.border}
+      />
     );
   };
 
@@ -682,6 +670,7 @@ export default function CharacterSheet({ onOpenDice = null, onSubNavChange = nul
                 const ruleBadges = describeRuleBadges(char.creationRules);
                 const ruleBadgesShown = ruleBadges.slice(0, 4);
                 const ruleBadgesRest = ruleBadges.slice(4);
+                const isReadOnlyOther = isOtherPlayersChar(char);
 
                 return (
                   <div
@@ -697,7 +686,7 @@ export default function CharacterSheet({ onOpenDice = null, onSubNavChange = nul
 
                     {/* 頂部半身/全身立繪區（約佔 40%-50% 高度） */}
                     <div
-                      onClick={() => handleOpenEditorMode(char)}
+                      onClick={() => (isReadOnlyOther ? handleOpenPlayMode(char) : handleOpenEditorMode(char))}
                       className="relative w-full h-64 sm:h-72 overflow-hidden flex items-center justify-center shrink-0 cursor-pointer group/portrait transition-colors"
                       style={{ backgroundColor: charTheme.accentLight }}
                       title="點擊前往編輯此角色與肖像"
@@ -724,7 +713,8 @@ export default function CharacterSheet({ onOpenDice = null, onSubNavChange = nul
                         </div>
                       )}
 
-                      {/* 左上浮層：名冊直接切換主題色（無文字圓點） */}
+                      {/* 左上浮層：名冊直接切換主題色（隊友唯讀卡隱藏） */}
+                      {!isReadOnlyOther && (
                       <div
                         data-testid={`roster-theme-picker-${char.id}`}
                         onClick={(e) => e.stopPropagation()}
@@ -754,6 +744,7 @@ export default function CharacterSheet({ onOpenDice = null, onSubNavChange = nul
                           );
                         })}
                       </div>
+                      )}
 
                       {/* 頂部浮層：等級徽章與危機標籤 */}
                       <div className="absolute top-2.5 right-2.5 flex items-center gap-1.5 z-10">
@@ -922,11 +913,11 @@ export default function CharacterSheet({ onOpenDice = null, onSubNavChange = nul
 
                       {/* 4. 衍生屬性：DEF, M.DEF, INIT 數值一行排布 */}
                       <div className="flex items-center justify-between px-2.5 py-1.5 rounded bg-[#f4ebd9]/60 border border-[#e8dcc4] text-t11 font-mono">
-                        <span className="text-[#6b5a4b]">DEF <strong className="text-[#3c2415]">{statsUnset ? '—' : stats.def}</strong></span>
+                        <span className="text-[#6b5a4b]" title="物理防禦（被物理／武器攻擊時的命中門檻）">DEF <strong className="text-[#3c2415]">{statsUnset ? '—' : stats.def}</strong></span>
                         <span className="text-[#d6c7ab]">|</span>
-                        <span className="text-[#2c221e]">M.DEF <strong className="text-[#2c221e]">{stats.mdef}</strong></span>
+                        <span className="text-[#2c221e]" title="魔法防禦（被攻擊性咒語攻擊時的命中門檻）">M.DEF <strong className="text-[#2c221e]">{stats.mdef}</strong></span>
                         <span className="text-[#d6c7ab]">|</span>
-                        <span className="text-[#6b5a4b]">INIT <strong className="text-[#3c2415]">{formatInitiative(stats.init, initiativeVariant)}</strong></span>
+                        <span className="text-[#6b5a4b]" title="先攻修正（負值代表較慢，裝備越重扣越多）">INIT <strong className="text-[#3c2415]">{formatInitiative(stats.init, initiativeVariant)}</strong></span>
                       </div>
 
                       {/* 4.5 里程碑（P4，2026-10-30）
@@ -970,25 +961,29 @@ export default function CharacterSheet({ onOpenDice = null, onSubNavChange = nul
                       {/* 4.8 聯機：歸屬標籤、認領、改派（沒連團時不出現） */}
                       <RosterCloudBar charId={char.id} />
 
-                      {/* 5. 底部操作區 */}
+                      {/* 5. 底部操作區（隊友角色卡事前鎖為唯讀，只留檢視／下載／履歷） */}
                       <div className="pt-2 mt-auto border-t border-[#e8dcc4] flex flex-wrap items-center justify-between gap-1.5 gap-y-2">
                         <div className="flex items-center gap-0.5 shrink-0">
-                          <button
-                            type="button"
-                            onClick={() => handleDuplicateCharacter(char)}
-                            className="p-1.5 rounded text-[#6b5a4b] hover:text-[#3c2415] hover:bg-[#f4ebd9] transition-colors"
-                            title="複製角色"
-                          >
-                            <Copy className="w-3.5 h-3.5" />
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => handleSendToCombatDirect(char)}
-                            className="p-1.5 rounded text-[#6b5a4b] hover:text-[#76252d] hover:bg-[#f9f5eb] transition-colors"
-                            title="加入戰鬥輪次"
-                          >
-                            <GiCrossedSwords className="w-3.5 h-3.5 text-[#8c2d36]" />
-                          </button>
+                          {!isReadOnlyOther && (
+                            <button
+                              type="button"
+                              onClick={() => handleDuplicateCharacter(char)}
+                              className="p-1.5 rounded text-[#6b5a4b] hover:text-[#3c2415] hover:bg-[#f4ebd9] transition-colors"
+                              title="複製角色"
+                            >
+                              <Copy className="w-3.5 h-3.5" />
+                            </button>
+                          )}
+                          {!isReadOnlyOther && !(cloudState.campaignId && cloudState.role === 'player') && (
+                            <button
+                              type="button"
+                              onClick={() => handleSendToCombatDirect(char)}
+                              className="p-1.5 rounded text-[#6b5a4b] hover:text-[#76252d] hover:bg-[#f9f5eb] transition-colors"
+                              title="加入戰鬥輪次"
+                            >
+                              <GiCrossedSwords className="w-3.5 h-3.5 text-[#8c2d36]" />
+                            </button>
+                          )}
                           <button
                             type="button"
                             onClick={() => handleExportSingleCharacter(char, 'native')}
@@ -1013,26 +1008,37 @@ export default function CharacterSheet({ onOpenDice = null, onSubNavChange = nul
                           >
                             <GiScrollQuill className="w-3.5 h-3.5" />
                           </button>
-                          <button
-                            type="button"
-                            onClick={() => handleDeleteCharacter(char.id)}
-                            className="p-1.5 rounded text-[#6b5a4b] hover:text-[#8c2d36] hover:bg-[#f9f5eb] transition-colors"
-                            title="刪除角色"
-                          >
-                            <Trash2 className="w-3.5 h-3.5" />
-                          </button>
+                          {!isReadOnlyOther && (
+                            <button
+                              type="button"
+                              onClick={() => handleDeleteCharacter(char.id)}
+                              className="p-1.5 rounded text-[#6b5a4b] hover:text-[#8c2d36] hover:bg-[#f9f5eb] transition-colors"
+                              title="刪除角色"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          )}
                         </div>
 
                         <div className="flex items-center gap-1.5 ml-auto shrink-0">
-                          <button
-                            type="button"
-                            onClick={() => handleOpenEditorMode(char)}
-                            className="px-2.5 py-1 rounded border border-[#d6c7ab] bg-[#fffdf9] hover:bg-[#f4ebd9] text-t11 font-bold text-[#3c2415] transition-colors flex items-center gap-1 whitespace-nowrap shrink-0"
-                            title="建角、升級後選技能"
-                          >
-                            <GiQuillInk className="w-3.5 h-3.5 shrink-0" style={{ color: charTheme.accent }} />
-                            <span>編輯</span>
-                          </button>
+                          {isReadOnlyOther ? (
+                            <span
+                              data-testid={`roster-readonly-${char.id}`}
+                              className="text-t11 font-bold text-[#6b5a4b] px-2 py-0.5 rounded bg-[#f4ebd9] border border-[#e8dcc4] whitespace-nowrap"
+                            >
+                              唯讀
+                            </span>
+                          ) : (
+                            <button
+                              type="button"
+                              onClick={() => handleOpenEditorMode(char)}
+                              className="px-2.5 py-1 rounded border border-[#d6c7ab] bg-[#fffdf9] hover:bg-[#f4ebd9] text-t11 font-bold text-[#3c2415] transition-colors flex items-center gap-1 whitespace-nowrap shrink-0"
+                              title="建角、升級後選技能"
+                            >
+                              <GiQuillInk className="w-3.5 h-3.5 shrink-0" style={{ color: charTheme.accent }} />
+                              <span>編輯</span>
+                            </button>
+                          )}
 
                           <JRPGButton
                             variant="primary"
@@ -1040,9 +1046,9 @@ export default function CharacterSheet({ onOpenDice = null, onSubNavChange = nul
                             icon={Play}
                             className="whitespace-nowrap shrink-0"
                             onClick={() => handleOpenPlayMode(char)}
-                            title="跑團時用：HP／MP、狀態、攻擊與咒語、命刻"
+                            title={isReadOnlyOther ? '僅供檢視隊友目前狀態' : '跑團時用：HP／MP、狀態、攻擊與咒語、命刻'}
                           >
-                            開始跑團
+                            {isReadOnlyOther ? '檢視角色' : '開始跑團'}
                           </JRPGButton>
                         </div>
                       </div>
@@ -1060,7 +1066,12 @@ export default function CharacterSheet({ onOpenDice = null, onSubNavChange = nul
         <CharacterPlayHUD
           character={activeChar}
           themeId={activeChar.themeColor || 'amber'}
-          onChange={handleUpdateActiveCharacter}
+          readOnly={isOtherPlayersChar(activeChar)}
+          onOpenCombat={onOpenCombat}
+          onChange={(updated) => {
+            if (isOtherPlayersChar(activeChar)) return;
+            handleUpdateActiveCharacter(updated);
+          }}
           onBackToRoster={() => setViewMode('roster')}
           onOpenEditor={(tab) => {
             // 一定要驗型別：`onClick={onOpenEditor}` 會把**點擊事件物件**當成第一個參數傳進來，
@@ -1162,7 +1173,9 @@ export default function CharacterSheet({ onOpenDice = null, onSubNavChange = nul
             aria-live="polite"
             className={
               toastMessage
-                ? `fixed bottom-14 right-6 z-50 bg-white border-2 px-4 py-2.5 rounded shadow-e3 flex items-center gap-2 font-medium text-xs animate-fade-in ${
+                ? `fixed top-[calc(var(--chapter-header-h,52px)+12px)] left-1/2 -translate-x-1/2 z-50 max-w-[calc(100vw-2rem)] bg-white border-2 px-4 py-2 rounded shadow-e3 flex items-center gap-2 font-medium text-xs animate-fade-in ${
+                    toastAction ? 'pointer-events-auto' : 'pointer-events-none'
+                  } ${
                     (toastType === 'warning' || toastType === 'error')
                       ? 'border-[#8c2d36] text-[#8c2d36]'
                       : 'border-[#3c2415] text-[#2c221e]'
@@ -1179,16 +1192,30 @@ export default function CharacterSheet({ onOpenDice = null, onSubNavChange = nul
                 <Info className="w-4 h-4 text-[#6b5a4b] shrink-0" />
               )
             )}
-            <span>{toastMessage || ''}</span>
+            <span className="min-w-0 break-words">{toastMessage || ''}</span>
             {toastMessage && toastAction && (
-              <button
-                type="button"
-                data-testid="toast-action"
-                onClick={toastAction.onClick}
-                className="ml-1 px-2 py-0.5 rounded border border-[#3c2415] bg-[#f4ebd9] hover:bg-[#e8dcc4] text-[#2c221e] font-bold"
-              >
-                {toastAction.label}
-              </button>
+              <>
+                <button
+                  type="button"
+                  data-testid="toast-action"
+                  onClick={toastAction.onClick}
+                  className="ml-1 px-2 py-0.5 rounded border border-[#3c2415] bg-[#f4ebd9] hover:bg-[#e8dcc4] text-[#2c221e] font-bold shrink-0 cursor-pointer"
+                >
+                  {toastAction.label}
+                </button>
+                <button
+                  type="button"
+                  aria-label="關閉提示"
+                  onClick={() => {
+                    clearTimeout(toastTimerRef.current);
+                    setToastMessage(null);
+                    setToastAction(null);
+                  }}
+                  className="ml-0.5 px-1 text-[#6b5a4b] hover:text-[#2c221e] font-bold shrink-0 cursor-pointer"
+                >
+                  ✕
+                </button>
+              </>
             )}
           </div>
         );

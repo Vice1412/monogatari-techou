@@ -5,10 +5,11 @@ import {
   GiSwordClash,
   GiRollingDices,
   GiSoundOn,
-  GiSoundOff
+  GiSoundOff,
+  GiSpellBook
 } from 'react-icons/gi';
 import appIcon from '../../assets/app-icon.png';
-import modLogo from '../../assets/Fabula Ultima Mod Logo - White Background.png';
+import poweredByLogo from '../../assets/Powered by Fabula Ultima Logo.png';
 import { isSoundEnabled, toggleSoundEnabled } from '../../utils/soundEffects';
 import { chapterStatusOf, chapterStatusLabelOf } from './chapterStatus';
 import SaveMenu from './SaveMenu';
@@ -36,7 +37,7 @@ import CloudMenu from './CloudMenu';
  *
  * 另外把卡片從 `div onClick` 改成 `<button>`：原本只能用滑鼠點，鍵盤完全到不了。
  */
-export default function BookCoverHub({ onSelectChapter, onOpenDice, onBackup, onRestore, isOpening, continueCharacter = null, onContinueCharacter = null, onCreateFirstCharacter = null }) {
+export default function BookCoverHub({ onSelectChapter, onOpenDice, onOpenCodex = null, onBackup, onRestore, isOpening, continueCharacter = null, onContinueCharacter = null, onCreateFirstCharacter = null }) {
   const [soundOn, setSoundOn] = useState(isSoundEnabled());
 
   const handleSoundToggle = () => {
@@ -54,7 +55,7 @@ export default function BookCoverHub({ onSelectChapter, onOpenDice, onBackup, on
   const CHAPTERS = [
     { id: 'character', title: '角色卡', desc: '建立角色、升級，跑團時記 HP／MP 和狀態。', icon: GiVisoredHelm },
     { id: 'workshop', title: 'NPC工坊', desc: 'GM 用：照官方步驟做出敵人和 NPC。', icon: GiDragonHead },
-    { id: 'combat', title: '戰鬥輪次', desc: 'GM 用：記錄每一輪誰行動、誰受傷、誰中了狀態。', icon: GiSwordClash }
+    { id: 'combat', title: '戰鬥輪次', desc: '記錄每一輪誰行動、誰受傷、誰中了狀態（GM 控場／玩家同步查看）。', icon: GiSwordClash }
     // 2026-12-09：「命刻記錄」整章下架（使用者裁定）。新命刻在角色卡「個人命刻」與戰鬥輪次「場景命刻」；
     // 舊命刻資料仍留在瀏覽器並隨「備份全部」匯出，不刪。
   ];
@@ -96,6 +97,19 @@ export default function BookCoverHub({ onSelectChapter, onOpenDice, onBackup, on
           >
             {soundOn ? <GiSoundOn className="h-4 w-4" /> : <GiSoundOff className="h-4 w-4" />}
           </button>
+
+          {onOpenCodex && (
+            <button
+              type="button"
+              data-testid="cover-open-codex"
+              onClick={onOpenCodex}
+              className="flex items-center gap-1.5 rounded px-2 py-1.5 text-t12 text-ink-3 transition-colors duration-160 hover:bg-warm-panel hover:text-ink cursor-pointer"
+              title="開啟規則索引"
+            >
+              <GiSpellBook className="h-4 w-4" aria-hidden="true" />
+              <span className="hidden sm:inline">規則索引</span>
+            </button>
+          )}
 
           <CloudMenu
             hideLabelBelow="sm"
@@ -255,50 +269,56 @@ export default function BookCoverHub({ onSelectChapter, onOpenDice, onBackup, on
         />
       </div>
 
-      {/* ── 授權聲明 ──────────────────────────────────────────────
-          改為左對齊、限寬、t12：原本是置中 11px 的長段英文，
-          置中長文會讓每一行的起點都在跳動，讀起來比左對齊累得多。 */}
-      <footer
-        className={`relative z-10 mt-5 w-full max-w-3xl text-left text-t12 leading-relaxed text-ink-2 transition-opacity duration-200 ${
+      {/* ── 本地儲存備份提醒（中文使用提醒，與下方英文授權聲明清楚分區） ── */}
+      <p
+        className={`relative mt-3 w-full max-w-5xl text-center text-t12 text-ink-3 transition-opacity duration-200 ${
           isOpening ? 'pointer-events-none opacity-0' : 'opacity-100'
         }`}
       >
-        <img src={modLogo} alt="Fabula Ultima Mod Logo" className="mb-2 h-6 object-contain opacity-70" />
-        <div className="space-y-1">
-          <p>
-            <span className="font-semibold text-ink">《物語手帳》</span> is an independent production by{' '}
-            <span className="font-semibold text-ink">ScarletVice</span>.
-          </p>
-          <p>
-            It is <span className="font-semibold text-ink">not endorsed or sponsored in any way</span> by
-            Need Games or Rooster Games.
-          </p>
-          <p>
-            Published under the{' '}
-            <a
-              href="https://need.games/wp-content/uploads/2024/06/Fabula-Ultima-Third-Party-Tabletop-License-1.0.pdf"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="text-signal-accent underline underline-offset-2 hover:text-[#8c3235]"
-            >
-              Fabula Ultima Third-Party Tabletop License 1.0
-            </a>
-            .
-          </p>
-          <p>Fabula Ultima is &copy; Emanuele Galletto, Need Games and Rooster Games.</p>
-          <p>
-            This tool requires the <span className="font-semibold text-ink">Fabula Ultima Core Rulebook</span>.
-          </p>
-          <p className="pt-1">
-            <span className="font-semibold text-ink">AI 生成內容聲明：</span>
-            本工具在 AI 協助下製作，規則數值已逐條對照官方原書。
-          </p>
-          <p>
-            本工具僅重製官方規則的<span className="font-semibold text-ink">機制</span>部分（數值、公式、費用、效果、表格），
-            不重製官方原書的美術、世界觀敘述與畫風文字。
-          </p>
+        資料只存在這台電腦的瀏覽器。換電腦或清除瀏覽紀錄前，請先按右上角「存檔」備份。
+      </p>
+
+      {/* ── 授權聲明（全英文，對齊官方 Fabula Ultima Third-Party Tabletop License 1.0 §6） ── */}
+      <footer
+        className={`relative mt-5 w-full max-w-5xl border-t border-warm-line pt-5 text-left text-t12 leading-relaxed text-ink-2 transition-opacity duration-200 ${
+          isOpening ? 'pointer-events-none opacity-0' : 'opacity-100'
+        }`}
+      >
+        <div className="flex flex-col items-center gap-4 sm:flex-row sm:items-start sm:gap-6">
+          <img
+            src={poweredByLogo}
+            alt="Powered by Fabula Ultima"
+            className="h-16 w-16 shrink-0 object-contain opacity-90 sm:h-20 sm:w-20"
+          />
+          <div className="min-w-0 flex-1 space-y-1.5 text-center sm:text-left">
+            <p>
+              <span className="font-semibold text-ink">Monogatari Techou</span> is an independent production by{' '}
+              <span className="font-semibold text-ink">ScarletVice</span> and is{' '}
+              <span className="font-semibold text-ink">not endorsed or sponsored in any way</span> by Need Games or
+              Rooster Games. It is published under the{' '}
+              <a
+                href="https://need.games/wp-content/uploads/2024/06/Fabula-Ultima-Third-Party-Tabletop-License-1.0.pdf"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="text-signal-accent underline underline-offset-2 hover:text-[#8c3235]"
+              >
+                Fabula Ultima Third-Party Tabletop License 1.0
+              </a>
+              .
+            </p>
+            <p>
+              Fabula Ultima is a roleplaying game created by Emanuele Galletto and published by Need Games. Fabula
+              Ultima is &copy; Emanuele Galletto, Need Games and Rooster Games. This tool requires the{' '}
+              <span className="font-semibold text-ink">Fabula Ultima Core Rulebook</span>.
+            </p>
+            <p>
+              <span className="font-semibold text-ink">AI Content Notice:</span> This tool was created with AI
+              assistance; all game mechanics and numerical values have been verified against the official rulebooks.
+              Only mechanical elements (statistics, formulas, costs, effects, and tables) are reproduced—no official
+              artwork, setting lore, or flavor text is included.
+            </p>
+          </div>
         </div>
-        <p className="mt-2 text-ink-3">資料只存在這台電腦的瀏覽器。換電腦或清除瀏覽紀錄前，請先按右上角「存檔」備份。</p>
       </footer>
     </div>
   );

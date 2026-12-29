@@ -516,7 +516,37 @@ check('CharacterClassicPreviewCard 可獨立渲染且含古典雙線與四維', 
 
 // ── 2026-12-09 GM 裁定（第四批去 AI 腔）：NPC 工坊退役的說法不能再寫回畫面 ──
 {
-  const strip = (src) => src.replace(/\{\/\*[\s\S]*?\*\/\}/g, '').replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '');
+  // 單趟狀態機剝除註解，避免 `accept="image/*"` 中的 `/*` 把後方真實 JSX 吞掉。
+  const strip = (src) => {
+    let out = '';
+    let i = 0;
+    let quote = null;
+    while (i < src.length) {
+      const c = src[i];
+      const d = src[i + 1];
+      if (quote) {
+        out += c;
+        if (c === '\\') { out += d === undefined ? '' : d; i += 2; continue; }
+        if (c === quote) quote = null;
+        i += 1;
+        continue;
+      }
+      if (c === '/' && d === '*') {
+        const end = src.indexOf('*/', i + 2);
+        i = end === -1 ? src.length : end + 2;
+        continue;
+      }
+      if (c === '/' && d === '/') {
+        const end = src.indexOf('\n', i);
+        i = end === -1 ? src.length : end;
+        continue;
+      }
+      if (c === "'" || c === '"' || c === '`') quote = c;
+      out += c;
+      i += 1;
+    }
+    return out;
+  };
   const readSrc = (p) => strip(readFileSync(new URL(`../${p}`, import.meta.url), 'utf8'));
   const visibleSrc = [
     'src/features/npc-workshop/NPCWorkshop.jsx',

@@ -63,15 +63,22 @@ export const splitImportBatch = (roster, incomingList) => {
   return { fresh, conflicts };
 };
 
-/** 封面「繼續上次的角色」：最近更新的那一張；沒有可用的卡就回傳 null。 */
-export const pickLastUsedCharacter = (roster) => {
+/** 封面「繼續上次的角色」：優先從自己的角色中挑選最近更新的那一張；onlyPreferred 為真且尚無自己的卡時回傳 null。 */
+export const pickLastUsedCharacter = (roster, { preferCharIds = null, onlyPreferred = false } = {}) => {
   const list = (Array.isArray(roster) ? roster : []).filter(c => c && c.id);
   if (list.length === 0) return null;
+  let pool = list;
+  if (preferCharIds) {
+    const allowed = new Set(preferCharIds);
+    const mine = list.filter(c => allowed.has(c.id));
+    if (mine.length > 0) pool = mine;
+    else if (onlyPreferred) return null;
+  }
   const time = (c) => {
     const t = Date.parse(c.updatedAt || '');
     return Number.isFinite(t) ? t : 0;
   };
-  return list.reduce((best, c) => (time(c) > time(best) ? c : best), list[0]);
+  return pool.reduce((best, c) => (time(c) > time(best) ? c : best), pool[0]);
 };
 
 /**

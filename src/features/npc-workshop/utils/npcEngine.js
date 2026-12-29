@@ -88,6 +88,25 @@ export const getInitialAffinities = () => {
   return init;
 };
 
+/**
+ * 切換物種時合併手動相性：保留與新物種固定相性不衝突的手動設定，
+ * 只清除會被新物種覆蓋的屬性（避免重複計算額度）。
+ */
+export const mergeAffinitiesOnSpeciesChange = (currentAffinities, nextSpeciesId, nextSpeciesConfig = { selectedBenefits: [] }) => {
+  const merged = getInitialAffinities();
+  const nextSpecAffs = getSpeciesAffinities(nextSpeciesId, nextSpeciesConfig);
+  DAMAGE_TYPES.forEach((type) => {
+    const manual = currentAffinities?.[type];
+    const spec = nextSpecAffs[type];
+    if (spec && spec !== 'normal') {
+      merged[type] = 'normal';
+    } else if (manual && manual !== 'normal') {
+      merged[type] = manual;
+    }
+  });
+  return merged;
+};
+
 // ── 物種相性（唯一實作）──────────────────────────────────────────────
 // 2026-10-21 階段 11 裁定：本檔這一份為準，`NPCWorkshop.jsx` 原本自帶的本地版已刪除。
 // 兩份的差別只有「不死 b1」一處，而**差錯的是原本這一份**（把固定換暗寫成了讀
@@ -478,6 +497,83 @@ export const createNewNPC = () => {
     customDice: {},
     isFreeModeEnabled: false,
     updatedAt: new Date().toISOString()
+  };
+};
+
+/**
+ * 範例 NPC 工廠：回傳 1 隻符合《怪物圖鑑》Lv 5 士兵規則的「森林哥布林」。
+ * 供空狀態一鍵載入，讓首次進來的 GM 可以直接體驗預覽卡與戰鬥輪次。
+ */
+export const createSampleNpc = () => {
+  const stamp = `${Date.now()}_${Math.random().toString(36).substring(2, 6)}`;
+  const brute = ROLES_DATA['暴徒'];
+  const defaultSkills = brute.defaultSkills.map((s) => {
+    const base = {
+      ...s,
+      id: `${s.id}_${stamp}`,
+      libId: s.id,
+      isDefault: true,
+      attack: s.attack ? { ...s.attack } : undefined,
+    };
+    if (s.id === 'b1') {
+      base.customName = '生鏽彎刀';
+      base.selections = { distance: '近戰', type: '物理' };
+    } else if (s.id === 'b2') {
+      base.customName = '跳劈重擊';
+      base.selections = { type: '物理' };
+    }
+    return base;
+  });
+
+  const custSkillDef = (brute.availableSkills || []).find((s) => s.id === 'brute_cust_1');
+  const skillsWithCust = custSkillDef
+    ? [
+      ...defaultSkills,
+      {
+        ...custSkillDef,
+        id: `${custSkillDef.id}_${stamp}`,
+        libId: custSkillDef.id,
+        selections: { effect: '普通攻擊造成 5 點額外傷害' },
+      },
+    ]
+    : defaultSkills;
+
+  const syncedSkills = syncLevelPassives('暴徒', 5, skillsWithCust);
+
+  return {
+    id: `npc_sample_${stamp}`,
+    name: '森林哥布林',
+    faction: '範例怪物',
+    tags: ['哥布林', '森林'],
+    traits: '狡猾、成群行動、熟悉林地',
+    story: '棲息在邊境林地的哥布林斥候，擅長借由地形發動突襲並迅速圍攻落單目標。',
+    tactics: '優先圍攻落單或防禦偏低的冒險者；陷入危機時依賴壞脾氣強化普通攻擊反撲。',
+    role: '暴徒',
+    level: 5,
+    rank: '士兵',
+    championMultiplier: 1,
+    partyLevel: 5,
+    villainTier: 'none',
+    avatarBase64: null,
+    avatarScale: 1,
+    avatarFit: 'cover',
+    avatarOffsetX: 0,
+    avatarOffsetY: 0,
+    skills: syncedSkills,
+    selectedSpeciesId: 'sp_humanoid',
+    speciesConfig: {
+      selectedBenefits: ['b1', 'b3'],
+      sp_humanoid_weakness: '光',
+      sp_humanoid_resists: ['土', '毒'],
+      sp_humanoid_bg: '森林伏擊',
+    },
+    overrideEnabled: false,
+    overrides: { hp: '', mp: '', init: '', def: '', mdef: '' },
+    affinities: { ...getInitialAffinities(), 火: 'vul', 冰: 'vul' },
+    pressurePoints: [],
+    customDice: {},
+    isFreeModeEnabled: false,
+    updatedAt: new Date().toISOString(),
   };
 };
 

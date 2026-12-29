@@ -61,6 +61,7 @@ export default function CloudMenu({
         badge={cloudStatusText(state)}
         icon={GiThreeFriends}
         items={items}
+        title={state.campaignId ? `${state.campaignName}（${state.role === 'gm' ? 'GM' : '玩家'}）` : '聯機跑團'}
         onOpenChange={async (open) => {
           if (open && state.role === 'gm') {
             try { setInviteCode(await cloud.getInviteCode()); } catch (e) { setInviteCode(null); }
@@ -147,8 +148,8 @@ function JoinDialog({ onClose, initialCode }) {
   return (
     <JRPGModal isOpen onClose={onClose} title={CLOUD_TEXT.joinTitle} maxWidth="max-w-md">
       <div className="space-y-3" data-testid="cloud-join-dialog">
-        <JRPGInput label={CLOUD_TEXT.joinCode} value={code} onChange={(e) => setCode(e.target.value)} data-testid="cloud-join-code" />
-        <JRPGInput label={CLOUD_TEXT.joinDisplayName} value={displayName} onChange={(e) => setDisplayName(e.target.value)} data-testid="cloud-join-display" />
+        <JRPGInput label={CLOUD_TEXT.joinCode} value={code} onChange={(e) => setCode(e.target.value)} placeholder="輸入 GM 給的邀請碼" data-testid="cloud-join-code" />
+        <JRPGInput label={CLOUD_TEXT.joinDisplayName} value={displayName} onChange={(e) => setDisplayName(e.target.value)} placeholder="例如：小明（給隊友辨認用）" data-testid="cloud-join-display" />
         <Note>{CLOUD_TEXT.joinNote}</Note>
         <ErrorLine text={error} />
         <div className="flex gap-2 justify-end">

@@ -50,6 +50,8 @@ import { syncCombatantToRoster } from '../character-sheet/utils/characterEngine'
 import { VILLAIN_TIERS } from '../npc-workshop/data/constants';
 import { STORAGE_KEYS } from '../../data/keys';
 import { readJSON, writeJSON, subscribeRemote } from '../../data/store';
+import { useCloud } from '../../data/useCloud';
+import { cloud } from '../../data/cloudController';
 import { clampResource } from '../../../shared/schema';
 import {
   SUPERIORITY_MAX,
@@ -134,6 +136,13 @@ export default function CombatTracker({
   const [mobileSideTab, setMobileSideTab] = useState('all'); // 'all' | 'players' | 'enemies'
   const [bannerAlert, setBannerAlert] = useState('');
 
+  // 事件橫幅 5 秒後自動淡出收起，避免長期佔據戰場上方
+  useEffect(() => {
+    if (!bannerAlert) return undefined;
+    const timer = setTimeout(() => setBannerAlert(''), 5000);
+    return () => clearTimeout(timer);
+  }, [bannerAlert]);
+
   // 彈窗與戰術側欄狀態
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
   const [drawerCombatantId, setDrawerCombatantId] = useState(initialDrawerId);
@@ -206,7 +215,16 @@ export default function CombatTracker({
   };
 
   const { round, initiativeSide, activeSide, isSurpriseRound, superiorityPool, battleRules, combatants, sceneClocks } = combatState;
-  const isGmView = !previewAsPlayer;
+  const cloudState = useCloud();
+  const isOnlinePlayer = Boolean(cloudState.campaignId && cloudState.role === 'player');
+  const isGmView = !isOnlinePlayer && !previewAsPlayer;
+  const isOwnCombatant = (c) => Boolean(
+    c && c.sourceType === 'character' && c.sourceId && cloud.ownerOf(c.sourceId) === cloudState.deviceId,
+  );
+  const canEditCombatant = (c) => isGmView
+    || (!isOnlinePlayer && isPlayerSideCombatant(c))
+    || (isOnlinePlayer && isOwnCombatant(c));
+  const canControlTurn = isGmView || !isOnlinePlayer;
 
   const playerCombatants = combatants.filter(isPlayerSideCombatant);
   const enemyCombatants = combatants.filter((c) => !isPlayerSideCombatant(c));
@@ -620,36 +638,60 @@ export default function CombatTracker({
                 </h2>
 
                 {/* 當前行動聚光燈 */}
-                <button
-                  type="button"
-                  data-testid="active-side-spotlight"
-                  onClick={handleToggleActiveSide}
-                  title="點擊可手動切換當前行動陣營"
-                  className={`px-2.5 py-1 rounded text-xs font-bold border transition-colors duration-120 ${
-                    activeSide === 'players'
-                      ? 'bg-signal-mp text-white border-signal-mp'
-                      : 'bg-signal-accent text-white border-signal-accent'
-                  }`}
-                >
-                  當前行動：{activeSide === 'players' ? '玩家方' : '敵方'}
-                </button>
+                {isGmView ? (
+                  <button
+                    type="button"
+                    data-testid="active-side-spotlight"
+                    onClick={handleToggleActiveSide}
+                    title="點擊可手動切換當前行動陣營"
+                    className={`px-2.5 py-1 rounded text-xs font-bold border transition-colors duration-120 ${
+                      activeSide === 'players'
+                        ? 'bg-signal-mp text-white border-signal-mp'
+                        : 'bg-signal-accent text-white border-signal-accent'
+                    }`}
+                  >
+                    當前行動：{activeSide === 'players' ? '玩家方' : '敵方'}
+                  </button>
+                ) : (
+                  <span
+                    data-testid="active-side-spotlight"
+                    className={`px-2.5 py-1 rounded text-xs font-bold border ${
+                      activeSide === 'players'
+                        ? 'bg-signal-mp text-white border-signal-mp'
+                        : 'bg-signal-accent text-white border-signal-accent'
+                    }`}
+                  >
+                    當前行動：{activeSide === 'players' ? '玩家方' : '敵方'}
+                  </span>
+                )}
 
                 {/* 本場先攻與模式標籤 */}
-                <button
-                  type="button"
-                  data-testid="initiative-side-btn"
-                  onClick={handleToggleInitiativeSide}
-                  title="點擊切換本場先攻陣營"
-                  className="px-2 py-1 rounded bg-cool-panel-2 border border-cool-line text-t11 font-bold text-ink hover:bg-cool-panel transition-colors duration-120"
-                >
-                  本場先攻：{initiativeSide === 'players' ? '玩家方' : '敵方'}
-                </button>
+                {isGmView ? (
+                  <button
+                    type="button"
+                    data-testid="initiative-side-btn"
+                    onClick={handleToggleInitiativeSide}
+                    title="點擊切換本場先攻陣營"
+                    className="px-2 py-1 rounded bg-cool-panel-2 border border-cool-line text-t11 font-bold text-ink hover:bg-cool-panel transition-colors duration-120"
+                  >
+                    本場先攻：{initiativeSide === 'players' ? '玩家方' : '敵方'}
+                  </button>
+                ) : (
+                  <span
+                    data-testid="initiative-side-btn"
+                    className="px-2 py-1 rounded bg-cool-panel-2 border border-cool-line text-t11 font-bold text-ink"
+                  >
+                    本場先攻：{initiativeSide === 'players' ? '玩家方' : '敵方'}
+                  </span>
+                )}
 
-                <span className="text-t11 text-ink-2 font-bold tabular-nums">
-                  {battleRules.initiativeVariant
-                    ? `（先攻變體 · ${hasVillain ? '場上有反派' : '場上無反派'}）`
-                    : `（標準先攻 · 敵方最高先攻：${maxEnemyInit}）`}
-                </span>
+                {(isGmView || battleRules.initiativeVariant) && (
+                  <span className="text-t11 text-ink-2 font-bold tabular-nums">
+                    {battleRules.initiativeVariant
+                      ? `（先攻變體 · ${hasVillain ? '場上有反派' : '場上無反派'}）`
+                      : `（標準先攻 · 敵方最高先攻：${maxEnemyInit}）`}
+                  </span>
+                )}
               </div>
 
               <div className="flex items-center gap-2.5 text-xs flex-wrap tabular-nums">
@@ -660,7 +702,7 @@ export default function CombatTracker({
                 <span className="text-[#8c2d36] font-bold">
                   敵方待動 {enemyCounts.remaining} / {enemyCounts.total}
                 </span>
-                {round === 1 && !isSurpriseRound && combatants.length > 0 && (
+                {isGmView && round === 1 && !isSurpriseRound && combatants.length > 0 && (
                   <>
                     <span className="text-cool-line">|</span>
                     <button
@@ -677,89 +719,108 @@ export default function CombatTracker({
             </div>
           </div>
 
-          {/* 右側：主控按鈕列 */}
+          {/* 右側：主控按鈕列（聯機玩家僅顯示唯讀提示，不露出會樂觀閃回的 GM 按鈕） */}
           <div className="flex items-center gap-2 flex-wrap">
-            <JRPGButton
-              variant="primary"
-              size="sm"
-              icon={ChevronRight}
-              onClick={handleNextRound}
-              className={allTurnsDone ? 'ring-2 ring-signal-ip' : ''}
-            >
-              推進至下一輪{allTurnsDone ? '（全員已動）' : ''}
-            </JRPGButton>
+            {isOnlinePlayer ? (
+              <span
+                data-testid="combat-player-mode-badge"
+                className="px-2.5 py-1.5 rounded bg-cool-panel-2 border border-cool-line text-t11 font-bold text-ink-2"
+              >
+                玩家同步模式：可調整自己角色的 HP／MP／狀態；輪次與敵方由 GM 控制
+              </span>
+            ) : (
+              <>
+                {isGmView && (
+                  <>
+                    <JRPGButton
+                      variant="primary"
+                      size="sm"
+                      icon={ChevronRight}
+                      onClick={handleNextRound}
+                      className={allTurnsDone ? 'ring-2 ring-signal-ip' : ''}
+                    >
+                      推進至下一輪{allTurnsDone ? '（全員已動）' : ''}
+                    </JRPGButton>
 
-            <button
-              type="button"
-              data-testid="btn-undo-combat"
-              onClick={handleUndo}
-              disabled={undoCount === 0}
-              className="px-2.5 py-1.5 rounded bg-cool-panel-2 border border-cool-line hover:border-ink-2 text-xs font-bold text-ink inline-flex items-center gap-1 transition-colors duration-120 disabled:opacity-40 disabled:cursor-not-allowed"
-              title={undoCount === 0 ? '沒有可以復原的動作' : '復原上一步'}
-            >
-              <Undo2 className="w-3.5 h-3.5" />
-              <span>復原上一步</span>
-            </button>
+                    <button
+                      type="button"
+                      data-testid="btn-undo-combat"
+                      onClick={handleUndo}
+                      disabled={undoCount === 0}
+                      className="px-2.5 py-1.5 rounded bg-cool-panel-2 border border-cool-line hover:border-ink-2 text-xs font-bold text-ink inline-flex items-center gap-1 transition-colors duration-120 disabled:opacity-40 disabled:cursor-not-allowed"
+                      title={undoCount === 0 ? '沒有可以復原的動作' : '復原上一步'}
+                    >
+                      <Undo2 className="w-3.5 h-3.5" />
+                      <span>復原上一步</span>
+                    </button>
 
-            <JRPGButton
-              variant="secondary"
-              size="sm"
-              icon={Plus}
-              onClick={() => setIsAddModalOpen(true)}
-            >
-              調度參戰者
-            </JRPGButton>
+                    <JRPGButton
+                      variant="secondary"
+                      size="sm"
+                      icon={Plus}
+                      onClick={() => setIsAddModalOpen(true)}
+                    >
+                      調度參戰者
+                    </JRPGButton>
 
-            <button
-              type="button"
-              data-testid="btn-toggle-battle-rules"
-              aria-expanded={isRulesOpen}
-              onClick={() => setIsRulesOpen((v) => !v)}
-              className={`px-3 py-1.5 rounded border text-xs font-bold inline-flex items-center gap-1.5 transition-colors duration-120 ${
-                isRulesOpen
-                  ? 'bg-ink text-white border-ink'
-                  : 'bg-cool-panel-2 text-ink border-cool-line hover:bg-cool-panel'
-              }`}
-            >
-              <SlidersHorizontal className="w-3.5 h-3.5" />
-              <span>戰場規則</span>
-            </button>
+                    <button
+                      type="button"
+                      data-testid="btn-toggle-battle-rules"
+                      aria-expanded={isRulesOpen}
+                      onClick={() => setIsRulesOpen((v) => !v)}
+                      className={`px-3 py-1.5 rounded border text-xs font-bold inline-flex items-center gap-1.5 transition-colors duration-120 ${
+                        isRulesOpen
+                          ? 'bg-ink text-white border-ink'
+                          : 'bg-cool-panel-2 text-ink border-cool-line hover:bg-cool-panel'
+                      }`}
+                    >
+                      <SlidersHorizontal className="w-3.5 h-3.5" />
+                      <span>戰場規則</span>
+                    </button>
+                  </>
+                )}
 
-            <button
-              type="button"
-              data-testid="btn-preview-player-view"
-              aria-pressed={previewAsPlayer}
-              onClick={() => setPreviewAsPlayer((v) => !v)}
-              className={`px-2.5 py-1.5 rounded border text-xs font-bold inline-flex items-center gap-1.5 transition-colors duration-120 ${
-                previewAsPlayer
-                  ? 'bg-signal-ip text-white border-signal-ip'
-                  : 'bg-cool-panel-2 text-ink-2 border-cool-line hover:text-ink'
-              }`}
-              title="切換檢視玩家螢幕在情報迷霧下看到的畫面"
-            >
-              {previewAsPlayer ? <Eye className="w-3.5 h-3.5" /> : <EyeOff className="w-3.5 h-3.5" />}
-              <span>{previewAsPlayer ? '玩家視角預覽中' : '預覽玩家視角'}</span>
-            </button>
+                <button
+                  type="button"
+                  data-testid="btn-preview-player-view"
+                  aria-pressed={previewAsPlayer}
+                  onClick={() => setPreviewAsPlayer((v) => !v)}
+                  className={`px-2.5 py-1.5 rounded border text-xs font-bold inline-flex items-center gap-1.5 transition-colors duration-120 ${
+                    previewAsPlayer
+                      ? 'bg-signal-ip text-white border-signal-ip'
+                      : 'bg-cool-panel-2 text-ink-2 border-cool-line hover:text-ink'
+                  }`}
+                  title="切換檢視玩家螢幕在情報迷霧下看到的畫面"
+                >
+                  {previewAsPlayer ? <Eye className="w-3.5 h-3.5" /> : <EyeOff className="w-3.5 h-3.5" />}
+                  <span>{previewAsPlayer ? '玩家視角預覽中（點此返回 GM）' : '預覽玩家視角'}</span>
+                </button>
 
-            <button
-              type="button"
-              data-testid="btn-end-conflict"
-              onClick={handleEndConflict}
-              className="px-2.5 py-1.5 rounded bg-cool-panel-2 border border-cool-line hover:border-ink-2 text-xs font-bold text-ink inline-flex items-center gap-1 transition-colors duration-120"
-              title="結束衝突並清除防禦、掩護、前後排與本場景暫時狀態（保留六大異常）"
-            >
-              <Flag className="w-3.5 h-3.5" />
-              <span>結束衝突</span>
-            </button>
+                {isGmView && (
+                  <>
+                    <button
+                      type="button"
+                      data-testid="btn-end-conflict"
+                      onClick={handleEndConflict}
+                      className="px-2.5 py-1.5 rounded bg-cool-panel-2 border border-cool-line hover:border-ink-2 text-xs font-bold text-ink inline-flex items-center gap-1 transition-colors duration-120"
+                      title="結束衝突並清除防禦、掩護、前後排與本場景暫時狀態（保留六大異常）"
+                    >
+                      <Flag className="w-3.5 h-3.5" />
+                      <span>結束衝突</span>
+                    </button>
 
-            <button
-              type="button"
-              onClick={handleResetCombat}
-              className="p-1.5 text-ink-2 hover:text-signal-hp hover:bg-cool-panel rounded transition-colors border border-transparent hover:border-cool-line"
-              title="重置戰場"
-            >
-              <RotateCcw className="w-4 h-4" />
-            </button>
+                    <button
+                      type="button"
+                      onClick={handleResetCombat}
+                      className="p-1.5 text-ink-2 hover:text-signal-hp hover:bg-cool-panel rounded transition-colors border border-transparent hover:border-cool-line"
+                      title="重置戰場"
+                    >
+                      <RotateCcw className="w-4 h-4" />
+                    </button>
+                  </>
+                )}
+              </>
+            )}
           </div>
         </div>
 
@@ -927,8 +988,146 @@ export default function CombatTracker({
         </div>
       )}
 
-      {/* 戰鬥紀錄 */}
-      <CombatLogPanel log={combatState.log} onClear={handleClearLog} />
+      {/* 手機窄螢幕陣營切換頁籤 */}
+      <div className="flex lg:hidden items-center gap-1.5">
+        {[
+          { key: 'all', label: `全場 (${combatants.length})` },
+          { key: 'players', label: `玩家陣營 (${playerCombatants.length})` },
+          { key: 'enemies', label: `敵方陣營 (${enemyCombatants.length})` },
+        ].map((t) => (
+          <button
+            key={t.key}
+            type="button"
+            onClick={() => setMobileSideTab(t.key)}
+            className={`flex-1 py-1.5 rounded border text-xs font-bold transition-colors duration-120 ${
+              mobileSideTab === t.key
+                ? 'bg-ink text-white border-ink'
+                : 'bg-cool-card text-ink-2 border-cool-line'
+            }`}
+          >
+            {t.label}
+          </button>
+        ))}
+      </div>
+
+      {/* JRPG 左右對峙主戰場：左＝玩家陣營，右＝敵方陣營（優先置頂於首屏） */}
+      <div data-testid="combat-arena-split" className="grid grid-cols-1 lg:grid-cols-2 gap-5 items-start">
+        {/* 左欄：玩家陣營 */}
+        <section
+          data-testid="combat-players-column"
+          className={`space-y-3 ${mobileSideTab === 'enemies' ? 'hidden lg:block' : ''}`}
+        >
+          <div className="flex items-center justify-between border-b-2 border-signal-mp/50 pb-2">
+            <div className="flex items-center gap-2">
+              <GiCheckedShield className="w-4 h-4 text-signal-mp" />
+              <h3 className="font-serif font-bold text-base text-ink">
+                玩家陣營
+              </h3>
+              <JRPGBadge variant="zinc" size="xs">
+                {playerCombatants.length} 人
+              </JRPGBadge>
+              {activeSide === 'players' && playerCombatants.length > 0 && (
+                <span className="text-t11 font-bold px-2 py-0.5 rounded bg-signal-mp/15 text-[#27527a] border border-signal-mp/40">
+                  ● 行動中
+                </span>
+              )}
+            </div>
+          </div>
+
+          {playerCombatants.length === 0 ? (
+            <EmptyState
+              kind="combat-players"
+              icon={GiCheckedShield}
+              title="還沒有玩家上場"
+              // 2026-12-09（使用者確認用字）：整個戰場都空時才加旁白與大圖示；只缺玩家時維持原樣。
+              narration={combatants.length === 0 ? '戰場還很安靜，等冒險者上場。' : undefined}
+              hero={combatants.length === 0}
+              teach="點上方「調度參戰者」→「玩家名冊選取」派冒險者上場。"
+            />
+          ) : (
+            <div className="grid grid-cols-1 gap-3">
+              {playerCombatants.map((c) => (
+                <CombatantCard
+                  key={c.instanceId}
+                  combatant={c}
+                  allCombatants={combatants}
+                  battleRules={battleRules}
+                  activeSide={activeSide}
+                  isGmView={isGmView}
+                  canEdit={canEditCombatant(c)}
+                  canControlTurn={canControlTurn}
+                  onCompleteTurn={handleCompleteTurn}
+                  onRestoreTurn={handleRestoreTurn}
+                  onQuickHpDelta={(id, d) => handleResourceDelta(id, 'hp', d)}
+                  onSetRow={handleSetRow}
+                  onClearGuard={handleClearGuard}
+                  onSetDefeated={handleSetDefeated}
+                  onOpenDrawer={setDrawerCombatantId}
+                  onRemove={handleRemoveCombatant}
+                />
+              ))}
+            </div>
+          )}
+        </section>
+
+        {/* 右欄：敵方陣營 */}
+        <section
+          data-testid="combat-enemies-column"
+          className={`space-y-3 ${mobileSideTab === 'players' ? 'hidden lg:block' : ''}`}
+        >
+          <div className="flex items-center justify-between border-b-2 border-signal-accent/50 pb-2">
+            <div className="flex items-center gap-2">
+              <GiCrossedSwords className="w-4 h-4 text-signal-accent" />
+              <h3 className="font-serif font-bold text-base text-[#8c2d36]">
+                敵方陣營
+              </h3>
+              <JRPGBadge variant="slate" size="xs">
+                {enemyCombatants.length} 隻
+              </JRPGBadge>
+              {activeSide === 'enemies' && enemyCombatants.length > 0 && (
+                <span className="text-t11 font-bold px-2 py-0.5 rounded bg-signal-accent/15 text-[#8c2d36] border border-signal-accent/40">
+                  ● 行動中
+                </span>
+              )}
+            </div>
+          </div>
+
+          {enemyCombatants.length === 0 ? (
+            <EmptyState
+              kind="combat-enemies"
+              icon={GiSpikedDragonHead}
+              title="戰場上還沒有敵方"
+              teach="點上方「調度參戰者」→「怪物庫選取」派兵上場。"
+              tone="inset"
+            />
+          ) : (
+            <div className="grid grid-cols-1 gap-3">
+              {enemyCombatants.map((c) => (
+                <CombatantCard
+                  key={c.instanceId}
+                  combatant={c}
+                  allCombatants={combatants}
+                  battleRules={battleRules}
+                  activeSide={activeSide}
+                  isGmView={isGmView}
+                  canEdit={canEditCombatant(c)}
+                  canControlTurn={canControlTurn}
+                  onCompleteTurn={handleCompleteTurn}
+                  onRestoreTurn={handleRestoreTurn}
+                  onQuickHpDelta={(id, d) => handleResourceDelta(id, 'hp', d)}
+                  onClearGuard={handleClearGuard}
+                  onStepPressure={handleStepPressure}
+                  onSetDefeated={handleSetDefeated}
+                  onEscalation={handleEscalateVillain}
+                  onSpendUltima={handleSpendUltima}
+                  onOpenDrawer={setDrawerCombatantId}
+                  onRemove={handleRemoveCombatant}
+                />
+              ))}
+            </div>
+          )}
+        </section>
+      </div>
 
       {/* 可收折場景命刻區 */}
       <div className="bg-cool-card rounded border border-cool-line p-3.5 space-y-3">
@@ -1023,142 +1222,14 @@ export default function CombatTracker({
         )}
       </div>
 
-      {/* 手機窄螢幕陣營切換頁籤 */}
-      <div className="flex lg:hidden items-center gap-1.5">
-        {[
-          { key: 'all', label: `全場 (${combatants.length})` },
-          { key: 'players', label: `玩家陣營 (${playerCombatants.length})` },
-          { key: 'enemies', label: `敵方陣營 (${enemyCombatants.length})` },
-        ].map((t) => (
-          <button
-            key={t.key}
-            type="button"
-            onClick={() => setMobileSideTab(t.key)}
-            className={`flex-1 py-1.5 rounded border text-xs font-bold transition-colors duration-120 ${
-              mobileSideTab === t.key
-                ? 'bg-ink text-white border-ink'
-                : 'bg-cool-card text-ink-2 border-cool-line'
-            }`}
-          >
-            {t.label}
-          </button>
-        ))}
-      </div>
-
-      {/* JRPG 左右對峙主戰場：左＝玩家陣營，右＝敵方陣營 */}
-      <div data-testid="combat-arena-split" className="grid grid-cols-1 lg:grid-cols-2 gap-5 items-start">
-        {/* 左欄：玩家陣營 */}
-        <section
-          data-testid="combat-players-column"
-          className={`space-y-3 ${mobileSideTab === 'enemies' ? 'hidden lg:block' : ''}`}
-        >
-          <div className="flex items-center justify-between border-b-2 border-signal-mp/50 pb-2">
-            <div className="flex items-center gap-2">
-              <GiCheckedShield className="w-4 h-4 text-signal-mp" />
-              <h3 className="font-serif font-bold text-base text-ink">
-                玩家陣營
-              </h3>
-              <JRPGBadge variant="zinc" size="xs">
-                {playerCombatants.length} 人
-              </JRPGBadge>
-              {activeSide === 'players' && playerCombatants.length > 0 && (
-                <span className="text-t11 font-bold px-2 py-0.5 rounded bg-signal-mp/15 text-[#27527a] border border-signal-mp/40">
-                  ● 行動中
-                </span>
-              )}
-            </div>
-          </div>
-
-          {playerCombatants.length === 0 ? (
-            <EmptyState
-              kind="combat-players"
-              icon={GiCheckedShield}
-              title="還沒有玩家上場"
-              // 2026-12-09（使用者確認用字）：整個戰場都空時才加旁白與大圖示；只缺玩家時維持原樣。
-              narration={combatants.length === 0 ? '戰場還很安靜，等冒險者上場。' : undefined}
-              hero={combatants.length === 0}
-              teach="點上方「調度參戰者」→「玩家名冊選取」派冒險者上場。"
-            />
-          ) : (
-            <div className="grid grid-cols-1 gap-3">
-              {playerCombatants.map((c) => (
-                <CombatantCard
-                  key={c.instanceId}
-                  combatant={c}
-                  allCombatants={combatants}
-                  battleRules={battleRules}
-                  activeSide={activeSide}
-                  isGmView={isGmView}
-                  onCompleteTurn={handleCompleteTurn}
-                  onRestoreTurn={handleRestoreTurn}
-                  onQuickHpDelta={(id, d) => handleResourceDelta(id, 'hp', d)}
-                  onSetRow={handleSetRow}
-                  onClearGuard={handleClearGuard}
-                  onSetDefeated={handleSetDefeated}
-                  onOpenDrawer={setDrawerCombatantId}
-                  onRemove={handleRemoveCombatant}
-                />
-              ))}
-            </div>
-          )}
-        </section>
-
-        {/* 右欄：敵方陣營 */}
-        <section
-          data-testid="combat-enemies-column"
-          className={`space-y-3 ${mobileSideTab === 'players' ? 'hidden lg:block' : ''}`}
-        >
-          <div className="flex items-center justify-between border-b-2 border-signal-accent/50 pb-2">
-            <div className="flex items-center gap-2">
-              <GiCrossedSwords className="w-4 h-4 text-signal-accent" />
-              <h3 className="font-serif font-bold text-base text-[#8c2d36]">
-                敵方陣營
-              </h3>
-              <JRPGBadge variant="slate" size="xs">
-                {enemyCombatants.length} 隻
-              </JRPGBadge>
-              {activeSide === 'enemies' && enemyCombatants.length > 0 && (
-                <span className="text-t11 font-bold px-2 py-0.5 rounded bg-signal-accent/15 text-[#8c2d36] border border-signal-accent/40">
-                  ● 行動中
-                </span>
-              )}
-            </div>
-          </div>
-
-          {enemyCombatants.length === 0 ? (
-            <EmptyState
-              kind="combat-enemies"
-              icon={GiSpikedDragonHead}
-              title="戰場上還沒有敵方"
-              teach="點上方「調度參戰者」→「怪物庫選取」派兵上場。"
-              tone="inset"
-            />
-          ) : (
-            <div className="grid grid-cols-1 gap-3">
-              {enemyCombatants.map((c) => (
-                <CombatantCard
-                  key={c.instanceId}
-                  combatant={c}
-                  allCombatants={combatants}
-                  battleRules={battleRules}
-                  activeSide={activeSide}
-                  isGmView={isGmView}
-                  onCompleteTurn={handleCompleteTurn}
-                  onRestoreTurn={handleRestoreTurn}
-                  onQuickHpDelta={(id, d) => handleResourceDelta(id, 'hp', d)}
-                  onClearGuard={handleClearGuard}
-                  onStepPressure={handleStepPressure}
-                  onSetDefeated={handleSetDefeated}
-                  onEscalation={handleEscalateVillain}
-                  onSpendUltima={handleSpendUltima}
-                  onOpenDrawer={setDrawerCombatantId}
-                  onRemove={handleRemoveCombatant}
-                />
-              ))}
-            </div>
-          )}
-        </section>
-      </div>
+      {/* 戰鬥紀錄 */}
+      <CombatLogPanel
+        log={combatState.log}
+        onClear={isGmView ? handleClearLog : null}
+        isGmView={isGmView}
+        combatants={combatants}
+        battleRules={battleRules}
+      />
 
       {/* 調度參戰者彈窗 */}
       <AddCombatantModal
@@ -1183,6 +1254,8 @@ export default function CombatTracker({
         battleRules={battleRules}
         superiorityPool={superiorityPool}
         isGmView={isGmView}
+        canEdit={drawerCombatant ? canEditCombatant(drawerCombatant) : false}
+        canControlTurn={canControlTurn}
         initialTab={initialDrawerTab}
         onResourceDelta={handleResourceDelta}
         onApplyDamage={isGmView ? handleApplyDamage : undefined}

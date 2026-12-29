@@ -4,15 +4,23 @@ import { GiScrollUnfurled } from 'react-icons/gi';
 import EmptyState from '../../../components/ui/EmptyState';
 import JRPGBadge from '../../../components/ui/JRPGBadge';
 import CopyTextButton from '../../../components/ui/CopyTextButton';
-import { formatCombatLogEntry, formatCombatLogText } from '../utils/combatLogText';
+import { formatCombatLogEntryForViewer, formatCombatLogTextForViewer } from '../utils/combatLogText';
 
 /**
  * 戰鬥紀錄（戰鬥輪次第 2 階段）：套用傷害、治療後逐筆記下，最新的在最上面。
  * 紀錄本身是結構化資料，這裡只負責組成文字；「複製成文字」照時間順序一行一筆，可直接貼 Discord。
  */
-export default function CombatLogPanel({ log = [], initialExpanded = true, onClear = null }) {
+export default function CombatLogPanel({
+  log = [],
+  initialExpanded = true,
+  onClear = null,
+  isGmView = true,
+  combatants = [],
+  battleRules = {},
+}) {
   const [expanded, setExpanded] = useState(Boolean(initialExpanded));
   const entries = Array.isArray(log) ? log : [];
+  const viewerOpts = { isGmView, combatants, battleRules };
 
   return (
     <div data-testid="combat-log-panel" className="bg-cool-card rounded border border-cool-line p-3.5 space-y-3">
@@ -31,7 +39,7 @@ export default function CombatLogPanel({ log = [], initialExpanded = true, onCle
         {entries.length > 0 && (
           <div className="flex items-center gap-1.5">
             <CopyTextButton
-              getText={() => formatCombatLogText(entries)}
+              getText={() => formatCombatLogTextForViewer(entries, viewerOpts)}
               label="複製成文字"
               testId="combat-log-copy"
             />
@@ -64,7 +72,7 @@ export default function CombatLogPanel({ log = [], initialExpanded = true, onCle
           <ol data-testid="combat-log-list" className="max-h-56 overflow-y-auto space-y-1 pt-1 border-t border-cool-line/70 tabular-nums">
             {[...entries].reverse().map((entry, i) => (
               <li key={`${entry.at || ''}_${i}`} className="text-t12 text-ink leading-snug">
-                {formatCombatLogEntry(entry)}
+                {formatCombatLogEntryForViewer(entry, viewerOpts)}
               </li>
             ))}
           </ol>

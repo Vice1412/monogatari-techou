@@ -492,7 +492,7 @@ export default function ClassPickerModal({
               })
             )}
             <span className="text-t11 font-mono font-bold ml-auto shrink-0" style={{ color: theme.textMuted }}>
-              這次配了 {draftTotal} 級 ／ 還能配 {remainingBudget} 級
+              這次已配 {draftTotal} 級（還剩 {Math.max(0, remainingBudget - draftTotal)} 級可用）
             </span>
           </div>
         </div>

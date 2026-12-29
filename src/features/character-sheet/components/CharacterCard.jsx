@@ -31,6 +31,15 @@ import { withEn } from '../../../utils/properNouns';
 import { deriveMilestones, milestoneCountText } from '../utils/milestones';
 import { classCountPhrase } from '../data/creationRules';
 
+const BOND_FEELING_LABELS = Object.freeze({
+  admiration: '欽佩',
+  inferiority: '自卑',
+  loyalty: '忠誠',
+  mistrust: '疑忌',
+  affection: '喜愛',
+  hatred: '仇恨',
+});
+
 export default function CharacterCard({
   character,
   themeId = null,
@@ -559,7 +568,7 @@ export default function CharacterCard({
                         className="px-1.5 py-0.5 rounded border text-t10 font-bold"
                         style={{ backgroundColor: '#fffdf9', borderColor: theme.border, color: theme.textDark }}
                       >
-                        {f}
+                        {BOND_FEELING_LABELS[f] || f}
                       </span>
                     ))}
                     <span className="text-t10 font-mono font-bold" style={{ color: theme.accent }}>

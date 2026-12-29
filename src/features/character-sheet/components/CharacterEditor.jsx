@@ -1421,28 +1421,30 @@ export default function CharacterEditor({
           {/* ==================== TAB 1: 基礎身世 ==================== */}
           {activeTab === 1 && (
             <div className="space-y-5 animate-fade-in">
-              <div className="flex items-center justify-between gap-4 flex-wrap">
+              <div className="flex items-start justify-between gap-4 flex-wrap">
                 <h4 className="font-serif font-black text-lg flex items-center gap-2" style={{ color: theme.textDark }}>
                   <span style={{ color: theme.accent }}>1.</span> {TABS.find((t) => t.id === 1).label}
                 </h4>
-                <button
-                  type="button"
-                  onClick={() => setIsPresetsModalOpen(true)}
-                  className="text-xs font-bold px-3 py-1.5 rounded border transition-all flex items-center gap-1.5 shadow-e1 cursor-pointer"
-                  style={{
-                    backgroundColor: theme.subpanelBg,
-                    borderColor: theme.border,
-                    color: theme.textDark
-                  }}
-                  title="一鍵套用官方經典職業搭配（職業、技能、屬性骰、裝備配置）"
-                >
-                  <GiSparkles className="w-3.5 h-3.5 shrink-0" style={{ color: theme.accent }} />
-                  <span>直接套用經典職業搭配</span>
-                </button>
+                <div className="flex flex-col items-end gap-1">
+                  <button
+                    type="button"
+                    onClick={() => setIsPresetsModalOpen(true)}
+                    className="text-xs font-bold px-3 py-1.5 rounded border transition-all flex items-center gap-1.5 shadow-e1 cursor-pointer"
+                    style={{
+                      backgroundColor: theme.subpanelBg,
+                      borderColor: theme.border,
+                      color: theme.textDark
+                    }}
+                    title="一鍵套用官方經典職業搭配（職業、技能、屬性骰、裝備配置）"
+                  >
+                    <GiSparkles className="w-3.5 h-3.5 shrink-0" style={{ color: theme.accent }} />
+                    <span>直接套用經典職業搭配</span>
+                  </button>
+                  <p className="text-t12" style={{ color: theme.textMuted }}>
+                    一次填好職業、技能、屬性和裝備，之後還能改
+                  </p>
+                </div>
               </div>
-              <p className="text-t12 -mt-3" style={{ color: theme.textMuted }}>
-                一次填好職業、技能、屬性和裝備，之後還能改
-              </p>
 
               {/* 角色肖像與頭像上傳 (參照 NPC 工坊規格) */}
               <CharacterAvatarUploader
@@ -2651,27 +2653,36 @@ export default function CharacterEditor({
                 </button>
               ) : (
                 onEnterPlayMode && (
-                  <JRPGButton
-                    variant="primary"
-                    size="md"
-                    icon={Play}
-                    onClick={onEnterPlayMode}
-                    data-testid="enter-play-preview"
-                    // F-004：這顆以前叫「完成創角，進入跑團面板」，跟左側那顆灰掉的
-                    // 「完成創角」幾乎同名，行為卻相反——它不定稿、不檢查、也不設 `locked`。
-                    // 實測按下去會帶著一張「職業 0 個、屬性全 0、locked 仍是 false」的卡進面板。
-                    //
-                    // 修法不是拿掉它（先去看看面板是合理需求），是**讓名字說實話**：
-                    // 它只負責「去看」，不負責「完成」。全站文案含「完成創角」的按鈕
-                    // 因此只剩左側那一顆，而那顆在 blockers > 0 時是停用的。
-                    title={
-                      canLock
-                        ? '規則檢查已通過。這顆只帶你去看跑團畫面，不會完成創角；要完成請按左側「完成創角」'
-                        : '這顆只帶你去看跑團畫面目前長什麼樣，不會完成創角'
-                    }
-                  >
-                    先看看跑團畫面（還沒完成創角）
-                  </JRPGButton>
+                  <div className="flex flex-col items-end gap-1">
+                    {!locked && canLock && (
+                      <p className="text-t12 font-bold" style={{ color: theme.accent }}>
+                        填完了嗎？請按左側「完成創角」即可開始跑團
+                      </p>
+                    )}
+                    <JRPGButton
+                      variant="primary"
+                      size="md"
+                      icon={Play}
+                      onClick={onEnterPlayMode}
+                      data-testid="enter-play-preview"
+                      // F-004：這顆以前叫「完成創角，進入跑團面板」，跟左側那顆灰掉的
+                      // 「完成創角」幾乎同名，行為卻相反——它不定稿、不檢查、也不設 `locked`。
+                      // 實測按下去會帶著一張「職業 0 個、屬性全 0、locked 仍是 false」的卡進面板。
+                      //
+                      // 修法不是拿掉它（先去看看面板是合理需求），是**讓名字說實話**：
+                      // 它只負責「去看」，不負責「完成」。全站文案含「完成創角」的按鈕
+                      // 因此只剩左側那一顆，而那顆在 blockers > 0 時是停用的。
+                      title={
+                        locked
+                          ? '前往跑團畫面'
+                          : canLock
+                            ? '規則檢查已通過。這顆只帶你去看跑團畫面，不會完成創角；要完成請按左側「完成創角」'
+                            : '這顆只帶你去看跑團畫面目前長什麼樣，不會完成創角'
+                      }
+                    >
+                      {locked ? '開始跑團' : '先看看跑團畫面（還沒完成創角）'}
+                    </JRPGButton>
+                  </div>
                 )
               )}
             </div>
