@@ -2330,7 +2330,7 @@ export default function CharacterPlayHUD({
           {/* CENTERPIECE (col-span-4): JRPG Character Portrait Standee & Surrounding Command Buttons */}
           <div
             data-testid="hud-center-column"
-            className="order-1 lg:order-none lg:col-span-4 lg:max-h-full lg:min-h-0 rounded p-4 border-2 bg-[#fffdf9] flex flex-col items-center justify-between text-center gap-3 overflow-hidden lg:overflow-y-auto lg:overscroll-contain"
+            className="order-1 lg:order-none lg:col-span-4 lg:max-h-full lg:min-h-0 rounded p-4 border-2 bg-[#fffdf9] flex flex-col items-center justify-start text-center gap-3 overflow-hidden lg:overflow-y-auto lg:overscroll-contain"
             style={{ borderColor: theme.border }}
           >
             <div
@@ -2551,77 +2551,129 @@ export default function CharacterPlayHUD({
                   </div>
                 )}
               </div>
+
+              {/* 常駐屬性與防禦摘要（2026-12-29）：無論切換至哪個分頁皆隨時可見 */}
+              <button
+                type="button"
+                data-testid="hud-quick-stats"
+                onClick={() => setActiveTab('profile')}
+                title="點擊前往「個人資料」檢定或查看公式"
+                className="w-full shrink-0 rounded border p-2 text-center space-y-1.5 transition-colors hover:bg-[#f4ebd9] cursor-pointer"
+                style={{ borderColor: theme.border, backgroundColor: theme.panelBg }}
+              >
+                <span className="grid grid-cols-4 gap-1.5">
+                  {[
+                    { key: 'dex', label: 'DEX', val: stats.currentDex },
+                    { key: 'ins', label: 'INS', val: stats.currentIns },
+                    { key: 'mig', label: 'MIG', val: stats.currentMig },
+                    { key: 'wlp', label: 'WLP', val: stats.currentWlp },
+                  ].map((attr) => (
+                    <span
+                      key={attr.key}
+                      data-testid={`hud-quick-${attr.key}`}
+                      className="flex flex-col items-center rounded border border-[#e8dcc4] bg-[#fffdf9] py-1 px-1"
+                    >
+                      <span className="text-t10 font-bold text-[#6b5a4b] leading-tight">{attr.label}</span>
+                      <span className="text-t12 font-black text-[#2c221e] tabular-nums leading-tight mt-0.5">
+                        {statsUnset ? '—' : `d${attr.val}`}
+                      </span>
+                    </span>
+                  ))}
+                </span>
+                <span className="grid grid-cols-2 gap-1.5">
+                  <span
+                    data-testid="hud-quick-def"
+                    className="flex items-center justify-between rounded border border-[#e8dcc4] bg-[#fffdf9] px-2.5 py-1"
+                  >
+                    <span className="text-t10 font-bold text-[#6b5a4b]">DEF</span>
+                    <span className="text-t12 font-black text-[#2c221e] tabular-nums">
+                      {statsUnset ? '—' : stats.def}
+                    </span>
+                  </span>
+                  <span
+                    data-testid="hud-quick-mdef"
+                    className="flex items-center justify-between rounded border border-[#e8dcc4] bg-[#fffdf9] px-2.5 py-1"
+                  >
+                    <span className="text-t10 font-bold text-[#6b5a4b]">M.DEF</span>
+                    <span className="text-t12 font-black text-[#2c221e] tabular-nums">
+                      {statsUnset ? '—' : stats.mdef}
+                    </span>
+                  </span>
+                </span>
+              </button>
             </div>
 
-            {/* ── 角色檔案（2026-10-30，P5-b）───────────────────────────────
-                玩家在創角時寫下的性別與背景，在這一輪之前跑團面板一次都讀不到。
-                這裡**只讀不寫**：沒有輸入框、沒有「儲存」，要改請去第 6 步。
-
-                收合狀態也要有字（`dossierTeaser`）：一個看起來空的抽屜沒有人會去點，
-                而角色的故事如果只在「展開之後」才存在，那它跟不存在沒有兩樣。 */}
+            {/* ── 角色檔案（2026-10-30 P5-b；2026-12-29 改彈窗展開，不再往上頂走立繪與數值） */}
             <div
               data-testid="character-dossier"
-              className="w-full pt-2 border-t border-[#e8dcc4] text-left"
+              className="w-full mt-auto pt-2 border-t border-[#e8dcc4] text-left"
             >
               <button
                 type="button"
-                onClick={() => setIsDossierOpen((prev) => !prev)}
+                onClick={() => setIsDossierOpen(true)}
+                aria-haspopup="dialog"
                 aria-expanded={isDossierOpen}
-                className="w-full flex items-center gap-1.5 text-left group"
-                title="這個角色是誰：性別、出身、身份、主題與你寫下的背景"
+                className="w-full flex items-center gap-1.5 text-left group cursor-pointer"
+                title="性別、出身、身份、主題與背景"
               >
                 <GiScrollUnfurled className="w-3.5 h-3.5 shrink-0" style={{ color: theme.accent }} />
                 <span className="text-t11 font-bold text-[#7c6a58] shrink-0">角色檔案</span>
                 <span className="text-t11 text-[#6b5a4b] truncate flex-1 min-w-0 group-hover:text-[#3c2415]">
                   {dossierTeaser}
                 </span>
-                <span className="text-t10 text-[#7c6a58] shrink-0" aria-hidden="true">
-                  {isDossierOpen ? '▾' : '▸'}
-                </span>
+                <span className="text-t10 text-[#7c6a58] shrink-0" aria-hidden="true">▸</span>
               </button>
-
-              {isDossierOpen && (
-                <div className="mt-2 space-y-2">
-                  <dl className="grid grid-cols-2 gap-x-3 gap-y-1.5">
-                    {dossier.rows.map((row) => (
-                      <div key={row.key} className="min-w-0">
-                        <dt className="text-t10 text-[#7c6a58]">{row.label}</dt>
-                        <dd
-                          data-testid={`dossier-${row.key}`}
-                          className={`text-t12 font-bold truncate ${row.empty ? 'text-[#7c6a58]' : 'text-[#3c2415]'}`}
-                          title={row.empty ? '' : row.value}
-                        >
-                          {row.empty ? '未填' : row.value}
-                        </dd>
-                      </div>
-                    ))}
-                  </dl>
-
-                  <div className="space-y-0.5">
-                    <span className="text-t10 text-[#7c6a58] block">背景</span>
-                    <p
-                      data-testid="dossier-background"
-                      className={`text-t12 leading-relaxed whitespace-pre-wrap ${dossier.backgroundEmpty ? 'text-[#7c6a58]' : 'text-[#3c2415]'}`}
-                    >
-                      {backgroundDisplayText(dossier)}
-                    </p>
-                  </div>
-
-                  <div className="flex items-center justify-between gap-2 flex-wrap">
-                    <span className="text-t10 text-[#7c6a58]">
-                      已填 {dossier.filledCount} / {dossier.totalCount} 項
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => onOpenEditor(6)}
-                      className="text-t11 font-bold text-[#8c3235] hover:underline"
-                    >
-                      前往第 6 步修改
-                    </button>
-                  </div>
-                </div>
-              )}
             </div>
+
+            <JRPGModal
+              isOpen={isDossierOpen}
+              onClose={() => setIsDossierOpen(false)}
+              title="角色檔案"
+              maxWidth="max-w-lg"
+            >
+              <div className="space-y-3 text-left">
+                <dl className="grid grid-cols-2 gap-x-4 gap-y-2.5">
+                  {dossier.rows.map((row) => (
+                    <div key={row.key} className="min-w-0">
+                      <dt className="text-t10 text-[#7c6a58]">{row.label}</dt>
+                      <dd
+                        data-testid={`dossier-${row.key}`}
+                        className={`text-t14 font-bold truncate ${row.empty ? 'text-[#7c6a58]' : 'text-[#3c2415]'}`}
+                        title={row.empty ? '' : row.value}
+                      >
+                        {row.empty ? '未填' : row.value}
+                      </dd>
+                    </div>
+                  ))}
+                </dl>
+
+                <div className="space-y-1 border-t border-[#e8dcc4] pt-2.5">
+                  <span className="text-t10 text-[#7c6a58] block">背景</span>
+                  <p
+                    data-testid="dossier-background"
+                    className={`text-t12 leading-relaxed whitespace-pre-wrap ${dossier.backgroundEmpty ? 'text-[#7c6a58]' : 'text-[#3c2415]'}`}
+                  >
+                    {backgroundDisplayText(dossier)}
+                  </p>
+                </div>
+
+                <div className="flex items-center justify-between gap-2 flex-wrap border-t border-[#e8dcc4] pt-2.5">
+                  <span className="text-t10 text-[#7c6a58]">
+                    已填 {dossier.filledCount} / {dossier.totalCount} 項
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setIsDossierOpen(false);
+                      onOpenEditor(6);
+                    }}
+                    className="text-t12 font-bold text-[#8c3235] hover:underline cursor-pointer"
+                  >
+                    前往第 6 步修改
+                  </button>
+                </div>
+              </div>
+            </JRPGModal>
 
           </div>
 

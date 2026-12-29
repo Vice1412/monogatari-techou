@@ -9,6 +9,8 @@
 
 ---
 
+*2026-12-29（跑團畫面中欄新增常駐屬性與防禦摘要，並將「角色檔案」改為彈窗展開）：① `CharacterPlayHUD.jsx` 中欄改 `justify-start`（解除把檔案推擠至底部的兩極排列），於職業標籤正下方新增常駐純顯示摘要卡 `hud-quick-stats`（橫排 `DEX`／`INS`／`MIG`／`WLP` 當前骰階與 `DEF`／`M.DEF`，`statsUnset` 時印 `—`，點擊跳回「個人資料」），不管切換哪個分頁皆隨時可見。② 「角色檔案」由中欄底部內聯展開改為 `<JRPGModal>` 彈窗（`max-w-lg`），徹底解決展開後往上頂走立繪與數值的問題；並移除按鈕 `title` 重複的「角色檔案」二字以維持 `test:dossier` E1（60/60）。③ 驗證：註解避開非官方用詞通過 `test:terms`；`tests/characterSheetUi.test.mjs` 新增 `DA-5`（713/713，刻意破壞確認轉紅）；實機截圖確認排版平衡且彈窗不遮擋；完整 `npm test` 與 `npm run build` 全綠，已自動提交推送至 `origin/main`。*
+
 *2026-12-29（修復角色卡 `⋯` 下拉選單被 `overflow-hidden` 裁切）：`MenuButton.jsx` 改用 `createPortal(..., document.body)` 搭配 `position: fixed` 與純函式 `computeMenuPosition`（下方空間不足自動向上翻轉，監聽 scroll/resize 同步定位；SSR 無 `document` 自動退回內聯渲染），一次根治全站所有放在裁切容器內的下拉選單。實機驗證名冊卡 `⋯` 掛載於 `document.body` 且自動向上完整展開（零裁切）。`tests/menuGrouping.test.mjs` 新增 E10–E12（刻意破壞翻轉邏輯確認轉紅）；完整 `npm test` 與 `npm run build` 全綠，已自動提交推送至 `origin/main`。*
 
 *2026-12-29（精簡創角第 1 步【官方預設構築】卡片文字）：依使用者指示，將 `CharacterEditor.jsx` 第 1 步未選職業卡片之「不想從零選？」與副標「職業、技能、屬性、裝備一次填好」精簡為單行「暫時沒想法？」，按鈕保留「套用官方預設構築」。同步更新 `tests/starterPresets.test.mjs` P 段斷言（刻意破壞確認轉紅）；完整 `npm test` 與 `npm run build` 全綠，已依授權自動提交並推送至 `origin/main`。*

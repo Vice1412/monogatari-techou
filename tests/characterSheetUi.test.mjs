@@ -3669,6 +3669,20 @@ check('（DA-4）對照組：上面三條的切片都不是空的（否則「找
   ],
   [true, true, true]);
 
+// 2026-12-29：四維體質與 DEF/M.DEF 常駐中欄，切到「武器與戰鬥」等分頁也隨時可見。
+check('（DA-5）中欄常駐顯示四維（DEX/INS/MIG/WLP）與 DEF／M.DEF，且無重複輸入框',
+  [
+    countOf(jrpgHudAttacksHtml, 'data-testid="hud-quick-stats"'),
+    ['hud-quick-dex', 'hud-quick-ins', 'hud-quick-mig', 'hud-quick-wlp', 'hud-quick-def', 'hud-quick-mdef']
+      .every((id) => jrpgHudAttacksHtml.includes(`data-testid="${id}"`)),
+    (() => {
+      const s = jrpgHudAttacksHtml.indexOf('data-testid="hud-quick-stats"');
+      const block = s >= 0 ? jrpgHudAttacksHtml.slice(s, s + 2200) : '';
+      return !/<input|NumberStepper/.test(block);
+    })()
+  ],
+  [1, true, true]);
+
 // ─────────────────────────────────────────────────────────── DB
 section('DB. 純中文／Markdown 清除／Toast 類型圖示／手機防折行（W7 回歸）');
 
