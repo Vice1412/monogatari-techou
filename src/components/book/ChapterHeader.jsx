@@ -14,6 +14,7 @@ import { chapterTheme as chapterThemeOf } from './chapterChrome';
 export default function ChapterHeader({
   chapter,
   onExitToCover,
+  onCloudNavigate = null,
   backOverride = null,
   onOpenDice,
   onOpenCodex,
@@ -212,9 +213,8 @@ export default function ChapterHeader({
             仍然比備份低一級；選了檔案之後 App 還會先列出「會被覆蓋什麼」再請玩家確認。 */}
         <CloudMenu
           hideLabelBelow="lg"
-          buttonClassName={`inline-flex items-center gap-1.5 px-1.5 lg:px-2.5 py-1.5 rounded border text-t12 font-bold whitespace-nowrap transition-colors duration-160 cursor-pointer ${customTheme ? 'shadow-sm' : theme.toolBtn}`}
-          buttonStyle={customTheme ? { backgroundColor: customTheme.cardBg, borderColor: customTheme.border, color: customTheme.textDark } : undefined}
-          iconStyle={customTheme ? { color: customTheme.accent } : undefined}
+          onNavigate={onCloudNavigate}
+          buttonClassName="inline-flex items-center gap-1.5 px-2 lg:px-2.5 py-1.5 rounded-full border border-[#8c3235]/35 bg-warm-panel text-t12 font-bold text-[#76252d] whitespace-nowrap transition-colors duration-160 hover:bg-warm-shade cursor-pointer max-w-[160px]"
         />
 
         <SaveMenu

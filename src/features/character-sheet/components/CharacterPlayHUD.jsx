@@ -2137,40 +2137,72 @@ export default function CharacterPlayHUD({
           className="flex items-center justify-between flex-wrap gap-2 border-b -mx-4 sm:-mx-5 -mt-4 px-4 sm:px-5 py-2.5 transition-colors duration-200"
           style={{ backgroundColor: theme.accentLight, borderColor: theme.border }}
         >
-          <div className="flex items-center gap-2 flex-wrap">
-            <span className="font-serif font-black text-sm tracking-wider flex items-center gap-1.5" style={{ color: theme.textDark }}>
+          {/* 左側：狀態標籤＋（非唯讀）場次狀態與開場／收場（2026-12-29 P1：原兩條橫槓合併為一條） */}
+          <div className="flex items-center gap-2 flex-wrap min-w-0">
+            <span className="font-serif font-black text-t14 tracking-wider flex items-center gap-1.5 shrink-0" style={{ color: theme.textDark }}>
               <GiSparkles className="w-4 h-4" style={{ color: theme.accent }} />
               <span>{readOnly ? '檢視隊友' : '跑團中'}</span>
             </span>
+
             {isInActiveCombat && (
               onOpenCombat ? (
                 <button
                   type="button"
                   data-testid="combat-sync-badge"
                   onClick={() => onOpenCombat()}
-                  className="px-2 py-0.5 rounded bg-[#fffdf9] hover:bg-[#f4ebd9] border border-[#d6c7ab] text-t11 font-bold text-[#3c2415] cursor-pointer transition-colors"
+                  className="px-2 py-0.5 rounded bg-[#fffdf9] hover:bg-[#f4ebd9] border border-[#d6c7ab] text-t12 font-bold text-[#3c2415] cursor-pointer transition-colors whitespace-nowrap"
                   title="點擊前往戰鬥輪次（HP、MP、IP、物語點和異常狀態兩邊同步）"
                 >
-                  ● 已連動戰鬥輪次
+                  ● 已連動戰鬥
                 </button>
               ) : (
                 <span
                   data-testid="combat-sync-badge"
-                  className="px-2 py-0.5 rounded bg-[#fffdf9] border border-[#d6c7ab] text-t11 font-bold text-[#3c2415]"
+                  className="px-2 py-0.5 rounded bg-[#fffdf9] border border-[#d6c7ab] text-t12 font-bold text-[#3c2415] whitespace-nowrap"
                   title="這個角色在戰鬥輪次裡，HP、MP、IP、物語點和異常狀態兩邊同步"
                 >
-                  ● 已連動戰鬥輪次
+                  ● 已連動戰鬥
                 </span>
               )
             )}
+
+            {!readOnly && (
+              <span
+                data-testid="session-strip"
+                className="inline-flex items-center gap-1.5 pl-2 border-l border-[#d6c7ab] flex-wrap"
+                title={activeSessionNumber === null ? '按「開場」後自動歸類本場變動' : `自 ${formatLogDate(character.activeSession?.startedAt)} 起：${sessionSummary.count} 筆`}
+              >
+                <span className="text-t12 font-bold whitespace-nowrap" style={{ color: theme.textDark }}>
+                  {activeSessionNumber === null ? '未開場' : `第 ${activeSessionNumber} 場`}
+                </span>
+                {activeSessionNumber === null ? (
+                  <button
+                    type="button"
+                    onClick={handleStartSession}
+                    className="px-2 py-0.5 rounded bg-[#a63d40] hover:bg-[#8c3235] text-[#fffdf9] font-bold text-t12 transition-colors cursor-pointer whitespace-nowrap"
+                  >
+                    開場
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => setIsSessionModalOpen(true)}
+                    className="px-2 py-0.5 rounded bg-[#a63d40] hover:bg-[#8c3235] text-[#fffdf9] font-bold text-t12 transition-colors cursor-pointer whitespace-nowrap"
+                  >
+                    收場
+                  </button>
+                )}
+              </span>
+            )}
           </div>
 
+          {/* 右側：最多 3 常用動作 + 更多 ▾（原「結束…」三項已收進更多） */}
           <div className="flex items-center gap-2 flex-wrap ml-auto">
             {!readOnly && isReadyToLevelUp && (
               <button
                 type="button"
                 onClick={() => setIsLevelUpModalOpen(true)}
-                className="px-3 py-1.5 rounded bg-[#a63d40] hover:bg-[#8c3235] text-[#fffdf9] font-bold text-xs flex items-center gap-1.5"
+                className="px-3 py-1.5 rounded bg-[#a63d40] hover:bg-[#8c3235] text-[#fffdf9] font-bold text-t12 flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
               >
                 <GiUpgrade className="w-4 h-4" />
                 <span>可升級！</span>
@@ -2181,7 +2213,7 @@ export default function CharacterPlayHUD({
               <button
                 type="button"
                 onClick={handleCampRest}
-                className="px-3 py-1.5 rounded bg-[#fffdf9] hover:bg-[#f4ebd9] border text-xs font-bold transition-colors flex items-center gap-1.5"
+                className="px-3 py-1.5 rounded bg-[#fffdf9] hover:bg-[#f4ebd9] border text-t12 font-bold transition-colors flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
                 style={{ borderColor: theme.border, color: theme.textDark }}
                 title="回滿 HP 和 MP，解除所有異常狀態"
               >
@@ -2190,42 +2222,28 @@ export default function CharacterPlayHUD({
               </button>
             )}
 
-            {/* 2026-12-09（使用者確認用字）：原本一排八顆同級按鈕。
-                跑團節奏（三種「結束」）收進「結束…」；管理動作（編輯／履歷／列印）收進「更多」。
-                項目清單在 `utils/playToolbarMenus.js`，這裡只接上處理函式。 */}
-            {!readOnly && (
-              <MenuButton
-                testId="hud-end-menu"
-                label="結束…"
-                items={buildEndScopeItems((scope) => handleResetScope(scope))}
-                defaultOpen={initialEndMenuOpen}
-                buttonClassName="px-3 py-1.5 rounded bg-[#fffdf9] hover:bg-[#f4ebd9] border text-xs font-bold transition-colors flex items-center gap-1.5"
-                buttonStyle={{ borderColor: theme.border, color: theme.textDark }}
-              />
-            )}
-
             {!readOnly && (
               cloud.isPlayerInCampaign() ? (
                 onOpenCombat && (
                   <button
                     type="button"
                     onClick={() => onOpenCombat()}
-                    className="px-3 py-1.5 rounded bg-[#fffdf9] hover:bg-[#f4ebd9] border font-bold text-xs flex items-center gap-1.5 transition-colors cursor-pointer"
+                    className="px-3 py-1.5 rounded bg-[#fffdf9] hover:bg-[#f4ebd9] border font-bold text-t12 flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap"
                     style={{ borderColor: theme.border, color: theme.textDark }}
                     title="聯機模式請由 GM 將角色加進戰鬥輪次"
                   >
                     <GiCrossedSwords className="w-3.5 h-3.5" style={{ color: theme.accent }} />
-                    <span>前往戰鬥輪次</span>
+                    <span>前往戰鬥</span>
                   </button>
                 )
               ) : (
                 <button
                   onClick={handleSendToCombat}
-                  className="px-3 py-1.5 rounded bg-[#a63d40] hover:bg-[#8c3235] text-[#fffdf9] font-bold text-xs flex items-center gap-1.5 transition-colors"
+                  className="px-3 py-1.5 rounded bg-[#a63d40] hover:bg-[#8c3235] text-[#fffdf9] font-bold text-t12 flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap"
                   title="把這個角色加進戰鬥輪次，HP 等數值會兩邊同步"
                 >
                   <GiCrossedSwords className="w-3.5 h-3.5" />
-                  <span>加入戰鬥輪次</span>
+                  <span>加入戰鬥</span>
                 </button>
               )
             )}
@@ -2233,89 +2251,18 @@ export default function CharacterPlayHUD({
             <MenuButton
               testId="hud-more-menu"
               label="更多"
+              defaultOpen={initialEndMenuOpen}
               items={buildMoreItems({
                 onEdit: readOnly ? null : () => onOpenEditor(),
                 onOpenLog,
-                onPreview: () => setIsPreviewOpen(true)
+                onPreview: () => setIsPreviewOpen(true),
+                onResetScope: readOnly ? null : (scope) => handleResetScope(scope)
               })}
-              buttonClassName="px-3 py-1.5 rounded bg-white hover:bg-[#f4ebd9] border text-xs font-bold transition-colors flex items-center gap-1.5"
+              buttonClassName="px-3 py-1.5 rounded bg-white hover:bg-[#f4ebd9] border text-t12 font-bold transition-colors flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
               buttonStyle={{ borderColor: theme.border, color: theme.textDark }}
             />
           </div>
         </div>
-
-        {/* 本場狀態帶（2026-10-30）：長期跑團唯一的分段單位。
-            玩家記得的是「第七場我們在鐘塔上」，而履歷原本只記得「HP 12 → 8」。
-            沒開場時這條帶子只教一件事：按「開場」之後，變動才會歸在一起。 */}
-        {!readOnly && (
-          <div
-            data-testid="session-strip"
-            className="rounded border px-3 py-2 flex items-center justify-between flex-wrap gap-2"
-            style={{ backgroundColor: theme.cardBg, borderColor: theme.border }}
-          >
-            <div className="flex items-center gap-2 flex-wrap min-w-0">
-              <span className="text-t11 font-bold flex items-center gap-1" style={{ color: theme.textDark }}>
-                <GiScrollUnfurled className="w-3.5 h-3.5 shrink-0" style={{ color: theme.accent }} />
-                <span>{activeSessionNumber === null ? '尚未開場' : `第 ${activeSessionNumber} 場 · 進行中`}</span>
-              </span>
-              {activeSessionNumber === null ? (
-                <span className="text-t11" style={{ color: theme.textMuted }}>
-                  按「開場」之後，這一場的變動會自動歸在一起，收場時寫成一頁小結
-                </span>
-              ) : (
-                <>
-                  <span className="text-t11" style={{ color: theme.textMuted }}>
-                    自 {formatLogDate(character.activeSession?.startedAt)} 起
-                  </span>
-                  <span
-                    className="text-t10 px-1.5 py-0.5 rounded border"
-                    style={{ backgroundColor: theme.panelBg, borderColor: theme.border, color: theme.textDark }}
-                  >
-                    {sessionSummary.count} 筆
-                  </span>
-                  <span
-                    className="text-t10 px-1.5 py-0.5 rounded border"
-                    style={{ backgroundColor: theme.panelBg, borderColor: theme.border, color: theme.textDark }}
-                  >
-                    物語點 {sessionSummary.fpDelta >= 0 ? '+' : ''}{sessionSummary.fpDelta}
-                  </span>
-                  <span
-                    className="text-t10 px-1.5 py-0.5 rounded border"
-                    style={{ backgroundColor: theme.panelBg, borderColor: theme.border, color: theme.textDark }}
-                  >
-                    受傷 {sessionSummary.hpLost}
-                  </span>
-                  <span
-                    className="text-t10 px-1.5 py-0.5 rounded border"
-                    style={{ backgroundColor: theme.panelBg, borderColor: theme.border, color: theme.textDark }}
-                  >
-                    命刻 {sessionSummary.clockSteps} 格
-                  </span>
-                </>
-              )}
-            </div>
-
-            <div className="flex items-center gap-1.5 shrink-0">
-              {activeSessionNumber === null ? (
-                <button
-                  type="button"
-                  onClick={handleStartSession}
-                  className="px-3 py-1.5 rounded bg-[#a63d40] hover:bg-[#8c3235] text-[#fffdf9] font-bold text-t11 transition-colors"
-                >
-                  開場
-                </button>
-              ) : (
-                <button
-                  type="button"
-                  onClick={() => setIsSessionModalOpen(true)}
-                  className="px-3 py-1.5 rounded bg-[#a63d40] hover:bg-[#8c3235] text-[#fffdf9] font-bold text-t11 transition-colors"
-                >
-                  收場
-                </button>
-              )}
-            </div>
-          </div>
-        )}
 
         {/* 3-Column JRPG Hub Stage: Left Vitals & IP | Center Portrait & Command Ring | Right Attributes & Resources */}
         {/* P14 的副作用：左欄不再撐高之後，這一列的列高變成由中欄自己決定，

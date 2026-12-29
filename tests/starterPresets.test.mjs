@@ -22,6 +22,9 @@ import { applyPreset } from '../src/features/character-sheet/utils/presetApply.j
 import { getCharacterTheme } from '../src/features/character-sheet/utils/characterThemes.js';
 import { createNewCharacter } from '../src/features/character-sheet/utils/characterEngine.js';
 import { StarterPresetsPanel } from '../src/features/character-sheet/components/StarterPresetsModal.jsx';
+import StarterPresetsModal from '../src/features/character-sheet/components/StarterPresetsModal.jsx';
+import CharacterEditor from '../src/features/character-sheet/components/CharacterEditor.jsx';
+import EmptyState from '../src/components/ui/EmptyState.jsx';
 import {
   getSkillSuboptionConfig,
   calculateSkillSuboptionMax,
@@ -552,6 +555,49 @@ check('全部 81 組都能套用且不拋錯', ALL_STARTER_PRESETS
   .filter((p) => {
     try { applyPreset(baseChar, p); return false; } catch { return true; }
   }), []);
+
+// ─────────────────────────────────────────────────────────── P
+section('P. 官方預設構築入口（2026-12-29）：空名冊、第 1 步、第 2 步與彈窗標題');
+const modalHtml = renderToStaticMarkup(
+  React.createElement(StarterPresetsModal, { isOpen: true, onClose: () => {}, theme, onApply: () => {} })
+);
+check('Modal 標題改為「官方預設構築」', modalHtml.includes('官方預設構築'), true);
+
+const emptyRosterHtml = renderToStaticMarkup(
+  React.createElement(EmptyState, {
+    kind: 'roster',
+    title: '還沒有角色',
+    teach: '測試',
+    action: { label: '建立第一位角色', onClick: () => {} },
+    secondaryAction: { label: '從官方預設構築開始', testId: 'roster-start-from-presets', onClick: () => {} },
+  })
+);
+check('EmptyState 支援次按鈕「從官方預設構築開始」',
+  [emptyRosterHtml.includes('data-testid="roster-start-from-presets"'), emptyRosterHtml.includes('從官方預設構築開始')],
+  [true, true]);
+
+const emptyChar = createNewCharacter({ id: 'preset_ui_empty', classes: [] });
+const editorStep1Empty = renderToStaticMarkup(
+  React.createElement(CharacterEditor, { character: emptyChar, onChange: () => {}, onBackToRoster: () => {}, initialTab: 1 })
+);
+check('第 1 步未選職業：顯示醒目卡片與「套用官方預設構築」',
+  [editorStep1Empty.includes('data-testid="presets-callout-step1"'), editorStep1Empty.includes('不想從零選？'), editorStep1Empty.includes('套用官方預設構築')],
+  [true, true, true]);
+
+const withClassChar = createNewCharacter({ id: 'preset_ui_with_class', classes: [{ className: '守護者', level: 2, skills: [] }] });
+const editorStep1WithClass = renderToStaticMarkup(
+  React.createElement(CharacterEditor, { character: withClassChar, onChange: () => {}, onBackToRoster: () => {}, initialTab: 1 })
+);
+check('第 1 步已選職業：醒目卡片收起，改顯示標題右側小鈕',
+  [!editorStep1WithClass.includes('data-testid="presets-callout-step1"'), editorStep1WithClass.includes('data-testid="open-presets-compact-step1"')],
+  [true, true]);
+
+const editorStep2 = renderToStaticMarkup(
+  React.createElement(CharacterEditor, { character: emptyChar, onChange: () => {}, onBackToRoster: () => {}, initialTab: 2 })
+);
+check('第 2 步（職業）也提供「套用官方預設構築」次鈕',
+  [editorStep2.includes('data-testid="open-presets-step2"'), editorStep2.includes('套用官方預設構築')],
+  [true, true]);
 
 // ─────────────────────────────────────────────────────────── 結果
 console.log(lines.join('\n'));

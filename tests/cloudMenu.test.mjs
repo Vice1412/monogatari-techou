@@ -2,11 +2,12 @@
  * 聯機介面護欄（2026-12-09）：選單項目、提示條文字、名冊標籤、邀請連結、彈窗渲染。
  * 文字是使用者「照預覽」確認過的；這裡守的是「誰看到什麼」別被改壞。
  */
+import fs from 'node:fs';
 import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import {
   CLOUD_TEXT, cloudStatusText, buildCloudMenuItems, describeCloudEvent, describeCloudError,
-  ownerTag, buildInviteLink, readInviteFromUrl,
+  ownerTag, buildInviteLink, readInviteFromUrl, hasOwnedCharacter, buildPartyView,
 } from '../src/utils/cloudMenu.js';
 import { STORAGE_KEYS } from '../src/data/keys.js';
 import CloudMenu from '../src/components/book/CloudMenu.jsx';
@@ -44,7 +45,7 @@ check('C7 一般通知照字顯示', describeCloudEvent({ type: 'notice', text: 
 
 // D. 錯誤字
 check('D1 邀請碼錯', describeCloudError({ status: 404 }, 'join') === '邀請碼不對');
-check('D2 GM 金鑰錯', describeCloudError({ status: 403 }, 'create') === 'GM 金鑰不對');
+check('D2 建立金鑰錯', describeCloudError({ status: 403 }, 'create') === '需要建立金鑰，或金鑰不對');
 check('D3 斷線', describeCloudError(new TypeError('fetch failed'), 'join') === '連不上伺服器，請稍後再試');
 
 // E. 名冊標籤
@@ -61,18 +62,78 @@ check('F1 連結去掉舊參數與 hash', link === 'https://vice1412.github.io/m
 check('F2 讀得回邀請碼', readInviteFromUrl('?join=K7QX') === 'K7QX' && readInviteFromUrl('?a=1&join=AB%2BC') === 'AB+C');
 check('F3 沒有就 null', readInviteFromUrl('?a=1') === null);
 
-// G. 渲染：彈窗與提示條
+// G. 渲染：面板、彈窗與提示條
 const html = (el) => renderToStaticMarkup(el);
 const idle = { campaignId: null, status: 'idle', members: [] };
+const hubIdle = html(React.createElement(CloudMenu, { initialState: idle, initialDialog: 'hub' }));
+check('G0 未連線面板二選一（加入團／建立新團）', hubIdle.includes('cloud-hub-join') && hubIdle.includes('cloud-hub-create') && hubIdle.includes('加入團') && hubIdle.includes('建立新團'));
 const create = html(React.createElement(CloudMenu, { initialState: idle, initialDialog: 'create' }));
-check('G1 建團彈窗有三個欄位與說明', ['團名', '你的稱呼', 'GM 金鑰', '初始內容'].every((t) => create.includes(t)));
+check('G1 建團彈窗有團名、稱呼、預設收合選填金鑰與說明', ['團名', '稱呼', '建立金鑰（選填）', '會帶入目前的名冊'].every((t) => create.includes(t)) && !create.includes('data-testid="cloud-create-key"'));
+const cloudMenuSrc = fs.readFileSync('src/components/book/CloudMenu.jsx', 'utf8');
+const createSubmitBlock = cloudMenuSrc.slice(Math.max(0, cloudMenuSrc.indexOf('data-testid="cloud-create-submit"') - 200), cloudMenuSrc.indexOf('data-testid="cloud-create-submit"') + 60);
+check('G1b 公開 GM 只填團名就能按建立（disabled 條件不含 gmKey）', createSubmitBlock.includes('!name.trim()') && !createSubmitBlock.includes('gmKey'));
 const join = html(React.createElement(CloudMenu, { initialState: idle, initialDialog: 'join' }));
-check('G2 加入彈窗說明原資料會收起來', join.includes('離開團時放回'));
+check('G2 加入彈窗說明離開會還原單機資料', join.includes('還原原本的單機資料'));
 const leaveP = html(React.createElement(CloudMenu, { initialState: { campaignId: 'c', role: 'player', status: 'synced', members: [] }, initialDialog: 'leave' }));
-check('G3 玩家離開確認', leaveP.includes('畫面會換回加入前的資料'));
-const btn = html(React.createElement(CloudMenu, { initialState: { campaignId: 'c', campaignName: '星落之城', role: 'gm', status: 'synced', members: [] } }));
-check('G4 按鈕顯示團名與狀態', btn.includes('聯機：星落之城') && btn.includes('已同步'));
+check('G3 玩家離開確認', leaveP.includes('會換回原本的單機資料'));
+const btn = html(React.createElement(CloudMenu, { initialState: { campaignId: 'c', campaignName: '星落之城', role: 'gm', status: 'offline', members: [] } }));
+check('G4 按鈕顯示團名與異常狀態', btn.includes('星落之城') && btn.includes('離線（連上後補傳）'));
+const btnSynced = html(React.createElement(CloudMenu, { initialState: { campaignId: 'c', campaignName: '星落之城', role: 'gm', status: 'synced', members: [] } }));
+check('G4b 已同步時按鈕保持簡潔只顯示團名', btnSynced.includes('星落之城') && !btnSynced.includes('cloud-menu-badge'));
+const hubGm = html(React.createElement(CloudMenu, {
+  initialState: { campaignId: 'c', campaignName: '星落之城', role: 'gm', status: 'synced', members: [{ device: 'd1', display_name: '阿明', role: 'gm' }, { device: 'd2', display_name: '小華', role: 'player' }] },
+  initialDialog: 'hub',
+  initialInviteCode: 'K7QX',
+}));
+check('G4c 已連線 GM 面板顯示隊伍與邀請碼', hubGm.includes('阿明') && hubGm.includes('小華') && hubGm.includes('K7QX') && hubGm.includes('隊伍（2）'));
+const partyRoster = [
+  { id: 'c1', name: '艾莉絲', classes: [{ className: '守護者', level: 2 }, { className: '武器大師', level: 3 }] },
+  { id: 'c2', name: '雷歐', classes: [{ className: '元素師', level: 5 }] },
+];
+const pv = buildPartyView({
+  members: [
+    { device: 'd2', display_name: '小華', role: 'player' },
+    { device: 'd1', display_name: '阿明', role: 'gm' },
+    { device: 'd3', display_name: '莉娜', role: 'player' },
+  ],
+  roster: partyRoster,
+  ownerOf: (id) => (id === 'c1' ? 'd2' : id === 'c2' ? '' : null),
+  deviceId: 'd3',
+});
+check('G7 buildPartyView 排序（GM→自己→其他）且正確分類認領／待認領',
+  pv.rows.map((r) => r.device).join(',') === 'd1,d3,d2'
+  && pv.rows.find((r) => r.device === 'd2').characters[0].name === '艾莉絲'
+  && pv.rows.find((r) => r.device === 'd2').characters[0].level === 5
+  && pv.claimable.length === 1 && pv.claimable[0].id === 'c2'
+  && pv.playerCount === 2 && pv.readyPlayerCount === 1);
+const hubPlayerClaimable = html(React.createElement(CloudMenu, {
+  initialState: {
+    campaignId: 'c', campaignName: '星落之城', role: 'player', status: 'synced', deviceId: 'd3',
+    members: [{ device: 'd1', display_name: '阿明', role: 'gm' }, { device: 'd2', display_name: '小華', role: 'player' }, { device: 'd3', display_name: '莉娜', role: 'player' }],
+  },
+  initialDialog: 'hub',
+  initialPartyRoster: partyRoster,
+  initialOwnerMap: { c1: 'd2', c2: '' },
+}));
+check('G8 未認領玩家在面板內直接看到角色綁定、待認領空位與原地認領鈕',
+  hubPlayerClaimable.includes('艾莉絲') && hubPlayerClaimable.includes('守護者／武器大師')
+  && hubPlayerClaimable.includes('data-testid="cloud-hub-claimable"')
+  && hubPlayerClaimable.includes('data-testid="hub-claim-c2"')
+  && hubPlayerClaimable.includes('下方有待認領角色'));
+const hubPlayerNoChar = html(React.createElement(CloudMenu, {
+  initialState: { campaignId: 'c', campaignName: '星落之城', role: 'player', status: 'synced', deviceId: 'd2', members: [{ device: 'd2', display_name: '小華', role: 'player' }] },
+  initialDialog: 'hub',
+  initialHasOwnedChar: false,
+}));
+check('G4d 未認領角色卡的玩家看到短提示且看不到邀請碼', hubPlayerNoChar.includes('到角色卡認領你的角色') && !hubPlayerNoChar.includes('cloud-hub-invite-box'));
+const hubPlayerWithChar = html(React.createElement(CloudMenu, {
+  initialState: { campaignId: 'c', campaignName: '星落之城', role: 'player', status: 'synced', deviceId: 'd2', members: [{ device: 'd2', display_name: '小華', role: 'player' }] },
+  initialDialog: 'hub',
+  initialHasOwnedChar: true,
+}));
+check('G4e 已認領角色的玩家不顯示認領提醒', !hubPlayerWithChar.includes('cloud-hub-claim-hint'));
 check('G5 提示條', html(React.createElement(CloudToast, { initialEvent: { type: 'rejected', key: R, status: 403, at: 1 } })).includes('這張卡不是你的'));
+check('G6 hasOwnedCharacter 正反判定', hasOwnedCharacter([{ id: 'c1' }], () => 'd1', 'd1') === true && hasOwnedCharacter([{ id: 'c1' }], () => 'd2', 'd1') === false && hasOwnedCharacter([], () => 'd1', 'd1') === false);
 
 console.log(`\ncloudMenu: ${pass}/${pass + fail} passed`);
 if (fail > 0) process.exit(1);

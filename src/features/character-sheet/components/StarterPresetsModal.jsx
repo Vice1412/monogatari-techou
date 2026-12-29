@@ -313,14 +313,14 @@ export function StarterPresetsPanel({
 }
 
 /**
- * 官方經典職業搭配 Modal。
+ * 官方預設構築 Modal。
  */
 export default function StarterPresetsModal({ isOpen, onClose, theme, onApply }) {
   return (
     <JRPGModal
       isOpen={isOpen}
       onClose={onClose}
-      title="官方經典職業搭配"
+      title="官方預設構築"
       maxWidth="max-w-4xl"
       theme={theme}
     >

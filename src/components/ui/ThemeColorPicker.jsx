@@ -1,10 +1,11 @@
 import React, { useState, useRef, useEffect } from 'react';
 
 /**
- * 精簡主題色選擇器（共用於角色卡與 NPC 工坊頂部導覽列）。
- * - 寬螢幕（xl+）：直接平鋪 6 顆精簡小圓點，單行緊湊不撐寬標頭。
- * - 窄螢幕／手機（<xl）：收合成 1 顆顯示目前主題色的圓點按鈕，點擊展開 6 色清單，
- *   徹底避免 6 顆圓點與左側標題／返回鈕在 390px 畫面互相壓疊。
+ * 主題色選擇器（共用於角色編輯器／跑團畫面與 NPC 工坊頂部）。
+ *
+ * 2026-12-29 改版（方案 1）：原本寬螢幕平鋪 6 顆無文字色球、窄螢幕只剩一顆色點，
+ * 新手不知道那是換顏色用的。現在統一收成「色點 ＋ 主題色」單顆按鈕，
+ * 點開下拉清單顯示色名與選中標記，既直觀又替標頭省空間。
  */
 export default function ThemeColorPicker({
   themes = [],
@@ -37,27 +38,29 @@ export default function ThemeColorPicker({
 
   return (
     <div ref={rootRef} className="relative shrink-0" data-testid="theme-color-picker">
-      {/* 窄螢幕（<xl）：單一圓球觸發鈕，點擊展開下拉色盤 */}
       <button
         type="button"
-        aria-label={`切換主題色（目前：${current.name}）`}
+        aria-label={`主題色（目前：${current.name}）`}
         aria-expanded={open}
         aria-haspopup="menu"
         title={`主題色：${current.name}`}
         onClick={() => setOpen((v) => !v)}
-        className="xl:hidden w-7 h-7 rounded border bg-white/90 flex items-center justify-center cursor-pointer transition-colors hover:bg-[#f4ebd9]"
+        className="inline-flex items-center gap-1.5 rounded border bg-white/90 px-2 py-1.5 text-t12 font-bold text-[#2c221e] cursor-pointer transition-colors hover:bg-[#f4ebd9] whitespace-nowrap"
         style={{ borderColor }}
       >
         <span
-          className="w-4 h-4 rounded-full block shadow-e1"
+          aria-hidden="true"
+          className="w-3.5 h-3.5 rounded-full shrink-0 block"
           style={{ backgroundColor: current.accent }}
         />
+        <span className="hidden sm:inline">主題色</span>
+        <span aria-hidden="true" className="text-t12 leading-none opacity-70">▾</span>
       </button>
 
       {open && (
         <div
           role="menu"
-          className="xl:hidden absolute right-0 mt-1.5 w-36 rounded bg-[#fffdf9] shadow-e3 p-1.5 z-50 space-y-0.5"
+          className="absolute right-0 mt-1.5 w-36 rounded border border-[#d6c7ab] bg-[#fffdf9] p-1 z-50 space-y-0.5"
         >
           {themes.map((t) => {
             const isSelected = t.id === selectedId;
@@ -75,6 +78,7 @@ export default function ThemeColorPicker({
                 }`}
               >
                 <span
+                  aria-hidden="true"
                   className="w-3.5 h-3.5 rounded-full shrink-0 flex items-center justify-center"
                   style={{ backgroundColor: t.accent }}
                 >
@@ -86,34 +90,6 @@ export default function ThemeColorPicker({
           })}
         </div>
       )}
-
-      {/* 寬螢幕（xl+）：平鋪 6 顆緊湊圓點 */}
-      <div
-        className="hidden xl:flex items-center gap-1 px-1.5 py-1 rounded bg-white/80 border transition-colors"
-        style={{ borderColor }}
-      >
-        {themes.map((t) => {
-          const isSelected = t.id === selectedId;
-          return (
-            <button
-              key={t.id}
-              type="button"
-              aria-label={`切換主題色：${t.name}`}
-              title={`主題色：${t.name}`}
-              onClick={() => onSelect?.(t.id)}
-              className={`w-4 h-4 rounded-full transition-all relative flex items-center justify-center cursor-pointer ${
-                isSelected ? 'shadow-e1 ring-2 ring-offset-1' : 'opacity-70 hover:opacity-100'
-              }`}
-              style={{
-                backgroundColor: t.accent,
-                '--tw-ring-color': t.accent
-              }}
-            >
-              {isSelected && <span className="w-1.5 h-1.5 rounded-full bg-white block" />}
-            </button>
-          );
-        })}
-      </div>
     </div>
   );
 }

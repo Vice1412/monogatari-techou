@@ -52,6 +52,7 @@ import {
 } from './utils/rosterOps';
 import EmptyState from '../../components/ui/EmptyState';
 import JRPGBadge from '../../components/ui/JRPGBadge';
+import MenuButton from '../../components/ui/MenuButton';
 import ThemeColorPicker from '../../components/ui/ThemeColorPicker';
 import { STORAGE_KEYS } from '../../data/keys';
 import { readJSON, writeJSON, subscribeRemote } from '../../data/store';
@@ -97,6 +98,7 @@ export default function CharacterSheet({ onOpenDice = null, onOpenCombat = null,
   const [viewMode, setViewMode] = useState(initialLocation.view); // 'roster' | 'play' | 'editor'
   const [isLogOpen, setIsLogOpen] = useState(false);  // 成長履歷彈窗
   const [editorTab, setEditorTab] = useState(1);      // 編輯器開啟時要停在哪個分頁
+  const [openPresetsOnCreate, setOpenPresetsOnCreate] = useState(false);
   const [toastMessage, setToastMessage] = useState(null);
   const [toastType, setToastType] = useState('info');
   // 提示裡可帶一顆動作鈕（例如刪除後的「復原」）；計時器用 ref，新提示會取消舊計時，
@@ -155,10 +157,12 @@ export default function CharacterSheet({ onOpenDice = null, onOpenCombat = null,
     setIsLogOpen(true);
   };
 
-  const handleCreateCharacter = () => {
+  const handleCreateCharacter = ({ openPresets = false } = {}) => {
     const fresh = createNewCharacter();
     setRoster(prev => [fresh, ...prev]);
     setActiveCharId(fresh.id);
+    setEditorTab(1);
+    setOpenPresetsOnCreate(Boolean(openPresets));
     setViewMode('editor');
     showToast('已建立新角色');
   };
@@ -601,7 +605,7 @@ export default function CharacterSheet({ onOpenDice = null, onOpenCombat = null,
 
               <button
                 type="button"
-                onClick={handleCreateCharacter}
+                onClick={() => handleCreateCharacter()}
                 className="bg-[#a63d40] hover:bg-[#8c3235] text-[#fffdf9] px-4 py-2 rounded font-bold flex items-center gap-1.5 shadow-md transition-all justify-center text-xs"
               >
                 <Plus className="w-4 h-4" />
@@ -638,7 +642,8 @@ export default function CharacterSheet({ onOpenDice = null, onOpenCombat = null,
               narration="這本手帳還在等它的第一位主角。"
               hero
               teach="名冊只存在這台裝置上，記得定期備份。"
-              action={{ label: '建立第一位角色', onClick: handleCreateCharacter, icon: Plus }}
+              action={{ label: '建立第一位角色', onClick: () => handleCreateCharacter(), icon: Plus }}
+              secondaryAction={{ label: '從官方預設構築開始', testId: 'roster-start-from-presets', onClick: () => handleCreateCharacter({ openPresets: true }) }}
               minHeight="320px"
             />
           ) : filteredRoster.length === 0 ? (
@@ -713,40 +718,7 @@ export default function CharacterSheet({ onOpenDice = null, onOpenCombat = null,
                         </div>
                       )}
 
-                      {/* 左上浮層：名冊直接切換主題色（隊友唯讀卡隱藏） */}
-                      {!isReadOnlyOther && (
-                      <div
-                        data-testid={`roster-theme-picker-${char.id}`}
-                        onClick={(e) => e.stopPropagation()}
-                        className="absolute top-2.5 left-2.5 z-10 flex items-center gap-1 px-1.5 py-1 rounded-full bg-[#fffdf9]/90 border"
-                        style={{ borderColor: charTheme.border }}
-                      >
-                        {Object.values(CHARACTER_THEMES).map((t) => {
-                          const isSelected = (char.themeColor || 'amber') === t.id;
-                          return (
-                            <button
-                              key={t.id}
-                              type="button"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                handleUpdateCharacterTheme(char.id, t.id);
-                              }}
-                              className={`w-3.5 h-3.5 rounded-full transition-all flex items-center justify-center cursor-pointer ${
-                                isSelected ? 'scale-110' : 'opacity-65 hover:opacity-100'
-                              }`}
-                              style={{
-                                backgroundColor: t.accent,
-                                boxShadow: isSelected ? `0 0 0 1.5px #fffdf9, 0 0 0 3px ${t.accent}` : undefined
-                              }}
-                            >
-                              {isSelected && <span className="w-1 h-1 rounded-full bg-[#fffdf9] block" />}
-                            </button>
-                          );
-                        })}
-                      </div>
-                      )}
-
-                      {/* 頂部浮層：等級徽章與危機標籤 */}
+                      {/* 頂部浮層：等級徽章與危機標籤（2026-12-29：立繪上的無字 6 色圓球已移至編輯／跑團頂部「主題色」按鈕） */}
                       <div className="absolute top-2.5 right-2.5 flex items-center gap-1.5 z-10">
                         <JRPGBadge variant={charTheme.badgeVariant} size="xs" className="shadow-sm">
                           Lv {getCharacterLevel(char)}
@@ -961,96 +933,73 @@ export default function CharacterSheet({ onOpenDice = null, onOpenCombat = null,
                       {/* 4.8 聯機：歸屬標籤、認領、改派（沒連團時不出現） */}
                       <RosterCloudBar charId={char.id} />
 
-                      {/* 5. 底部操作區（隊友角色卡事前鎖為唯讀，只留檢視／下載／履歷） */}
-                      <div className="pt-2 mt-auto border-t border-[#e8dcc4] flex flex-wrap items-center justify-between gap-1.5 gap-y-2">
-                        <div className="flex items-center gap-0.5 shrink-0">
-                          {!isReadOnlyOther && (
-                            <button
-                              type="button"
-                              onClick={() => handleDuplicateCharacter(char)}
-                              className="p-1.5 rounded text-[#6b5a4b] hover:text-[#3c2415] hover:bg-[#f4ebd9] transition-colors"
-                              title="複製角色"
-                            >
-                              <Copy className="w-3.5 h-3.5" />
-                            </button>
-                          )}
-                          {!isReadOnlyOther && !(cloudState.campaignId && cloudState.role === 'player') && (
-                            <button
-                              type="button"
-                              onClick={() => handleSendToCombatDirect(char)}
-                              className="p-1.5 rounded text-[#6b5a4b] hover:text-[#76252d] hover:bg-[#f9f5eb] transition-colors"
-                              title="加入戰鬥輪次"
-                            >
-                              <GiCrossedSwords className="w-3.5 h-3.5 text-[#8c2d36]" />
-                            </button>
-                          )}
-                          <button
-                            type="button"
-                            onClick={() => handleExportSingleCharacter(char, 'native')}
-                            className="p-1.5 rounded text-[#6b5a4b] hover:text-[#2c221e] hover:bg-[#f4ebd9] transition-colors"
-                            title="下載角色檔"
-                          >
-                            <Download className="w-3.5 h-3.5" />
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => handleExportSingleCharacter(char, 'fultimator')}
-                            className="p-1.5 rounded text-[#6b5a4b] hover:text-[#2c221e] hover:bg-[#f4ebd9] transition-colors font-mono text-t10 font-bold"
-                            title="下載 Fultimator 格式"
-                          >
-                            <FileCode className="w-3.5 h-3.5" />
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => handleOpenLog(char)}
-                            className="p-1.5 rounded text-[#6b5a4b] hover:text-[#2c221e] hover:bg-[#f4ebd9] transition-colors"
-                            title="成長履歷"
-                          >
-                            <GiScrollQuill className="w-3.5 h-3.5" />
-                          </button>
-                          {!isReadOnlyOther && (
-                            <button
-                              type="button"
-                              onClick={() => handleDeleteCharacter(char.id)}
-                              className="p-1.5 rounded text-[#6b5a4b] hover:text-[#8c2d36] hover:bg-[#f9f5eb] transition-colors"
-                              title="刪除角色"
-                            >
-                              <Trash2 className="w-3.5 h-3.5" />
-                            </button>
-                          )}
-                        </div>
-
-                        <div className="flex items-center gap-1.5 ml-auto shrink-0">
+                      {/* 5. 底部操作區（2026-12-29 P1：收斂為 2 主鈕 + ⋯ 選單；隊友唯讀卡只留檢視與 ⋯） */}
+                      <div className="pt-2 mt-auto border-t border-[#e8dcc4] flex items-center justify-between gap-2">
+                        <div className="flex items-center gap-1.5 min-w-0">
                           {isReadOnlyOther ? (
                             <span
                               data-testid={`roster-readonly-${char.id}`}
-                              className="text-t11 font-bold text-[#6b5a4b] px-2 py-0.5 rounded bg-[#f4ebd9] border border-[#e8dcc4] whitespace-nowrap"
+                              className="text-t12 font-bold text-[#6b5a4b] px-2 py-0.5 rounded bg-[#f4ebd9] border border-[#e8dcc4] whitespace-nowrap"
                             >
                               唯讀
                             </span>
                           ) : (
+                            <JRPGButton
+                              variant="primary"
+                              size="xs"
+                              icon={Play}
+                              className="whitespace-nowrap shrink-0"
+                              onClick={() => handleOpenPlayMode(char)}
+                            >
+                              開始跑團
+                            </JRPGButton>
+                          )}
+
+                          {isReadOnlyOther ? (
+                            <JRPGButton
+                              variant="primary"
+                              size="xs"
+                              icon={Play}
+                              className="whitespace-nowrap shrink-0"
+                              onClick={() => handleOpenPlayMode(char)}
+                            >
+                              檢視角色
+                            </JRPGButton>
+                          ) : (
                             <button
                               type="button"
                               onClick={() => handleOpenEditorMode(char)}
-                              className="px-2.5 py-1 rounded border border-[#d6c7ab] bg-[#fffdf9] hover:bg-[#f4ebd9] text-t11 font-bold text-[#3c2415] transition-colors flex items-center gap-1 whitespace-nowrap shrink-0"
-                              title="建角、升級後選技能"
+                              className="px-2.5 py-1 rounded border border-[#d6c7ab] bg-[#fffdf9] hover:bg-[#f4ebd9] text-t12 font-bold text-[#3c2415] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
                             >
-                              <GiQuillInk className="w-3.5 h-3.5 shrink-0" style={{ color: charTheme.accent }} />
-                              <span>編輯</span>
+                              編輯
                             </button>
                           )}
-
-                          <JRPGButton
-                            variant="primary"
-                            size="xs"
-                            icon={Play}
-                            className="whitespace-nowrap shrink-0"
-                            onClick={() => handleOpenPlayMode(char)}
-                            title={isReadOnlyOther ? '僅供檢視隊友目前狀態' : '跑團時用：HP／MP、狀態、攻擊與咒語、命刻'}
-                          >
-                            {isReadOnlyOther ? '檢視角色' : '開始跑團'}
-                          </JRPGButton>
                         </div>
+
+                        <MenuButton
+                          testId={`roster-more-${char.id}`}
+                          label="⋯"
+                          title="更多操作"
+                          hideCaret
+                          buttonClassName="px-2 py-1 rounded border border-[#d6c7ab] bg-[#fffdf9] hover:bg-[#f4ebd9] text-t14 font-bold leading-none text-[#3c2415] transition-colors cursor-pointer"
+                          items={[
+                            ...(!isReadOnlyOther && !(cloudState.campaignId && cloudState.role === 'player')
+                              ? [{ key: 'combat', testId: `roster-combat-${char.id}`, label: '加入戰鬥', onSelect: () => handleSendToCombatDirect(char) }]
+                              : []),
+                            { key: 'log', testId: `roster-log-${char.id}`, label: '履歷', onSelect: () => handleOpenLog(char) },
+                            ...(!isReadOnlyOther
+                              ? [{ key: 'duplicate', testId: `roster-dup-${char.id}`, label: '複製', onSelect: () => handleDuplicateCharacter(char) }]
+                              : []),
+                            { key: 'export-native', label: '下載角色檔', onSelect: () => handleExportSingleCharacter(char, 'native') },
+                            { key: 'export-fultimator', label: '匯出 Fultimator', onSelect: () => handleExportSingleCharacter(char, 'fultimator') },
+                            ...(!isReadOnlyOther
+                              ? [
+                                  { divider: true, key: 'd-del' },
+                                  { key: 'delete', testId: `roster-delete-${char.id}`, label: '刪除', tone: 'danger', onSelect: () => handleDeleteCharacter(char.id) },
+                                ]
+                              : []),
+                          ]}
+                        />
                       </div>
                     </div>
                   </div>
@@ -1111,12 +1060,14 @@ export default function CharacterSheet({ onOpenDice = null, onOpenCombat = null,
       {/* Mode 3: Step-by-Step Builder Wizard */}
       {viewMode === 'editor' && activeChar && (
         <CharacterEditor
+          key={`${activeChar.id}-${openPresetsOnCreate ? 'p' : 'n'}`}
           character={activeChar}
           themeId={activeChar.themeColor || 'amber'}
           onChange={handleUpdateActiveCharacter}
-          onBackToRoster={() => setViewMode('roster')}
-          onEnterPlayMode={() => setViewMode('play')}
+          onBackToRoster={() => { setOpenPresetsOnCreate(false); setViewMode('roster'); }}
+          onEnterPlayMode={() => { setOpenPresetsOnCreate(false); setViewMode('play'); }}
           initialTab={editorTab}
+          initialPresetsOpen={openPresetsOnCreate}
           showToast={showToast}
           // 底力技的「整團不得重複」需要看得到隊友（見 data/zeroPowers.js 的團隊約束）
           roster={roster}

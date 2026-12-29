@@ -164,7 +164,9 @@ export default function CharacterEditor({
   // 不傳就是空陣列：此時底力技區塊完全正常，只是沒有「隊友已選」的提示。
   roster = [],
   // SSR 護欄用：允許測試展開右側「古典雙線即時預覽抽屜」；生產端預設收合不搶表單寬度。
-  defaultPreviewOpen = false
+  defaultPreviewOpen = false,
+  // 從空名冊「從官方預設構築開始」進來時直接打開構築視窗；生產端一般建角預設 false。
+  initialPresetsOpen = false
 }) {
   // 分頁編號一定要是合法數字。這裡是最後一道防線：
   // 曾經有一次呼叫端寫成 `onClick={onOpenEditor}`，React 就把**點擊事件物件**當成分頁編號傳進來，
@@ -175,7 +177,7 @@ export default function CharacterEditor({
   const [activeTab, setActiveTab] = useState(
     () => (Number.isInteger(initialTab) && initialTab >= 1 && initialTab <= TAB_COUNT ? initialTab : 1)
   );
-  const [isPresetsModalOpen, setIsPresetsModalOpen] = useState(false);
+  const [isPresetsModalOpen, setIsPresetsModalOpen] = useState(Boolean(initialPresetsOpen));
   const [isValidationModalOpen, setIsValidationModalOpen] = useState(false);
   const [isIdentityModalOpen, setIsIdentityModalOpen] = useState(false);
   const [isPreviewDrawerOpen, setIsPreviewDrawerOpen] = useState(Boolean(defaultPreviewOpen));
@@ -1425,26 +1427,51 @@ export default function CharacterEditor({
                 <h4 className="font-serif font-black text-lg flex items-center gap-2" style={{ color: theme.textDark }}>
                   <span style={{ color: theme.accent }}>1.</span> {TABS.find((t) => t.id === 1).label}
                 </h4>
-                <div className="flex flex-col items-end gap-1">
+                {(character.classes && character.classes.length > 0) && (
                   <button
                     type="button"
+                    data-testid="open-presets-compact-step1"
                     onClick={() => setIsPresetsModalOpen(true)}
-                    className="text-xs font-bold px-3 py-1.5 rounded border transition-all flex items-center gap-1.5 shadow-e1 cursor-pointer"
+                    className="text-t12 font-bold px-3 py-1.5 rounded border transition-colors flex items-center gap-1.5 cursor-pointer hover:bg-[#f4ebd9] whitespace-nowrap"
                     style={{
-                      backgroundColor: theme.subpanelBg,
+                      backgroundColor: theme.cardBg,
                       borderColor: theme.border,
                       color: theme.textDark
                     }}
-                    title="一鍵套用官方經典職業搭配（職業、技能、屬性骰、裝備配置）"
                   >
                     <GiSparkles className="w-3.5 h-3.5 shrink-0" style={{ color: theme.accent }} />
-                    <span>直接套用經典職業搭配</span>
+                    <span>套用官方預設構築</span>
                   </button>
-                  <p className="text-t12" style={{ color: theme.textMuted }}>
-                    一次填好職業、技能、屬性和裝備，之後還能改
-                  </p>
-                </div>
+                )}
               </div>
+
+              {/* 2026-12-29：還沒選職業時把「官方預設構築」拉到標題正下方當明確起點，避免縮在角落沒人看到 */}
+              {(!character.classes || character.classes.length === 0) && !locked && (
+                <div
+                  data-testid="presets-callout-step1"
+                  className="rounded border-2 px-4 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                  style={{ backgroundColor: theme.accentLight, borderColor: theme.accent }}
+                >
+                  <div className="min-w-0">
+                    <p className="text-t14 font-bold flex items-center gap-1.5" style={{ color: theme.textDark }}>
+                      <GiSparkles className="w-4 h-4 shrink-0" style={{ color: theme.accent }} />
+                      <span>不想從零選？</span>
+                    </p>
+                    <p className="text-t12 mt-0.5" style={{ color: theme.textMuted }}>
+                      職業、技能、屬性、裝備一次填好
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    data-testid="open-presets-callout"
+                    onClick={() => setIsPresetsModalOpen(true)}
+                    className="shrink-0 px-4 py-2 rounded bg-[#a63d40] hover:bg-[#8c3235] text-[#fffdf9] text-t12 font-bold flex items-center justify-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap"
+                  >
+                    <GiSparkles className="w-3.5 h-3.5 shrink-0" />
+                    <span>套用官方預設構築</span>
+                  </button>
+                </div>
+              )}
 
               {/* 角色肖像與頭像上傳 (參照 NPC 工坊規格) */}
               <CharacterAvatarUploader
@@ -1641,13 +1668,31 @@ export default function CharacterEditor({
           {/* ==================== TAB 2: 職業與技能 ==================== */}
           {activeTab === 2 && (
             <div className="space-y-5 animate-fade-in">
-              <div>
-                <h4 className="font-serif font-black text-lg flex items-center gap-2" style={{ color: theme.textDark }}>
-                  <span style={{ color: theme.accent }}>2.</span> {TABS.find((t) => t.id === 2).label}
-                </h4>
-                <p className="text-xs text-[#6b5a4b] mt-0.5">
-                  把 {rules.startingLevel} 級分給 {classCountRange(rules)} 個職業，每 1 級換 1 點技能。
-                </p>
+              <div className="flex items-start justify-between gap-3 flex-wrap">
+                <div>
+                  <h4 className="font-serif font-black text-lg flex items-center gap-2" style={{ color: theme.textDark }}>
+                    <span style={{ color: theme.accent }}>2.</span> {TABS.find((t) => t.id === 2).label}
+                  </h4>
+                  <p className="text-xs text-[#6b5a4b] mt-0.5">
+                    把 {rules.startingLevel} 級分給 {classCountRange(rules)} 個職業，每 1 級換 1 點技能。
+                  </p>
+                </div>
+                {!locked && (
+                  <button
+                    type="button"
+                    data-testid="open-presets-step2"
+                    onClick={() => setIsPresetsModalOpen(true)}
+                    className="shrink-0 text-t12 font-bold px-3 py-1.5 rounded border transition-colors flex items-center gap-1.5 cursor-pointer hover:bg-[#f4ebd9] whitespace-nowrap"
+                    style={{
+                      backgroundColor: theme.cardBg,
+                      borderColor: theme.border,
+                      color: theme.textDark
+                    }}
+                  >
+                    <GiSparkles className="w-3.5 h-3.5 shrink-0" style={{ color: theme.accent }} />
+                    <span>套用官方預設構築</span>
+                  </button>
+                )}
               </div>
 
               {/* Sourcebook Expansion Toggles */}

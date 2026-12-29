@@ -223,6 +223,22 @@ export default function App() {
     proceedToChapter('character');
   };
 
+  // 從聯機隊伍面板直接前往特定角色跑團畫面（或角色名冊／戰鬥輪次）
+  const handleCloudNavigate = (target) => {
+    if (transitionState || !target) return;
+    if (target.chapter === 'character' && target.charId) {
+      pushLocationHash(buildLocationHash({ chapter: 'character', view: target.view || 'play', charId: target.charId }));
+      if (activeChapter === 'character') {
+        window.dispatchEvent(new PopStateEvent('popstate'));
+      } else {
+        proceedToChapter('character');
+      }
+      return;
+    }
+    if (target.chapter === activeChapter) return;
+    handleSelectChapter(target.chapter);
+  };
+
   // 全站備份：涵蓋四個資料類權威鍵（NPC 檔案庫、角色名冊、進行中的戰鬥、命刻）。
   // 不含偏好設定類的鍵（音效、配色）—— 那些不隨備份搬移。
   // 內容與檔名集中在 `utils/backupFiles.js`（存檔選單、存檔失敗橫幅共用同一份）。
@@ -325,6 +341,7 @@ export default function App() {
         >
           <BookCoverHub
             onSelectChapter={handleSelectChapter}
+            onCloudNavigate={handleCloudNavigate}
             continueCharacter={lastCharacter}
             onContinueCharacter={handleContinueCharacter}
             onCreateFirstCharacter={handleCreateFirstCharacter}
@@ -350,6 +367,7 @@ export default function App() {
           <ChapterHeader
             chapter={currentMeta}
             onExitToCover={handleExitToCover}
+            onCloudNavigate={handleCloudNavigate}
             backOverride={
               activeChapter === 'character'
                 ? characterSubNav

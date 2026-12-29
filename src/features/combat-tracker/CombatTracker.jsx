@@ -23,6 +23,7 @@ import {
 import JRPGButton from '../../components/ui/JRPGButton';
 import EmptyState from '../../components/ui/EmptyState';
 import JRPGBadge from '../../components/ui/JRPGBadge';
+import MenuButton from '../../components/ui/MenuButton';
 import ClockTracker from '../../components/ui/ClockTracker';
 import CombatantCard from './components/CombatantCard';
 import CombatTurnStrip from './components/CombatTurnStrip';
@@ -702,31 +703,18 @@ export default function CombatTracker({
                 <span className="text-[#8c2d36] font-bold">
                   敵方待動 {enemyCounts.remaining} / {enemyCounts.total}
                 </span>
-                {isGmView && round === 1 && !isSurpriseRound && combatants.length > 0 && (
-                  <>
-                    <span className="text-cool-line">|</span>
-                    <button
-                      type="button"
-                      data-testid="btn-surprise-start"
-                      onClick={handleTriggerSurprise}
-                      className="text-t11 font-bold text-ink-2 hover:text-signal-accent underline"
-                    >
-                      突襲開戰
-                    </button>
-                  </>
-                )}
               </div>
             </div>
           </div>
 
-          {/* 右側：主控按鈕列（聯機玩家僅顯示唯讀提示，不露出會樂觀閃回的 GM 按鈕） */}
-          <div className="flex items-center gap-2 flex-wrap">
+          {/* 右側：主控按鈕列（2026-12-29 P1：收斂為 3 常用按鈕 + 更多 ▾；手機 2×2 對稱不留孤單一顆） */}
+          <div className="grid grid-cols-2 gap-2 sm:flex sm:items-center sm:flex-wrap">
             {isOnlinePlayer ? (
               <span
                 data-testid="combat-player-mode-badge"
-                className="px-2.5 py-1.5 rounded bg-cool-panel-2 border border-cool-line text-t11 font-bold text-ink-2"
+                className="px-2.5 py-1.5 rounded bg-cool-panel-2 border border-cool-line text-t12 font-bold text-ink-2"
               >
-                玩家同步模式：可調整自己角色的 HP／MP／狀態；輪次與敵方由 GM 控制
+                玩家同步模式：可改自己角色的數值，輪次與敵方由 GM 控制
               </span>
             ) : (
               <>
@@ -742,18 +730,6 @@ export default function CombatTracker({
                       推進至下一輪{allTurnsDone ? '（全員已動）' : ''}
                     </JRPGButton>
 
-                    <button
-                      type="button"
-                      data-testid="btn-undo-combat"
-                      onClick={handleUndo}
-                      disabled={undoCount === 0}
-                      className="px-2.5 py-1.5 rounded bg-cool-panel-2 border border-cool-line hover:border-ink-2 text-xs font-bold text-ink inline-flex items-center gap-1 transition-colors duration-120 disabled:opacity-40 disabled:cursor-not-allowed"
-                      title={undoCount === 0 ? '沒有可以復原的動作' : '復原上一步'}
-                    >
-                      <Undo2 className="w-3.5 h-3.5" />
-                      <span>復原上一步</span>
-                    </button>
-
                     <JRPGButton
                       variant="secondary"
                       size="sm"
@@ -765,60 +741,76 @@ export default function CombatTracker({
 
                     <button
                       type="button"
-                      data-testid="btn-toggle-battle-rules"
-                      aria-expanded={isRulesOpen}
-                      onClick={() => setIsRulesOpen((v) => !v)}
-                      className={`px-3 py-1.5 rounded border text-xs font-bold inline-flex items-center gap-1.5 transition-colors duration-120 ${
-                        isRulesOpen
-                          ? 'bg-ink text-white border-ink'
-                          : 'bg-cool-panel-2 text-ink border-cool-line hover:bg-cool-panel'
-                      }`}
+                      data-testid="btn-undo-combat"
+                      onClick={handleUndo}
+                      disabled={undoCount === 0}
+                      className="px-2.5 py-1.5 rounded bg-cool-panel-2 border border-cool-line hover:border-ink-2 text-t12 font-bold text-ink inline-flex items-center justify-center gap-1 transition-colors duration-120 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+                      title={undoCount === 0 ? '沒有可以復原的動作' : '復原上一步'}
                     >
-                      <SlidersHorizontal className="w-3.5 h-3.5" />
-                      <span>戰場規則</span>
+                      <Undo2 className="w-3.5 h-3.5" />
+                      <span>復原</span>
                     </button>
                   </>
                 )}
 
-                <button
-                  type="button"
-                  data-testid="btn-preview-player-view"
-                  aria-pressed={previewAsPlayer}
-                  onClick={() => setPreviewAsPlayer((v) => !v)}
-                  className={`px-2.5 py-1.5 rounded border text-xs font-bold inline-flex items-center gap-1.5 transition-colors duration-120 ${
-                    previewAsPlayer
-                      ? 'bg-signal-ip text-white border-signal-ip'
-                      : 'bg-cool-panel-2 text-ink-2 border-cool-line hover:text-ink'
-                  }`}
-                  title="切換檢視玩家螢幕在情報迷霧下看到的畫面"
-                >
-                  {previewAsPlayer ? <Eye className="w-3.5 h-3.5" /> : <EyeOff className="w-3.5 h-3.5" />}
-                  <span>{previewAsPlayer ? '玩家視角預覽中（點此返回 GM）' : '預覽玩家視角'}</span>
-                </button>
-
-                {isGmView && (
-                  <>
-                    <button
-                      type="button"
-                      data-testid="btn-end-conflict"
-                      onClick={handleEndConflict}
-                      className="px-2.5 py-1.5 rounded bg-cool-panel-2 border border-cool-line hover:border-ink-2 text-xs font-bold text-ink inline-flex items-center gap-1 transition-colors duration-120"
-                      title="結束衝突並清除防禦、掩護、前後排與本場景暫時狀態（保留六大異常）"
-                    >
-                      <Flag className="w-3.5 h-3.5" />
-                      <span>結束衝突</span>
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={handleResetCombat}
-                      className="p-1.5 text-ink-2 hover:text-signal-hp hover:bg-cool-panel rounded transition-colors border border-transparent hover:border-cool-line"
-                      title="重置戰場"
-                    >
-                      <RotateCcw className="w-4 h-4" />
-                    </button>
-                  </>
+                {previewAsPlayer && (
+                  <button
+                    type="button"
+                    data-testid="btn-preview-player-view"
+                    aria-pressed="true"
+                    onClick={() => setPreviewAsPlayer(false)}
+                    className="px-2.5 py-1.5 rounded border border-signal-ip bg-signal-ip text-t12 font-bold text-[#fffdf9] inline-flex items-center justify-center gap-1.5 cursor-pointer"
+                  >
+                    <Eye className="w-3.5 h-3.5" />
+                    <span>返回 GM 視角</span>
+                  </button>
                 )}
+
+                <MenuButton
+                  testId="combat-more-menu"
+                  label="更多"
+                  buttonClassName="w-full sm:w-auto px-3 py-1.5 rounded bg-cool-panel-2 border border-cool-line hover:border-ink-2 text-t12 font-bold text-ink inline-flex items-center justify-center gap-1.5 transition-colors duration-120 cursor-pointer"
+                  items={[
+                    ...(isGmView
+                      ? [
+                          {
+                            key: 'rules',
+                            testId: 'btn-toggle-battle-rules',
+                            label: isRulesOpen ? '收合戰場規則' : '戰場規則',
+                            onSelect: () => setIsRulesOpen((v) => !v),
+                          },
+                          ...(round === 1 && !isSurpriseRound && combatants.length > 0
+                            ? [{ key: 'surprise', testId: 'btn-surprise-start', label: '突襲開戰', onSelect: handleTriggerSurprise }]
+                            : []),
+                        ]
+                      : []),
+                    {
+                      key: 'preview-player',
+                      testId: 'btn-preview-player-view-item',
+                      label: previewAsPlayer ? '返回 GM 視角' : '預覽玩家視角',
+                      onSelect: () => setPreviewAsPlayer((v) => !v),
+                    },
+                    ...(isGmView
+                      ? [
+                          {
+                            key: 'end-conflict',
+                            testId: 'btn-end-conflict',
+                            label: '結束衝突',
+                            desc: '清暫時狀態，保留六大異常',
+                            onSelect: handleEndConflict,
+                          },
+                          { divider: true, key: 'd-reset' },
+                          {
+                            key: 'reset',
+                            testId: 'btn-reset-combat',
+                            label: '重置戰場',
+                            tone: 'danger',
+                            onSelect: handleResetCombat,
+                          },
+                        ]
+                      : []),
+                  ]}
+                />
               </>
             )}
           </div>

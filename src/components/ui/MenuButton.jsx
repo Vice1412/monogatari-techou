@@ -28,6 +28,7 @@ export default function MenuButton({
   iconStyle = undefined,
   hideLabelBelow = '',
   badge = '',
+  hideCaret = false,
   defaultOpen = false
 }) {
   const [open, setOpen] = useState(defaultOpen);
@@ -87,7 +88,7 @@ export default function MenuButton({
         {Icon && <Icon className="w-4 h-4" style={iconStyle} />}
         <span className={labelClass}>{label}</span>
         {badge && <span className="text-t10 font-normal opacity-80" data-testid={testId ? `${testId}-badge` : undefined}>{badge}</span>}
-        <span aria-hidden="true" className="text-t10 leading-none">▾</span>
+        {!hideCaret && <span aria-hidden="true" className="text-t10 leading-none">▾</span>}
       </button>
 
       {open && (

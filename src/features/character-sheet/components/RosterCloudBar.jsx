@@ -14,12 +14,14 @@ export default function RosterCloudBar({ charId }) {
     ? ownerTag({ owner: cloud.ownerOf(charId), deviceId: state.deviceId, members: state.members })
     : null;
   const [claimCode, setClaimCode] = useState(null);
+  const [showClaimCode, setShowClaimCode] = useState(false);
   const [busy, setBusy] = useState(false);
   const isMine = tag && tag.kind === 'mine';
 
   useEffect(() => {
     let alive = true;
     setClaimCode(null);
+    setShowClaimCode(false);
     if (isMine) cloud.getClaimCode(charId).then((c) => { if (alive) setClaimCode(c); }).catch(() => {});
     return () => { alive = false; };
   }, [charId, isMine, state.shadowAt]);
@@ -45,10 +47,21 @@ export default function RosterCloudBar({ charId }) {
             type="button"
             disabled={busy}
             onClick={() => run(() => cloud.claimCharacter(charId))}
-            className="text-t12 font-bold px-2 py-0.5 rounded border border-[#8c3235] text-[#8c3235] hover:bg-[#f4ebd9] disabled:opacity-50"
+            className="text-t12 font-bold px-2 py-0.5 rounded border border-[#8c3235] text-[#8c3235] hover:bg-[#f4ebd9] disabled:opacity-50 cursor-pointer"
             data-testid={`roster-claim-${charId}`}
           >
             {CLOUD_TEXT.claim}
+          </button>
+        )}
+        {isMine && claimCode && (
+          <button
+            type="button"
+            aria-expanded={showClaimCode}
+            onClick={() => setShowClaimCode((v) => !v)}
+            data-testid={`roster-claimcode-toggle-${charId}`}
+            className="text-t12 font-bold px-1.5 py-0.5 rounded border border-[#e8dcc4] bg-[#fffdf9] text-[#6b5a4b] hover:bg-[#f4ebd9] cursor-pointer"
+          >
+            {CLOUD_TEXT.claimCodeToggle}
           </button>
         )}
         {state.role === 'gm' && state.members.length > 0 && (
@@ -68,8 +81,11 @@ export default function RosterCloudBar({ charId }) {
           </select>
         )}
       </div>
-      {isMine && claimCode && (
-        <p className="text-t10 text-[#6b5a4b] leading-snug" data-testid={`roster-claimcode-${charId}`}>{CLOUD_TEXT.claimCodeLine(claimCode)}</p>
+      {isMine && claimCode && showClaimCode && (
+        <p className="text-t12 text-[#6b5a4b] leading-snug" data-testid={`roster-claimcode-${charId}`}>
+          <span className="font-mono font-bold text-[#2c221e]">{CLOUD_TEXT.claimCodeLine(claimCode)}</span>{' '}
+          <span>{CLOUD_TEXT.claimCodeHint}</span>
+        </p>
       )}
     </div>
   );

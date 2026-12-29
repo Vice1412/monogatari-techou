@@ -110,15 +110,17 @@ const char = { id: 'mg', name: '測試者', level: 5, isDraft: false, attributes
 const hudProps = { character: char, onChange: noop, onBackToRoster: noop, onOpenEditor: noop, showToast: noop, onOpenLog: noop, initialTab: 'profile' };
 const hudClosed = renderToStaticMarkup(React.createElement(CharacterPlayHUD, hudProps));
 const barAt = hudClosed.indexOf('data-testid="hud-utility-bar"');
-const bar = hudClosed.slice(barAt, hudClosed.indexOf('data-testid="session-strip"'));
-check('E6 頂部有「結束…」「加入戰鬥輪次」「更多」「營地休整」',
-  bar.includes('data-testid="hud-end-menu-toggle"') && bar.includes('>結束…</span>')
+const barEnd = hudClosed.indexOf('data-testid="hud-mobile-vitals"');
+const bar = barAt >= 0 && barEnd > barAt ? hudClosed.slice(barAt, barEnd) : '';
+check('E6 頂部合併為單一條：有「場次／開場」「加入戰鬥」「更多」「營地休整」',
+  bar.length > 0
+  && bar.includes('data-testid="session-strip"')
   && bar.includes('data-testid="hud-more-menu-toggle"') && bar.includes('>更多</span>')
-  && bar.includes('<span>加入戰鬥輪次</span>') && bar.includes('<span>營地休整</span>'));
-check('E7 選單收合時，舊的平鋪按鈕都不在頂部',
-  ['場景結束', '休息結束', '章節結束', '>編輯<', '<span>履歷</span>', '<span>預覽與列印</span>'].every((t) => !bar.includes(t)));
+  && bar.includes('<span>加入戰鬥</span>') && bar.includes('<span>營地休整</span>'));
+check('E7 選單收合時，舊的平鋪按鈕與「結束…」按鈕都不在頂部',
+  ['data-testid="hud-end-menu-toggle"', '場景結束', '休息結束', '章節結束', '>編輯<', '<span>履歷</span>', '<span>預覽與列印</span>'].every((t) => !bar.includes(t)));
 const hudOpen = renderToStaticMarkup(React.createElement(CharacterPlayHUD, { ...hudProps, initialEndMenuOpen: true }));
-check('E8 打開「結束…」後三顆重置鈕都在', ['scene', 'rest', 'chapter'].every((s) => hudOpen.includes(`data-testid="reset-scope-${s}"`)));
+check('E8 打開「更多」後三顆重置鈕都在', ['scene', 'rest', 'chapter'].every((s) => hudOpen.includes(`data-testid="reset-scope-${s}"`)));
 
 // MenuButton 本身：收合時不渲染項目；打開時有 role="menu"
 const mbClosed = renderToStaticMarkup(React.createElement(MenuButton, { label: 'x', testId: 't', items: [{ key: 'a', label: '甲' }] }));

@@ -222,7 +222,7 @@ check('跑團入口叫「開始跑團」並附一行說明',
   [editorCode.includes('開始跑團'), editorCode.includes('HP／MP／狀態、攻擊與咒語、命刻')], [true, true]);
 check('預覽按鈕說明它做什麼', editorCode.includes('邊填邊看，也能列印'), true);
 check('名冊卡片也用同一套詞彙',
-  [sheetCode.includes('<span>編輯</span>'), sheetCode.includes('開始跑團')], [true, true]);
+  [sheetCode.includes('編輯'), sheetCode.includes('開始跑團')], [true, true]);
 // 2026-12-09：跑團頂部的「編輯／履歷／預覽與列印」收進「更多」選單，用字搬到 playToolbarMenus.js；守的仍是同一套詞彙。
 check('跑團畫面標頭也用同一套詞彙',
   [hudCode.includes('buildMoreItems('), toolbarMenusCode.includes("label: '編輯'")], [true, true]);
@@ -2062,8 +2062,10 @@ check('跑團畫面不再出現退役的說法',
 }
 check('升級視窗的「比較其他職業」連到第 2 步（職業與技能），不是第 3 步',
   [hudCode.includes('setIsLevelUpModalOpen(false); onOpenEditor(2);'), hudCode.includes('onOpenEditor(3)')], [true, false]);
-check('經典職業搭配只有一個入口（第 1 步）',
-  (editorCode.match(/setIsPresetsModalOpen\(true\)/g) || []).length, 1);
+// 2026-12-29 領導裁定：原本只藏在第 1 步角落太不明顯，改為三個受條件控管的入口：
+// 第 1 步未選職業醒目卡片、第 1 步已選職業標題右側小鈕（兩者互斥）、第 2 步職業標題右側次鈕。
+check('官方預設構築入口恰好三處（第 1 步醒目卡／第 1 步精簡鈕／第 2 步次鈕）',
+  (editorCode.match(/setIsPresetsModalOpen\(true\)/g) || []).length, 3);
 check('creationStepGuide：魔晶石制寫「選 3 個職業」', creationStepGuide(2, { technospheres: 'full' }).startsWith('選 3 個職業'), true);
 check('creationStepGuide：第 5 步有開放項目時交回原訊息（null）', creationStepGuide(5, {}, { stepFiveHasContent: true }), null);
 check('creationStepGuide：第 5 步全關時說可以跳過', creationStepGuide(5, {}), '本團沒有開放，可以跳過');
@@ -3163,11 +3165,10 @@ check('（CV-1 SSR）名冊卡片頂部渲染 h-2 主題識別色條（purple ac
 check('（CV-2 SSR）名冊卡片未上傳立繪時底色使用 charTheme.accentLight（#eee5f5）',
   /data-testid="roster-portrait-placeholder-char_theme_test_purple"[^>]*style="background-color:#eee5f5"/.test(rosterThemeHtml),
   true);
-check('（CV-3 SSR）名冊卡片左上提供 6 色圓點直接換色器，且不含多餘文字或中二色名註釋',
-  [pickerIdx >= 0,
-    Object.values(CHARACTER_THEMES).every((t) => pickerSlice.includes(`background-color:${t.accent}`)),
+check('（CV-3 SSR）名冊卡片立繪不再常駐無字 6 色圓球（已移至編輯／跑團頂部「主題色」按鈕）',
+  [pickerIdx === -1,
     Object.values(CHARACTER_THEMES).some((t) => rosterThemeHtml.includes(t.name))],
-  [true, true, false]);
+  [true, false]);
 check('（CV-4 SSR）名冊卡片職業標籤套用 charTheme.accentLight 底色與 charTheme.accentDark 字色',
   rosterThemeHtml.includes(`style="background-color:${purpleTheme.accentLight};color:${purpleTheme.accentDark}">【元素師 Lv2】</span>`),
   true);
@@ -3705,7 +3706,7 @@ check('（DB-3）CharacterSheet Toast 依 toastType 區分圖示、頂部置中�
   // 2026-12-08：名冊按鈕「構築與成長」改名「編輯」（GM 裁定的角色叫法），防拆行的不變式不變。
   check('（DB-4）ClassPickerModal 取消鈕與 CharacterSheet 編輯按鈕具備 whitespace-nowrap 防拆行',
     /whitespace-nowrap shrink-0[\s\S]{0,60}>[\s\S]{0,30}取消/.test(cpRaw) &&
-    /whitespace-nowrap shrink-0[\s\S]{0,240}<span>編輯<\/span>/.test(sheetSrc),
+    /whitespace-nowrap shrink-0[\s\S]{0,80}>\s*編輯\s*<\/button>/.test(sheetSrc),
     true);
 
   const rsRaw = fs.readFileSync(

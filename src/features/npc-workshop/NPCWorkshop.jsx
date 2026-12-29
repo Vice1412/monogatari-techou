@@ -544,43 +544,15 @@ export default function App({
         setHeaderExtraRight(null);
       } else {
         setHeaderExtraRight(
-          <div className="flex items-center gap-1.5 sm:gap-2">
-            {/* 主題色選擇器：xl+ 平鋪 6 色小圓點，窄螢幕收為 1 顆圓球下拉 */}
-            <ThemeColorPicker
-              themes={Object.entries(THEMES).map(([id, obj]) => ({ id, name: obj.name, accent: obj.accent }))}
-              selectedId={cardTheme}
-              onSelect={(t) => {
-                setCardTheme(t);
-                writeRaw(STORAGE_KEYS.npcCardTheme, t);
-              }}
-              borderColor="#d6c7ab"
-            />
-
-            {/* 即時預覽抽屜開關（xl+ 桌機編輯時可收合以撐滿表單） */}
-            {activeMainTab === 'build' && (
-              <button
-                type="button"
-                data-testid="toggle-preview-drawer"
-                onClick={() => setIsPreviewDrawerOpen(prev => !prev)}
-                className="hidden xl:inline-flex items-center gap-1.5 px-3 py-1.5 rounded font-bold transition-all text-xs cursor-pointer bg-[#fffdf9] hover:bg-[#f4ebd9] text-[#3c2415] border border-[#d6c7ab]"
-                title={isPreviewDrawerOpen ? '收合右側即時預覽卡，讓表單撐滿寬度' : '展開右側古典雙線即時預覽卡'}
-              >
-                <Eye size={13} />
-                <span>{isPreviewDrawerOpen ? '隱藏預覽' : '即時預覽'}</span>
-              </button>
-            )}
-
-            {/* 儲存按鈕（2026-12-09：手機標頭擠時「儲存」會被拆成兩行，固定不換行、不被壓縮） */}
-            <button
-              type="button"
-              onClick={handleSaveToLibrary}
-              className="text-[#fffdf9] px-3 py-1.5 rounded font-bold whitespace-nowrap shrink-0 transition-all shadow-e1 text-xs flex items-center gap-1.5 cursor-pointer bg-[#8c3235] hover:bg-[#a63d40]"
-              title="儲存至 NPC 名冊 (Ctrl+S)"
-            >
-              <Save size={13} />
-              <span>儲存</span>
-            </button>
-          </div>
+          <button
+            type="button"
+            onClick={handleSaveToLibrary}
+            className="text-[#fffdf9] px-3 py-1.5 rounded font-bold whitespace-nowrap shrink-0 transition-all shadow-e1 text-t12 flex items-center gap-1.5 cursor-pointer bg-[#8c3235] hover:bg-[#a63d40]"
+            title="儲存至 NPC 名冊 (Ctrl+S)"
+          >
+            <Save size={13} />
+            <span>儲存</span>
+          </button>
         );
       }
     }
@@ -4843,27 +4815,53 @@ export default function App({
       )}
 
       {activeMainTab !== 'library' && (
-        <div className="flex border-b-2 flex-shrink-0 bg-[#f4ebd9] border-[#d6c7ab]">
-          <button
-            onClick={() => setActiveMainTab('build')}
-            className={`flex-1 py-2 sm:py-3.5 text-sm sm:text-base font-bold tracking-widest flex flex-col sm:flex-row justify-center items-center gap-1 sm:gap-2 transition-all duration-200 ${
-              activeMainTab === 'build'
-                ? 'bg-[#fbf7ee] text-[#3c2415] border-b-[3px] border-[#3c2415]'
-                : 'text-[#6b5a4b] hover:bg-[#f4ebd9]/60'
-            }`}
-          >
-            <Settings size={18} className="sm:w-[18px] sm:h-[18px] w-4 h-4" /> 編輯
-          </button>
-          <button
-            onClick={() => setActiveMainTab('preview')}
-            className={`flex-1 py-2 sm:py-3.5 text-sm sm:text-base font-bold tracking-widest flex flex-col sm:flex-row justify-center items-center gap-1 sm:gap-2 transition-all duration-200 ${
-              activeMainTab === 'preview'
-                ? 'bg-[#fbf7ee] text-[#3c2415] border-b-[3px] border-[#3c2415]'
-                : 'text-[#6b5a4b] hover:bg-[#f4ebd9]/60'
-            }`}
-          >
-            <Eye size={18} className="sm:w-[18px] sm:h-[18px] w-4 h-4" /> 預覽
-          </button>
+        <div className="flex items-stretch justify-between border-b-2 flex-shrink-0 bg-[#f4ebd9] border-[#d6c7ab]">
+          <div className="flex flex-1 min-w-0">
+            <button
+              onClick={() => setActiveMainTab('build')}
+              className={`flex-1 py-2 sm:py-3 text-t14 sm:text-t16 font-bold tracking-widest flex flex-col sm:flex-row justify-center items-center gap-1 sm:gap-2 transition-all duration-200 ${
+                activeMainTab === 'build'
+                  ? 'bg-[#fbf7ee] text-[#3c2415] border-b-[3px] border-[#3c2415]'
+                  : 'text-[#6b5a4b] hover:bg-[#f4ebd9]/60'
+              }`}
+            >
+              <Settings size={18} className="sm:w-[18px] sm:h-[18px] w-4 h-4" /> 編輯
+            </button>
+            <button
+              onClick={() => setActiveMainTab('preview')}
+              className={`flex-1 py-2 sm:py-3 text-t14 sm:text-t16 font-bold tracking-widest flex flex-col sm:flex-row justify-center items-center gap-1 sm:gap-2 transition-all duration-200 ${
+                activeMainTab === 'preview'
+                  ? 'bg-[#fbf7ee] text-[#3c2415] border-b-[3px] border-[#3c2415]'
+                  : 'text-[#6b5a4b] hover:bg-[#f4ebd9]/60'
+              }`}
+            >
+              <Eye size={18} className="sm:w-[18px] sm:h-[18px] w-4 h-4" /> 預覽
+            </button>
+          </div>
+          {/* 2026-12-29 P1：主題色與即時預覽開關自全站標頭移回工坊編輯列右側 */}
+          <div className="flex items-center gap-1.5 px-2.5 sm:px-3 shrink-0 border-l border-[#d6c7ab]">
+            <ThemeColorPicker
+              themes={Object.entries(THEMES).map(([id, obj]) => ({ id, name: obj.name, accent: obj.accent }))}
+              selectedId={cardTheme}
+              onSelect={(t) => {
+                setCardTheme(t);
+                writeRaw(STORAGE_KEYS.npcCardTheme, t);
+              }}
+              borderColor="#d6c7ab"
+            />
+            {activeMainTab === 'build' && (
+              <button
+                type="button"
+                data-testid="toggle-preview-drawer"
+                onClick={() => setIsPreviewDrawerOpen((prev) => !prev)}
+                className="hidden xl:inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded font-bold transition-colors text-t12 cursor-pointer bg-[#fffdf9] hover:bg-[#f4ebd9] text-[#3c2415] border border-[#d6c7ab] whitespace-nowrap"
+                title={isPreviewDrawerOpen ? '收合右側即時預覽卡' : '展開右側即時預覽卡'}
+              >
+                <Eye size={13} />
+                <span>{isPreviewDrawerOpen ? '隱藏預覽' : '即時預覽'}</span>
+              </button>
+            )}
+          </div>
         </div>
       )}
 

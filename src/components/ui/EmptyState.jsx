@@ -65,6 +65,7 @@ export default function EmptyState({
   title,
   teach,
   action,
+  secondaryAction = null,
   kind = 'generic',
   tone = 'paper',
   dense = false,
@@ -86,15 +87,30 @@ export default function EmptyState({
       ) : null}
       <p className={`${d.title} font-bold text-[#2c221e] tracking-wide`}>{title}</p>
       <p className="mt-1 text-[#6b5a4b] text-t12 leading-relaxed max-w-xl">{teach}</p>
-      {action ? (
-        <button
-          type="button"
-          onClick={action.onClick}
-          className="mt-4 bg-[#a63d40] hover:bg-[#8c3235] text-[#fffdf9] px-4 py-2 rounded font-bold text-t12 flex items-center gap-1.5 transition-colors"
-        >
-          {action.icon ? <action.icon className="w-3.5 h-3.5" aria-hidden="true" /> : null}
-          <span>{action.label}</span>
-        </button>
+      {action || secondaryAction ? (
+        <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
+          {action ? (
+            <button
+              type="button"
+              onClick={action.onClick}
+              className="bg-[#a63d40] hover:bg-[#8c3235] text-[#fffdf9] px-4 py-2 rounded font-bold text-t12 flex items-center gap-1.5 transition-colors cursor-pointer"
+            >
+              {action.icon ? <action.icon className="w-3.5 h-3.5" aria-hidden="true" /> : null}
+              <span>{action.label}</span>
+            </button>
+          ) : null}
+          {secondaryAction ? (
+            <button
+              type="button"
+              data-testid={secondaryAction.testId}
+              onClick={secondaryAction.onClick}
+              className="bg-white hover:bg-[#f4ebd9] text-[#3c2415] border border-[#d6c7ab] px-4 py-2 rounded font-bold text-t12 flex items-center gap-1.5 transition-colors cursor-pointer"
+            >
+              {secondaryAction.icon ? <secondaryAction.icon className="w-3.5 h-3.5" aria-hidden="true" /> : null}
+              <span>{secondaryAction.label}</span>
+            </button>
+          ) : null}
+        </div>
       ) : null}
     </div>
   );

@@ -14,6 +14,8 @@ import { isSoundEnabled, toggleSoundEnabled } from '../../utils/soundEffects';
 import { chapterStatusOf, chapterStatusLabelOf } from './chapterStatus';
 import SaveMenu from './SaveMenu';
 import CloudMenu from './CloudMenu';
+import { useCloud } from '../../data/useCloud';
+import { CLOUD_TEXT } from '../../utils/cloudMenu';
 
 /**
  * 封面：書本物件 ＋ 四個章節入口
@@ -37,25 +39,25 @@ import CloudMenu from './CloudMenu';
  *
  * 另外把卡片從 `div onClick` 改成 `<button>`：原本只能用滑鼠點，鍵盤完全到不了。
  */
-export default function BookCoverHub({ onSelectChapter, onOpenDice, onOpenCodex = null, onBackup, onRestore, isOpening, continueCharacter = null, onContinueCharacter = null, onCreateFirstCharacter = null }) {
+export default function BookCoverHub({ onSelectChapter, onCloudNavigate = null, onOpenDice, onOpenCodex = null, onBackup, onRestore, isOpening, continueCharacter = null, onContinueCharacter = null, onCreateFirstCharacter = null }) {
   const [soundOn, setSoundOn] = useState(isSoundEnabled());
+  const [cloudRequest, setCloudRequest] = useState(null);
+  const cloudState = useCloud();
+  const isConnected = Boolean(cloudState.campaignId);
 
   const handleSoundToggle = () => {
     const next = toggleSoundEnabled();
     setSoundOn(next);
   };
 
-  // `desc` 是新增的：卡片沒有說明文字時，使用者只能靠標題猜裡面有什麼。
-  // 文案取自各章節的實際功能範圍（與 App.jsx 的 CHAPTER_METAS 一致），不新增承諾。
-  //
-  // F-008（2026-10-27）：狀態**不再寫在這裡**。原本這一格寫「開發中」，
-  // 而「點進去要不要彈開發中提醒」寫在 App.jsx 的 `chapterId !== 'workshop'`——
-  // 兩份判斷各說各的，於是做完四輪測試的角色卡助手在封面被標成開發中。
-  // 現在狀態只有一份：`data/chapterStatus.js`。
+  const handleOpenJoin = () => {
+    setCloudRequest((prev) => ({ dialog: 'join', seq: (prev?.seq || 0) + 1 }));
+  };
+
   const CHAPTERS = [
-    { id: 'character', title: '角色卡', desc: '建立角色、升級，跑團時記 HP／MP 和狀態。', icon: GiVisoredHelm },
-    { id: 'workshop', title: 'NPC工坊', desc: 'GM 用：照官方步驟做出敵人和 NPC。', icon: GiDragonHead },
-    { id: 'combat', title: '戰鬥輪次', desc: '記錄每一輪誰行動、誰受傷、誰中了狀態（GM 控場／玩家同步查看）。', icon: GiSwordClash }
+    { id: 'character', title: '角色卡', desc: '建角、升級、記 HP／MP 和狀態。', icon: GiVisoredHelm },
+    { id: 'workshop', title: 'NPC工坊', desc: 'GM 用：建立敵人和 NPC。', icon: GiDragonHead },
+    { id: 'combat', title: '戰鬥輪次', desc: '記輪次、傷害與狀態。', icon: GiSwordClash }
     // 2026-12-09：「命刻記錄」整章下架（使用者裁定）。新命刻在角色卡「個人命刻」與戰鬥輪次「場景命刻」；
     // 舊命刻資料仍留在瀏覽器並隨「備份全部」匯出，不刪。
   ];
@@ -111,10 +113,7 @@ export default function BookCoverHub({ onSelectChapter, onOpenDice, onOpenCodex 
             </button>
           )}
 
-          <CloudMenu
-            hideLabelBelow="sm"
-            buttonClassName="flex items-center gap-1.5 rounded px-2 py-1.5 text-t12 text-ink-3 transition-colors duration-160 hover:bg-warm-panel hover:text-ink"
-          />
+          <CloudMenu openRequest={cloudRequest} onNavigate={onCloudNavigate} />
 
           <SaveMenu
             onRestore={onRestore}
@@ -164,35 +163,58 @@ export default function BookCoverHub({ onSelectChapter, onOpenDice, onOpenCodex 
 
           <div aria-hidden="true" className="my-6 h-px w-full bg-warm-line sm:my-7" />
 
-          {/* 第一階段 #19：玩家回來最想做的是「接著用我的角色」，放在四卷之前。名冊是空的就不出現。 */}
+          {/* 第一階段 #19：玩家回來最想做的是「接著用我的角色」，放在三卷之前。未連線時旁附「加入團」。 */}
           {continueCharacter && onContinueCharacter && (
-            <button
-              type="button"
-              data-testid="cover-continue-character"
-              onClick={onContinueCharacter}
-              className="mb-3 md:mb-4 w-full flex items-center justify-center gap-2 rounded border border-[#8c3235] bg-[#a63d40] px-4 py-3 text-t14 font-bold text-[#fffdf9] transition-colors hover:bg-[#8c3235]"
-            >
-              <GiVisoredHelm className="h-4 w-4 shrink-0" aria-hidden="true" />
-              <span className="min-w-0 truncate">
-                繼續編輯：{continueCharacter.name}{continueCharacter.level ? ` · Lv ${continueCharacter.level}` : ''}
-              </span>
-            </button>
-          )}
-
-          {/* 新手入口：名冊是空的（沒有「繼續編輯」可接）時，才給第一次來的人一個明確起點。 */}
-          {!continueCharacter && onCreateFirstCharacter && (
-            <div data-testid="cover-first-use" className="mb-3 md:mb-4 flex flex-col items-center gap-2 rounded bg-warm-panel px-4 py-4 text-center">
-              <p className="font-serif text-t16 font-bold text-ink">第一次使用？</p>
+            <div className="mb-3 md:mb-4 flex flex-col gap-2 sm:flex-row">
               <button
                 type="button"
-                data-testid="cover-create-first-character"
-                onClick={onCreateFirstCharacter}
-                className="inline-flex items-center justify-center gap-2 rounded border border-[#8c3235] bg-[#a63d40] px-5 py-2.5 text-t14 font-bold text-[#fffdf9] transition-colors hover:bg-[#8c3235]"
+                data-testid="cover-continue-character"
+                onClick={onContinueCharacter}
+                className="flex-1 min-w-0 flex items-center justify-center gap-2 rounded border border-[#8c3235] bg-[#a63d40] px-4 py-3 text-t14 font-bold text-[#fffdf9] transition-colors hover:bg-[#8c3235]"
               >
                 <GiVisoredHelm className="h-4 w-4 shrink-0" aria-hidden="true" />
-                <span>建立我的第一個角色</span>
+                <span className="min-w-0 truncate">
+                  繼續：{continueCharacter.name}{continueCharacter.level ? ` · Lv ${continueCharacter.level}` : ''}
+                </span>
               </button>
-              <p className="text-t12 text-ink-2">跟著六個步驟填完就能上桌，手邊有核心規則書會更順。</p>
+              {!isConnected && (
+                <button
+                  type="button"
+                  data-testid="cover-join-campaign"
+                  onClick={handleOpenJoin}
+                  className="shrink-0 inline-flex items-center justify-center gap-1.5 rounded border border-warm-line bg-warm-panel px-4 py-3 text-t14 font-bold text-ink transition-colors hover:bg-white cursor-pointer"
+                >
+                  <span>{CLOUD_TEXT.hubJoin}</span>
+                </button>
+              )}
+            </div>
+          )}
+
+          {/* 新手入口：名冊是空的時，給「建立角色」與「加入團」兩條明確起點。 */}
+          {!continueCharacter && onCreateFirstCharacter && (
+            <div data-testid="cover-first-use" className="mb-3 md:mb-4 flex flex-col items-center gap-3 rounded bg-warm-panel px-4 py-4 text-center">
+              <p className="font-serif text-t16 font-bold text-ink">第一次使用？</p>
+              <div className="flex flex-wrap items-center justify-center gap-2">
+                <button
+                  type="button"
+                  data-testid="cover-create-first-character"
+                  onClick={onCreateFirstCharacter}
+                  className="inline-flex items-center justify-center gap-2 rounded border border-[#8c3235] bg-[#a63d40] px-5 py-2.5 text-t14 font-bold text-[#fffdf9] transition-colors hover:bg-[#8c3235] cursor-pointer"
+                >
+                  <GiVisoredHelm className="h-4 w-4 shrink-0" aria-hidden="true" />
+                  <span>建立角色</span>
+                </button>
+                {!isConnected && (
+                  <button
+                    type="button"
+                    data-testid="cover-join-campaign"
+                    onClick={handleOpenJoin}
+                    className="inline-flex items-center justify-center gap-1.5 rounded border border-warm-line bg-white px-5 py-2.5 text-t14 font-bold text-ink transition-colors hover:bg-warm-shade cursor-pointer"
+                  >
+                    <span>{CLOUD_TEXT.hubJoin}</span>
+                  </button>
+                )}
+              </div>
             </div>
           )}
 

@@ -140,7 +140,8 @@ const quick = {
 
   const h1 = html(React.createElement(CombatTracker, { initialState: both, initialRulesOpen: true }));
   check('E1 復原按鈕存在且一開始變灰', /data-testid="btn-undo-combat"[^>]*disabled=""/.test(h1) || /disabled=""[^>]*data-testid="btn-undo-combat"/.test(h1));
-  check('E2 沒得復原時的提示', h1.includes('title="沒有可以復原的動作"') && h1.includes('復原上一步'));
+  check('E2 沒得復原時的提示', h1.includes('title="沒有可以復原的動作"') && h1.includes('復原'));
+  check('E2b 低頻操作已收進「更多」選單（重置戰場不平鋪）', h1.includes('data-testid="combat-more-menu-toggle"') && !h1.includes('title="重置戰場"'));
   check('E3 兩條規則都開：顯示力竭弱點裁定', h1.includes('data-testid="rule-stagger-ruling"') && h1.includes('力竭目標的弱點傷害')
     && h1.includes('照常兩倍傷害') && h1.includes('不加倍，改由攻擊方獲得優勢點')
     && h1.includes('承壓與力竭、優勢點兩條都開啟時才需要選。建議開團前和玩家講好。'));
