@@ -9,6 +9,8 @@
 
 ---
 
+*2026-12-29（精簡創角第 1 步【官方預設構築】卡片文字）：依使用者指示，將 `CharacterEditor.jsx` 第 1 步未選職業卡片之「不想從零選？」與副標「職業、技能、屬性、裝備一次填好」精簡為單行「暫時沒想法？」，按鈕保留「套用官方預設構築」。同步更新 `tests/starterPresets.test.mjs` P 段斷言（刻意破壞確認轉紅）；完整 `npm test` 與 `npm run build` 全綠，已依授權自動提交並推送至 `origin/main`。*
+
 *2026-12-29（收場義務新增自動 `commit`＋`push` 授權）：依使用者裁定，於 `GEMINI.md` §5 增列第 4 條：每次完成 `npm test` 全綠、`npm run build` 成功與雙寫紀錄後，自動執行 `git add -u`、`git commit` 與 `git push origin main`（紅燈或未確認改動不得推送，且不夾帶未追蹤暫存檔）。*
 
 *2026-12-29（移除舊死檔 `peerSync.js` ＋ 真實 `390px` 手機實測與戰鬥列對稱微調）：① 確認 `src/features/combat-tracker/utils/peerSync.js` 全站（`src/`／`tests/`／`scripts/`）零引用後移除（未動 `package.json` 依賴）。② 以內嵌 `390×844` `<iframe>` 實測 7 個關鍵畫面（首頁空狀態、聯機旅團面板、角色空名冊、跑團畫面、戰鬥輪次、NPC 工坊編輯頁）：全數 `overflowX = 0`、`dialogOverX = 0`、章節標頭精準 `52px` 且無水平溢出。③ 發現戰鬥輪次手機主控列 3+1 孤立按鈕，`CombatTracker.jsx` 改為 `grid-cols-2 sm:flex` 並為 `復原`／`更多` 補齊 `justify-center` 與 `w-full sm:w-auto`。④ 驗證：完整 `npm test`（`test:emoji` 245 檔零命中）與 `npm run build` 全數通過；手機截圖已補入 `before-after-report.md`。*

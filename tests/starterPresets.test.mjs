@@ -581,8 +581,8 @@ const editorStep1Empty = renderToStaticMarkup(
   React.createElement(CharacterEditor, { character: emptyChar, onChange: () => {}, onBackToRoster: () => {}, initialTab: 1 })
 );
 check('第 1 步未選職業：顯示醒目卡片與「套用官方預設構築」',
-  [editorStep1Empty.includes('data-testid="presets-callout-step1"'), editorStep1Empty.includes('不想從零選？'), editorStep1Empty.includes('套用官方預設構築')],
-  [true, true, true]);
+  [editorStep1Empty.includes('data-testid="presets-callout-step1"'), editorStep1Empty.includes('暫時沒想法？'), !editorStep1Empty.includes('職業、技能、屬性、裝備一次填好'), editorStep1Empty.includes('套用官方預設構築')],
+  [true, true, true, true]);
 
 const withClassChar = createNewCharacter({ id: 'preset_ui_with_class', classes: [{ className: '守護者', level: 2, skills: [] }] });
 const editorStep1WithClass = renderToStaticMarkup(

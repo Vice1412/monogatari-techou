@@ -1449,18 +1449,13 @@ export default function CharacterEditor({
               {(!character.classes || character.classes.length === 0) && !locked && (
                 <div
                   data-testid="presets-callout-step1"
-                  className="rounded border-2 px-4 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                  className="rounded border-2 px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
                   style={{ backgroundColor: theme.accentLight, borderColor: theme.accent }}
                 >
-                  <div className="min-w-0">
-                    <p className="text-t14 font-bold flex items-center gap-1.5" style={{ color: theme.textDark }}>
-                      <GiSparkles className="w-4 h-4 shrink-0" style={{ color: theme.accent }} />
-                      <span>不想從零選？</span>
-                    </p>
-                    <p className="text-t12 mt-0.5" style={{ color: theme.textMuted }}>
-                      職業、技能、屬性、裝備一次填好
-                    </p>
-                  </div>
+                  <p className="text-t14 font-bold flex items-center gap-1.5 min-w-0" style={{ color: theme.textDark }}>
+                    <GiSparkles className="w-4 h-4 shrink-0" style={{ color: theme.accent }} />
+                    <span>暫時沒想法？</span>
+                  </p>
                   <button
                     type="button"
                     data-testid="open-presets-callout"
