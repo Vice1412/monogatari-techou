@@ -71,6 +71,7 @@
 3. **寫入兩處變更紀錄**（缺一不可）：
    - 專案內：[docs/agents-changelog.md](docs/agents-changelog.md)
    - 專案外（DevVault 第二大腦）：專案 `Changelog.md` 與全局 `01_Changelog_Stream.md`（本機絕對路徑見 `.agents/rules/00-local-paths.md`）。
+4. **自動提交與推送**（使用者 2026-12-29 授權）：上述 1～3 全數通過後，直接執行 `git add -u`（不夾帶未追蹤暫存檔）、`git commit` 與 `git push origin main`；紅燈或尚未確認之改動不得推送。
 
 ### 文件職責（同一事實只寫一處）
 | 檔案 | 職責 | 載入時機 |

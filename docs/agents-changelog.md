@@ -9,6 +9,8 @@
 
 ---
 
+*2026-12-29（收場義務新增自動 `commit`＋`push` 授權）：依使用者裁定，於 `GEMINI.md` §5 增列第 4 條：每次完成 `npm test` 全綠、`npm run build` 成功與雙寫紀錄後，自動執行 `git add -u`、`git commit` 與 `git push origin main`（紅燈或未確認改動不得推送，且不夾帶未追蹤暫存檔）。*
+
 *2026-12-29（移除舊死檔 `peerSync.js` ＋ 真實 `390px` 手機實測與戰鬥列對稱微調）：① 確認 `src/features/combat-tracker/utils/peerSync.js` 全站（`src/`／`tests/`／`scripts/`）零引用後移除（未動 `package.json` 依賴）。② 以內嵌 `390×844` `<iframe>` 實測 7 個關鍵畫面（首頁空狀態、聯機旅團面板、角色空名冊、跑團畫面、戰鬥輪次、NPC 工坊編輯頁）：全數 `overflowX = 0`、`dialogOverX = 0`、章節標頭精準 `52px` 且無水平溢出。③ 發現戰鬥輪次手機主控列 3+1 孤立按鈕，`CombatTracker.jsx` 改為 `grid-cols-2 sm:flex` 並為 `復原`／`更多` 補齊 `justify-center` 與 `w-full sm:w-auto`。④ 驗證：完整 `npm test`（`test:emoji` 245 檔零命中）與 `npm run build` 全數通過；手機截圖已補入 `before-after-report.md`。*
 
 *2026-12-29（聯機面板升級為克制手帳風 JRPG 旅團／隊伍名冊，並打通原地認領與直達動線）：依使用者裁定（方案 A 克制手帳風＋操作閉環拉進同一面板），① 新增純函式 `buildPartyView`（`src/utils/cloudMenu.js`）：將團員名單與角色名冊配對（GM→自己→其他排序），拆出已認領隊伍與 `待認領角色` 空位，並輕量計算等級／職業摘要（不引入 `characterEngine` 守首屏體積）。② `CloudMenu.jsx` `HubConnectedDialog` 升級為 `max-w-2xl` 旅團名冊：頂部橫列顯示身分／同步燈號／`已認領 X / Y` 與 GM 精簡邀請條（`邀請碼`、`複製`、`複製連結`、`重設`）；主體以雙欄隊伍卡呈現頭像或職業圖示、玩家稱呼與綁定角色摘要、原地展開 `認領碼`、`檢視角色`／`開始跑團` 與 GM `改派給…`（無按鈕時不畫空底線）；下方 `待認領角色` 虛線槽位支援玩家原地一鍵 `認領`、GM 直接 `指派給…`；底部依身分給 `角色名冊`／`戰鬥輪次` 或 `我的角色卡` 直達出路。③ `App.jsx` 新增 `handleCloudNavigate` 經 `BookCoverHub`、`ChapterHeader` 傳入。④ 護欄與驗證：修正 `test:uisystem` H25-b（移除多餘 `border-l-4`）；`tests/cloudMenu.test.mjs` 新增 G7／G8（39/39，刻意破壞皆轉紅）；`test:emoji` 246 檔零命中、`test:uisystem` 293/293、`test:phase1safety` 44/44、`npm run build` 通過；實拍 GM／玩家雙視角確認排版與按鈕文字。*
