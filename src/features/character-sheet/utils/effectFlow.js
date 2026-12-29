@@ -97,6 +97,31 @@ const TARGET_LABELS = Object.freeze({
 
 const targetLabel = (target) => TARGET_LABELS[target] || String(target);
 
+/**
+ * 跑團面板「條件加成」白名單：只顯示真正會影響戰鬥數值、檢定或屬性抗性的條目。
+ * 排除 `other`、`statusApplied`、`actionEconomy`、`zenit`、`inventorySlots`、`range`、`fp` 等敘事／非數值噪音，
+ * 以及所有 `value === 0` 或非有限數的空項目。
+ */
+const COMBAT_NUMERIC_CONDITIONAL_TARGETS = new Set([
+  'check', 'damage', 'damageTaken', 'def', 'mdef',
+  'initiative', 'mpCost', 'ipCost', 'hpMax', 'mpMax', 'ipMax'
+]);
+const COMBAT_AFFINITY_CONDITIONAL_TARGETS = new Set([
+  'resistance', 'immunity', 'vulnerability'
+]);
+
+export const filterCombatConditionalBonuses = (list) => {
+  if (!Array.isArray(list)) return [];
+  return list.filter((c) => {
+    if (!c || c.existing) return false;
+    if (COMBAT_AFFINITY_CONDITIONAL_TARGETS.has(c.target)) return true;
+    if (COMBAT_NUMERIC_CONDITIONAL_TARGETS.has(c.target)) {
+      return Number.isFinite(c.value) && c.value !== 0;
+    }
+    return false;
+  });
+};
+
 // ─────────────────────────────────────────────────────────── 索引
 
 const FLOW_ITEMS_RAW = Array.isArray(EFFECT_FLOWS?.items) ? EFFECT_FLOWS.items : [];

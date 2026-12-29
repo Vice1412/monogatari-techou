@@ -9,8 +9,13 @@ import {
   flowItemForHeroic,
   characterFlowItems,
   controlsOf,
-  resetFlowScope
+  resetFlowScope,
+  filterCombatConditionalBonuses
 } from '../src/features/character-sheet/utils/effectFlow.js';
+import {
+  buildSkillSubTabs,
+  resolveSkillSubTab
+} from '../src/features/character-sheet/utils/playToolbarMenus.js';
 import { chapterSettlementItems } from '../src/features/character-sheet/utils/chapterSettlement.js';
 // SSR 的 disabled 判斷必須看「屬性」，不能看 `disabled:` 這個 Tailwind class（見 helper 檔頭）。
 import { hasDisabledAttr } from './helpers/domAttr.mjs';
@@ -115,13 +120,39 @@ check('E0 前提：靈巧雙手有帶條件的物防加值',
   flowItemForHeroic('靈巧雙手')?.effects?.some((e) => e.target === 'def' && e.condition), true);
 check('E0b 前提：它的條件是結構化的（`when`），不是只有散文',
   Array.isArray(flowItemForHeroic('靈巧雙手')?.when), true);
-const duckHtml = render(duck, { initialTab: 'profile' });
-check('E1 個人資料頁有「效果加成（依條件）」區塊',
-  countOf(duckHtml, 'data-testid="hud-flow-conditional"') >= 1, true);
-check('E2 逐條列出來（不是只印一個數字）',
+const duckHtmlClosed = render(duck, { initialTab: 'profile' });
+check('E1 個人資料頁有「條件加成」折疊列（預設收合，且位於異常狀態下方）',
+  countOf(duckHtmlClosed, 'data-testid="hud-flow-conditional"') === 1
+  && countOf(duckHtmlClosed, 'data-testid="hud-flow-conditional-toggle"') === 1
+  && /data-testid="hud-flow-conditional-toggle"[^>]*aria-expanded="false"/.test(duckHtmlClosed)
+  && countOf(duckHtmlClosed, 'data-testid="flow-conditional-row"') === 0
+  && duckHtmlClosed.indexOf('data-testid="hud-afflictions"') >= 0
+  && duckHtmlClosed.indexOf('data-testid="hud-afflictions"') < duckHtmlClosed.indexOf('data-testid="hud-flow-conditional"'),
+  true);
+const duckHtml = render(duck, { initialTab: 'profile', initialConditionalOpen: true });
+check('E2 展開後逐條列出來（不是只印一個數字）',
   countOf(duckHtml, 'data-testid="flow-conditional-row"') >= 1, true);
 check('E3 條件原文也印出來（玩家要知道什麼時候算）',
   /武器/.test(duckHtml), true);
+check('E4 filterCombatConditionalBonuses 過濾非戰鬥噪音與 +0 項目，保留有效數值與抗性', (() => {
+  const sample = [
+    { source: 'A', target: 'other', value: 2 },
+    { source: 'B', target: 'statusApplied', value: 0 },
+    { source: 'C', target: 'damage', value: 0 },
+    { source: 'D', target: 'actionEconomy', value: 1 },
+    { source: 'E', target: 'def', value: 2, existing: true },
+    { source: 'F', target: 'def', value: 2 },
+    { source: 'G', target: 'damage', value: 1 },
+    { source: 'H', target: 'resistance', value: null }
+  ];
+  const kept = filterCombatConditionalBonuses(sample).map((x) => x.source);
+  return JSON.stringify(kept) === JSON.stringify(['F', 'G', 'H']);
+})(), true);
+const noiseOnlyChar = createNewCharacter({ name: '噪音角色' });
+noiseOnlyChar.classes = [{ className: '神射手', level: 1, skills: [{ name: '警告射擊', sl: 1 }] }];
+const noiseOnlyHtml = render(noiseOnlyChar, { initialTab: 'profile' });
+check('E5 若過濾後僅剩無效項目（例如只有施加狀態 +0），條件加成區塊完全不渲染',
+  countOf(noiseOnlyHtml, 'data-testid="hud-flow-conditional"') === 0, '0 個');
 
 /* ────────────────────────────────────────────────────────────────
    F. 對照組：什麼都沒有的角色不該長出任何 flow 控件
@@ -776,7 +807,7 @@ check('S1 【本店特色】兩個 multiSelect 獨立追蹤，風味 2/3 與效�
 const furyWeaponChar = createNewCharacter({ name: '熟練與不屈' });
 furyWeaponChar.classes = [{ className: '狂怒鬥士', skills: [{ name: '不屈意志', sl: 1 }] }];
 furyWeaponChar.heroicSkills = [{ name: '類別訓練' }];
-const furyWeaponHtml = render(furyWeaponChar, { initialTab: 'skills' });
+const furyWeaponHtml = render(furyWeaponChar, { initialTab: 'skills', initialSkillSubTab: 'all' });
 check('S2 Select 提示僅出現於【類別訓練】（不誤出現於【不屈意志】）',
   countOf(furyWeaponHtml, '其他分頁（例如熟練度）才會跟著更新') === 1,
   true);
@@ -941,6 +972,73 @@ check('U3 掌握 2 項以上子項目時切回雙欄網格且兩張卡片皆正�
   && spiritistTwoHtml.includes('data-testid="copy-suboption-0"')
   && spiritistTwoHtml.includes('data-testid="copy-suboption-1"')
   && spiritistTwoHtml.includes('data-testid="suboption-meta-tags-1"'),
+  true);
+
+/* ────────────────────────────────────────────────────────────────
+   V. 職業技能子分頁（Sub-tabs）＋ 中欄職業徽章跳轉按鈕
+   ──────────────────────────────────────────────────────────────── */
+const singleClassChar = withClassSkill('元素師', '元素魔法', 1);
+const singleTabs = buildSkillSubTabs(singleClassChar);
+check('V1 單一職業（無英雄技能、無金手指）不產生「全部」分頁',
+  singleTabs.length === 1 && singleTabs[0].id === 'class:元素師',
+  JSON.stringify(singleTabs.map((t) => t.id)));
+
+const multiSkillChar = createNewCharacter({ name: '多職業測試' });
+multiSkillChar.classes = [
+  { className: '舞者', level: 3, skills: [{ name: '起舞', sl: 2 }] },
+  { className: '神射手', level: 1, skills: [{ name: '警告射擊', sl: 1 }] }
+];
+multiSkillChar.heroicSkills = [{ name: '大口袋' }];
+multiSkillChar.quirk = '亡者歸來';
+const multiTabs = buildSkillSubTabs(multiSkillChar);
+check('V2 多職業＋英雄技能＋金手指依序產生各職業、英雄、金手指與尾端「全部」分頁',
+  JSON.stringify(multiTabs.map((t) => t.id)) === JSON.stringify(['class:舞者', 'class:神射手', 'heroic', 'quirk', 'all']),
+  JSON.stringify(multiTabs.map((t) => t.id)));
+check('V3 resolveSkillSubTab 遇無效 id 回落至第一分頁',
+  resolveSkillSubTab('class:不存在', multiTabs) === 'class:舞者' && resolveSkillSubTab('heroic', multiTabs) === 'heroic',
+  true);
+
+const multiSkillsDefault = render(multiSkillChar, { initialTab: 'skills' });
+check('V4 預設顯示第一個職業，隱藏第二職業／英雄技能／金手指，且出現子分頁列',
+  multiSkillsDefault.includes('data-testid="skills-subtab-bar"')
+  && multiSkillsDefault.includes('data-testid="copy-skill-舞者-起舞"')
+  && !multiSkillsDefault.includes('data-testid="copy-skill-神射手-警告射擊"')
+  && !multiSkillsDefault.includes('data-testid="hud-heroic-skills"')
+  && !multiSkillsDefault.includes('data-testid="hud-quirk-detail"'),
+  true);
+
+const multiSkillsSecond = render(multiSkillChar, { initialTab: 'skills', initialSkillSubTab: 'class:神射手' });
+check('V5 切至第二職業子分頁只顯示該職業',
+  !multiSkillsSecond.includes('data-testid="copy-skill-舞者-起舞"')
+  && multiSkillsSecond.includes('data-testid="copy-skill-神射手-警告射擊"')
+  && !multiSkillsSecond.includes('data-testid="hud-heroic-skills"')
+  && !multiSkillsSecond.includes('data-testid="hud-quirk-detail"'),
+  true);
+
+const multiSkillsHeroic = render(multiSkillChar, { initialTab: 'skills', initialSkillSubTab: 'heroic' });
+check('V6 切至英雄技能子分頁只顯示英雄技能',
+  !multiSkillsHeroic.includes('data-testid="copy-skill-舞者-起舞"')
+  && multiSkillsHeroic.includes('data-testid="hud-heroic-skills"')
+  && !multiSkillsHeroic.includes('data-testid="hud-quirk-detail"'),
+  true);
+
+const multiSkillsQuirk = render(multiSkillChar, { initialTab: 'skills', initialSkillSubTab: 'quirk' });
+check('V7 切至金手指子分頁只顯示金手指',
+  !multiSkillsQuirk.includes('data-testid="copy-skill-舞者-起舞"')
+  && !multiSkillsQuirk.includes('data-testid="hud-heroic-skills"')
+  && multiSkillsQuirk.includes('data-testid="hud-quirk-detail"'),
+  true);
+
+const multiSkillsAll = render(multiSkillChar, { initialTab: 'skills', initialSkillSubTab: 'all' });
+check('V8 切至「全部」子分頁同時顯示所有職業、英雄技能與金手指',
+  multiSkillsAll.includes('data-testid="copy-skill-舞者-起舞"')
+  && multiSkillsAll.includes('data-testid="copy-skill-神射手-警告射擊"')
+  && multiSkillsAll.includes('data-testid="hud-heroic-skills"')
+  && multiSkillsAll.includes('data-testid="hud-quirk-detail"'),
+  true);
+
+check('V9 中欄職業標籤 hud-class-pill 渲染為可點擊按鈕',
+  /<button[^>]*data-testid="hud-class-pill"/.test(multiSkillsDefault),
   true);
 
 /* ──────────────────────────────────────────────────────────────── */

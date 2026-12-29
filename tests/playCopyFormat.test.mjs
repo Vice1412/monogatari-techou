@@ -457,7 +457,8 @@ const skillsHtml = renderToStaticMarkup(
     character: richChar,
     onChange: () => {},
     onOpenEditor: () => {},
-    initialTab: 'skills'
+    initialTab: 'skills',
+    initialSkillSubTab: 'all'
   })
 );
 check('技能分頁渲染職業技能複製按鈕', skillsHtml.includes('data-testid="copy-skill-元素使-元素魔法"'), true);

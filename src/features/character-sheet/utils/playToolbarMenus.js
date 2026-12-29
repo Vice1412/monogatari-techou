@@ -31,3 +31,55 @@ export const buildMoreItems = ({ onEdit, onOpenLog = null, onPreview, onResetSco
     ? [{ divider: true, key: 'd-end' }, ...buildEndScopeItems(onResetScope)]
     : [])
 ];
+
+/**
+ * 職業技能分頁內的子分頁清單：每個職業各一頁，有英雄技能／金手指各自一頁。
+ * 兩頁以上時在尾端附低調的「全部」頁，讓玩家仍可一次總覽。
+ */
+export const buildSkillSubTabs = (character, normalizeName = (n) => n) => {
+  const tabs = [];
+  const seenClass = new Set();
+  for (const cl of (character?.classes || [])) {
+    const cName = normalizeName(cl?.className);
+    if (!cName || seenClass.has(cName)) continue;
+    seenClass.add(cName);
+    tabs.push({
+      id: `class:${cName}`,
+      kind: 'class',
+      className: cName,
+      label: cName,
+      level: cl.level || 0
+    });
+  }
+  const heroicCount = (character?.heroicSkills || []).length;
+  if (heroicCount > 0) {
+    tabs.push({
+      id: 'heroic',
+      kind: 'heroic',
+      label: '英雄技能',
+      count: heroicCount
+    });
+  }
+  if (character?.quirk && character.quirk !== '無') {
+    tabs.push({
+      id: 'quirk',
+      kind: 'quirk',
+      label: '金手指'
+    });
+  }
+  if (tabs.length >= 2) {
+    tabs.push({
+      id: 'all',
+      kind: 'all',
+      label: '全部'
+    });
+  }
+  return tabs;
+};
+
+/** 決定目前實際啟用的職業技能子分頁 id；不在清單內時回落至第一頁。 */
+export const resolveSkillSubTab = (requested, tabs) => {
+  if (!Array.isArray(tabs) || tabs.length === 0) return 'all';
+  if (requested && tabs.some((t) => t.id === requested)) return requested;
+  return tabs[0].id;
+};

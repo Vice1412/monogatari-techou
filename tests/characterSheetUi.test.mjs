@@ -3009,7 +3009,8 @@ const jrpgHudSkillsHtml = renderToStaticMarkup(React.createElement(CharacterPlay
   onBackToRoster: () => {},
   onOpenEditor: () => {},
   showToast: () => {},
-  initialTab: 'skills'
+  initialTab: 'skills',
+  initialSkillSubTab: 'all'
 }));
 check('（CU-5 SSR）職業技能分頁顯示各職免費增益、掌握之英雄技能全文與金手指特質全文（含已選效果）',
   [jrpgHudSkillsHtml.includes('免費增益：'),

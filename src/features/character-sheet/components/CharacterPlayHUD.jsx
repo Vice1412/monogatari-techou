@@ -95,7 +95,8 @@ import {
   characterFlowItems,
   controlsOf,
   resetScopeLabel,
-  resetFlowScope
+  resetFlowScope,
+  filterCombatConditionalBonuses
 } from '../utils/effectFlow';
 import ChapterSettlementModal from './ChapterSettlementPanel';
 import { chapterSettlementItems } from '../utils/chapterSettlement';
@@ -180,7 +181,12 @@ import {
 import NumberStepper from '../../../components/ui/NumberStepper';
 import QuickVitalAdjust from './QuickVitalAdjust';
 import MenuButton from '../../../components/ui/MenuButton';
-import { buildEndScopeItems, buildMoreItems } from '../utils/playToolbarMenus';
+import {
+  buildEndScopeItems,
+  buildMoreItems,
+  buildSkillSubTabs,
+  resolveSkillSubTab
+} from '../utils/playToolbarMenus';
 import MobileVitalsBar from './MobileVitalsBar';
 import GaugeBar from './GaugeBar';
 import { useResourceDelta, ResourceDeltaBadge } from './ResourceDeltaBadge';
@@ -430,13 +436,23 @@ export default function CharacterPlayHUD({
   // 「結束…」選單（2026-12-09）：三種結束收進下拉後，SSR 看不到那三顆。生產端永不傳入。
   initialEndMenuOpen = false,
   // 升級慶祝頁（2026-12-09）：要按「確認升級」才出現，SSR 按不到。生產端永不傳入。
-  initialLevelUpCelebration = null
+  initialLevelUpCelebration = null,
+  // 條件加成折疊與職業技能子分頁（2026-12-29）：SSR 驗證展開與切換狀態用，生產端永不傳入。
+  initialConditionalOpen = false,
+  initialSkillSubTab = null
 }) {
   // 七個分頁（P13，2026-11-02）：原本是六個，`notes` 從「行囊日誌」擴成
   // 「行囊與道具」（左翼的消耗品捷徑搬進來），另外新增 `money`——
   // 使用者裁定「左翼消耗品池與右翼錢包各自收成一頁」。
   // 指令窗與內容頁共用這一份清單，**只有這一份**（以前是格子＋sticky 列兩份）。
   const [activeTab, setActiveTab] = useState(initialTab);
+  const [isConditionalOpen, setIsConditionalOpen] = useState(Boolean(initialConditionalOpen));
+  const [skillSubTab, setSkillSubTab] = useState(initialSkillSubTab);
+  const skillSubTabs = useMemo(
+    () => buildSkillSubTabs(character, normalizeClassName),
+    [character]
+  );
+  const activeSkillSubTab = resolveSkillSubTab(skillSubTab, skillSubTabs);
   const rightWingRef = useRef(null);
   const handleSelectTab = (tabId) => {
     setActiveTab(tabId);
@@ -2537,15 +2553,21 @@ export default function CharacterPlayHUD({
                     {(character.classes || []).map((cl, idx) => {
                       const cName = normalizeClassName(cl.className);
                       return (
-                        <span
+                        <button
                           key={idx}
+                          type="button"
                           data-testid="hud-class-pill"
-                          className="text-t11 px-2 py-0.5 rounded border font-bold flex items-center gap-1 transition-colors"
+                          onClick={() => {
+                            setSkillSubTab(`class:${cName}`);
+                            handleSelectTab('skills');
+                          }}
+                          title={`查看「${cName}」職業技能`}
+                          className="text-t11 px-2 py-0.5 rounded border font-bold flex items-center gap-1 transition-all cursor-pointer hover:opacity-85"
                           style={{ backgroundColor: theme.accentLight, borderColor: theme.accent, color: theme.accentDark }}
                         >
                           <GameIcon name={cName} size={12} style={{ color: theme.accent }} />
                           <span>{cName} Lv{cl.level}</span>
-                        </span>
+                        </button>
                       );
                     })}
                   </div>
@@ -3032,58 +3054,6 @@ export default function CharacterPlayHUD({
                   })}
               </div>
 
-              {/* ── 效果加成（條件式，2026-11-03）────────────────────────────
-                  121 條「修飾值」型的規則物件裡，真正能無條件折進數值的只是少數；
-                  其餘是「對非集群 +5 傷害」「未裝備武器時 +N 物防」這種**要看場合**的加值。
-                  它們算不進任何一個數字，但也不該只是技能卡上的一段文字——
-                  跑團時玩家要問的正是「我現在 +多少、什麼時候算」。
-
-                  所以這裡把它們逐條列出來：來源名稱、數字、條件原文。
-                  刻意**不做成可勾選的開關**：App 不知道「這一擊是不是對非集群」，
-                  替玩家判定就等於替 GM 改規則。 */}
-              {stats.flowConditional.length > 0 ? (
-                (() => {
-                  // 只有「現在拿得到的」才列：`existing` 的條目已經有專屬面板在解釋，
-                  // 列進來只會讓同一件事在卡上出現兩次（而兩次說法不同時更糟）。
-                  const rows = stats.flowConditional.filter((c) => !c.existing);
-                  if (rows.length === 0) return null;
-                  return (
-                    <div
-                      data-testid="hud-flow-conditional"
-                      className="pt-2 border-t border-[#e8dcc4] space-y-1"
-                    >
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="text-t11 font-bold text-[#3c2415] flex items-center gap-1">
-                          <GiSparkles className="w-3.5 h-3.5 text-[#6b5a4b]" />
-                          <span>條件加成</span>
-                        </span>
-                        <span className="text-t10 text-[#7c6a58]">{rows.length} 條</span>
-                      </div>
-                      <ul className="space-y-0.5">
-                        {rows.map((row, i) => (
-                          <li
-                            key={`${row.source}-${row.target}-${i}`}
-                            data-testid="flow-conditional-row"
-                            className="text-t12 leading-relaxed text-[#6b5a4b]"
-                          >
-                            <span className="font-bold text-[#3c2415]">{row.source}</span>
-                            <span className="mx-1">·</span>
-                            <span>{row.label}</span>
-                            {row.condition ? (
-                              <>
-                                <span className="mx-1">—</span>
-                                <span>{row.condition}</span>
-                              </>
-                            ) : null}
-                          </li>
-                        ))}
-                      </ul>
-                    </div>
-                  );
-                })()
-              ) : null}
-
-
                 {/* ── 狀態異常（2026-10-30 P7 立；2026-11-03 改成 4＋2）────────────
                     使用者的回報：「狀態異常監控的按鈕太長了信息量低，能否直接 1x6 排好
                     或者 4+2，讓每個狀態異常可以直接對應各自的屬性？」
@@ -3140,6 +3110,56 @@ export default function CharacterPlayHUD({
                     })}
                   </div>
                 </div>
+
+                {/* ── 條件加成（2026-12-29 精簡過濾、移至異常狀態下方並預設收合） */}
+                {(() => {
+                  const rows = filterCombatConditionalBonuses(stats.flowConditional);
+                  if (rows.length === 0) return null;
+                  return (
+                    <div
+                      data-testid="hud-flow-conditional"
+                      className="pt-2 border-t border-[#e8dcc4] space-y-1"
+                    >
+                      <button
+                        type="button"
+                        data-testid="hud-flow-conditional-toggle"
+                        aria-expanded={isConditionalOpen}
+                        onClick={() => setIsConditionalOpen((v) => !v)}
+                        className="w-full flex items-center justify-between gap-2 text-left cursor-pointer py-0.5 px-1 -mx-1 rounded hover:bg-[#f4ebd9] transition-colors"
+                      >
+                        <span className="text-t11 font-bold text-[#3c2415] flex items-center gap-1">
+                          <GiSparkles className="w-3.5 h-3.5 text-[#6b5a4b]" />
+                          <span>條件加成</span>
+                          <span className="text-t10 font-normal text-[#7c6a58]">（{rows.length}）</span>
+                        </span>
+                        <span className="text-t10 text-[#7c6a58]">
+                          {isConditionalOpen ? '收合 ▾' : '展開 ▸'}
+                        </span>
+                      </button>
+                      {isConditionalOpen && (
+                        <ul className="space-y-0.5 pt-1">
+                          {rows.map((row, i) => (
+                            <li
+                              key={`${row.source}-${row.target}-${i}`}
+                              data-testid="flow-conditional-row"
+                              className="text-t12 leading-relaxed text-[#6b5a4b]"
+                            >
+                              <span className="font-bold text-[#3c2415]">{row.source}</span>
+                              <span className="mx-1">·</span>
+                              <span>{row.label}</span>
+                              {row.condition ? (
+                                <>
+                                  <span className="mx-1">—</span>
+                                  <span>{row.condition}</span>
+                                </>
+                              ) : null}
+                            </li>
+                          ))}
+                        </ul>
+                      )}
+                    </div>
+                  );
+                })()}
               </HudWindow>
 
               {/* EXP / Zenit / Fabula Points Compact Cards
@@ -4244,7 +4264,55 @@ export default function CharacterPlayHUD({
                         showToast={showToast}
                       />
                     )}
-                    {(character.classes || []).map((cl, cIdx) => {
+                    {skillSubTabs.length > 1 && (
+                      <div
+                        data-testid="skills-subtab-bar"
+                        role="tablist"
+                        aria-label="職業技能分頁"
+                        className="flex items-center gap-1.5 flex-wrap pb-2 border-b"
+                        style={{ borderColor: theme.border }}
+                      >
+                        {skillSubTabs.map((tab) => {
+                          const isSelected = activeSkillSubTab === tab.id;
+                          const cls = isSelected
+                            ? 'text-[#fffdf9] shadow-sm'
+                            : tab.kind === 'all'
+                              ? 'bg-[#fbf7ee] border-[#e8dcc4] text-[#7c6a58] hover:bg-[#f4ebd9] hover:text-[#3c2415]'
+                              : 'bg-[#f4ebd9] border-[#d6c7ab] text-[#3c2415] hover:bg-[#e8dcc4]';
+                          return (
+                            <button
+                              key={tab.id}
+                              type="button"
+                              role="tab"
+                              aria-selected={isSelected}
+                              data-testid={`skills-subtab-${tab.id}`}
+                              onClick={() => setSkillSubTab(tab.id)}
+                              className={`px-2.5 py-1 rounded border text-t12 font-bold flex items-center gap-1.5 transition-all cursor-pointer ${cls}`}
+                              style={isSelected ? { backgroundColor: theme.accent, borderColor: theme.accentDark || theme.accent } : undefined}
+                            >
+                              {tab.kind === 'class' && (
+                                <>
+                                  <GameIcon name={tab.className} size={13} />
+                                  <span>{tab.label}</span>
+                                  <span className="text-t10 opacity-85">Lv{tab.level}</span>
+                                </>
+                              )}
+                              {tab.kind === 'heroic' && (
+                                <>
+                                  <span>★ {tab.label}</span>
+                                  <span className="text-t10 opacity-85">({tab.count})</span>
+                                </>
+                              )}
+                              {tab.kind === 'quirk' && <span>✦ {tab.label}</span>}
+                              {tab.kind === 'all' && <span>{tab.label}</span>}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    )}
+                    {(character.classes || [])
+                      .filter((cl) => activeSkillSubTab === 'all' || activeSkillSubTab === `class:${normalizeClassName(cl.className)}`)
+                      .map((cl, cIdx) => {
                       const cName = normalizeClassName(cl.className);
                       const classDef = rulesData.classes[cName];
                       const freeBenefitLabel = describeFreeBenefit(classDef, cl);
@@ -4632,8 +4700,12 @@ export default function CharacterPlayHUD({
                     })}
 
                     {/* 掌握之英雄技能 (Heroic Skills) */}
-                    {(character.heroicSkills || []).length > 0 && (
-                      <div data-testid="hud-heroic-skills" className="pt-3 border-t space-y-2" style={{ borderColor: theme.border }}>
+                    {(activeSkillSubTab === 'all' || activeSkillSubTab === 'heroic') && (character.heroicSkills || []).length > 0 && (
+                      <div
+                        data-testid="hud-heroic-skills"
+                        className={`${activeSkillSubTab === 'all' ? 'pt-3 border-t ' : ''}space-y-2`}
+                        style={activeSkillSubTab === 'all' ? { borderColor: theme.border } : undefined}
+                      >
                         <div className="font-serif font-black text-sm flex items-center gap-1.5 text-[#3c2415]">
                           <GiLaurelCrown className="w-4 h-4 text-[#a63d40]" />
                           <span>掌握之英雄技能</span>
@@ -4779,7 +4851,7 @@ export default function CharacterPlayHUD({
                     )}
 
                     {/* 金手指特質全文 (Quirk Full Text & Selected Effect) */}
-                    {character.quirk && character.quirk !== '無' && (() => {
+                    {(activeSkillSubTab === 'all' || activeSkillSubTab === 'quirk') && character.quirk && character.quirk !== '無' && (() => {
                       // 效果全文的唯一來源是引擎（`quirkEffectText`）：這裡以前讀 `quirkDef?.effect`，
                       // 而 46 個金手指的欄位叫 `desc`——於是跑團時 46 條全部只印「已啟用金手指【X】。」。
                       const quirkText = quirkEffectText(character.quirk);
@@ -4788,7 +4860,11 @@ export default function CharacterPlayHUD({
                         .map(r => (r.group ? `${r.group}：${r.label}` : r.label))
                         .join('、');
                       return (
-                        <div data-testid="hud-quirk-detail" className="pt-3 border-t space-y-2" style={{ borderColor: theme.border }}>
+                        <div
+                          data-testid="hud-quirk-detail"
+                          className={`${activeSkillSubTab === 'all' ? 'pt-3 border-t ' : ''}space-y-2`}
+                          style={activeSkillSubTab === 'all' ? { borderColor: theme.border } : undefined}
+                        >
                           <div className="flex items-center justify-between gap-2 flex-wrap">
                             <div className="font-serif font-black text-sm flex items-center gap-1.5 text-[#3c2415]">
                               <GiSparkles className="w-4 h-4 text-[#a63d40]" />
